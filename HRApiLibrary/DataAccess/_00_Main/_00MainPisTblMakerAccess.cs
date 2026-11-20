@@ -1,4 +1,4 @@
-﻿
+
 using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.DataAccess._20_Pay.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
@@ -219,6 +219,21 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
 
         await _01Para(schema, connName);
 
+        await _03ForApprovalStatusF(schema, connName);
+
+    }
+
+    // -- "For Approval" is F everywhere : leave, OB, time-off and schedule requests used FA or F; old FA rows become F --
+    private async Task _03ForApprovalStatusF(string? schema, string? conn)
+    {
+        foreach (var table in new[] { "LeaveApplication", "ObApplication", "AttReqHdr", "AtttemplateReqHdr", "OTReqHdr" })
+        {
+            var has = await _sql.FetchData<long, dynamic>(
+                "select count(*) from information_schema.columns where table_schema = @Schema and table_name = @Table and column_name = 'Status'",
+                new { Schema = schema, Table = table }, conn);
+            if (has.FirstOrDefault() > 0)
+                await _sql.ExecuteCmd($"update {schema}.{table} set Status = 'F' where Status = 'FA'", new { }, conn);
+        }
     }
 
 
@@ -458,6 +473,21 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
 
+        // -- RN (regular night) is a duty type too; added to existing tables as well --
+        sql = @$"insert into {schema}.AttDutyType (Code, Name)
+                    select 'RN', 'Regular Night' from dual where not exists (select 1 from {schema}.AttDutyType where Code = 'RN')";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        // -- Face samples for the face punch (Enrollment / Punch Capturing) : one row per sample, EmpmasId = {PIS}.Empmas.Id --
+        sql = @$"CREATE TABLE IF NOT EXISTS {schema}.FaceTemplate (
+                        Id          INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+                        EmpmasId    INT UNSIGNED  NOT NULL,
+                        Descriptor  MEDIUMTEXT    NOT NULL,
+                        CreatedAt   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        CreatedById INT UNSIGNED  DEFAULT 0,
+                        PRIMARY KEY (Id),
+                        KEY IX_FaceTemplate_Empmas (EmpmasId)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
     }
 
 
@@ -529,6 +559,18 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                             MacAddressOut    Char(20),
                             UserIdOut        BigInt, 
                             Status          Char(3) default '-',
+                            LatIn           DOUBLE NULL,
+                            LngIn           DOUBLE NULL,
+                            AccIn           DOUBLE NULL,
+                            LatOut          DOUBLE NULL,
+                            LngOut          DOUBLE NULL,
+                            AccOut          DOUBLE NULL,
+                            FaceDistIn      DOUBLE NULL,
+                            FaceDistOut     DOUBLE NULL,
+                            Source          Char(1) default 'W',
+                            IsOffline       TINYINT default 0,
+                            ForReview       TINYINT default 0,
+                            SyncedAt        DATETIME NULL,
                         PRIMARY KEY (EmpmasId, PunchInDate)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { });
 
@@ -553,6 +595,18 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         }
 
         if (isStatusChar1) fixes.Add("MODIFY COLUMN Status Char(3) default '-'");
+
+        // --- mobile face punch : GPS, face distance, source (W web / M mobile), offline and for-review flags
+        var mobileColumns = new (string Name, string Def)[]
+        {
+            ("LatIn", "DOUBLE NULL"), ("LngIn", "DOUBLE NULL"), ("AccIn", "DOUBLE NULL"),
+            ("LatOut", "DOUBLE NULL"), ("LngOut", "DOUBLE NULL"), ("AccOut", "DOUBLE NULL"),
+            ("FaceDistIn", "DOUBLE NULL"), ("FaceDistOut", "DOUBLE NULL"),
+            ("Source", "Char(1) default 'W'"), ("IsOffline", "TINYINT default 0"), ("ForReview", "TINYINT default 0"),
+            ("SyncedAt", "DATETIME NULL")
+        };
+        foreach (var mc in mobileColumns)
+            if (!existingColumns.Any(c => c.Field == mc.Name)) fixes.Add($"ADD COLUMN {mc.Name} {mc.Def}");
 
         if (fixes.Count > 0)
         {
@@ -1591,10 +1645,12 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
     {
         string? sql = $@"CREATE TABLE  IF NOT EXISTS   {schema}.RCoInfo (
                             Id          int unsigned NOT NULL AUTO_INCREMENT,
+                            CoName      varchar(150)    Default Null,
+                            ShortName   varchar(45)     Default Null,
                             Add1        varchar(250)    Default Null,
                             Add2        varchar(250)    Default Null,
                             TelNo       varchar(100)    Default Null,
-                            RegNo       varchar(60)    Default Null,
+                            RegNo       varchar(60)     Default Null,
                             RegPeriod   int             Default Null,
                             CoLogo      varchar(60)     Default Null,
                             AcctNo      varchar(45)     Default Null DEFAULT ' ',
@@ -1607,6 +1663,8 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                             SssBrCode  Char(3) DEFAULT NULL,
                             PRIMARY KEY (Id)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, conn);
+        await AddColumnIfMissing(schema, "RCoInfo", "CoName", "CoName varchar(150) DEFAULT NULL AFTER Id", conn);
+        await AddColumnIfMissing(schema, "RCoInfo", "ShortName", "ShortName varchar(45) DEFAULT NULL AFTER CoName", conn);
     }
     private async Task _01RCollege(string? schema, string? conn)
     {
@@ -2257,9 +2315,12 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         {
             sql = $@"insert into {schema}.LeaveType
                             (Id, Code,  LeaveName,                 AnivStart,                          AnivEnd, DefValue) values 
-                            (1,  'SIL', 'Service Incentive Leave', date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 5), 
-                            (2,  'SL', 'Sick Leave',               date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 15),
-                            (3,  'VL', 'Vacation Leave',           date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 15) ";
+                            (1,  'VL', 'Vacation Leave', date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 15),
+                            (2,  'SL', 'Sick Leave', date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 15),
+                            (3,  'IL', 'Incentive Leave', date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 5),
+                            (4,  'ML', 'Maternity Leave', date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 0),
+                            (5,  'PL', 'Paternity Leave', date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 0),
+                            (6,  'EL', 'Emergency Leave', date(concat(year(now()),'-01-01')), date(concat(year(now()),'-12-31')), 0) ";
             await _sql.ExecuteCmd(sql, new { }, conn);
         }
     }

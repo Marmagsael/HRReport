@@ -32,9 +32,9 @@ public class _00RegisterDataAccess : I_00RegisterDataAccess
 
             // -- userscompany : schemas are prefixed by the company code --
             sql = $@"insert into {schema}.UsersCompany (OwnerId, CompanySName, CompanyName, CompanyCode, CountryId, CurrencyId,
-                                                        AMSSchema, ApplicantSchema, PISSchema, PaySchema, AcctgSchema, OldPis, OldPay)
+                                                        AMSSchema, ApplicantSchema, PISSchema, PaySchema, AcctgSchema, OldPis, OldPay, CoTypeCode)
                                                 values (@UserId, @CompanyCode, @CompanyName, @CompanyCode, @CountryId, @CurrencyId,
-                                                        @AMSSchema, @ApplicantSchema, @PISSchema, @PaySchema, @AcctgSchema, @OldPis, @OldPay);
+                                                        @AMSSchema, @ApplicantSchema, @PISSchema, @PaySchema, @AcctgSchema, @OldPis, @OldPay, ifnull(@CoTypeCode, ''));
                      select last_insert_id();";
             owner.CompanyId = await cn.ExecuteScalarAsync<int>(sql, owner, tran);
 
@@ -74,9 +74,9 @@ public class _00RegisterDataAccess : I_00RegisterDataAccess
         try
         {
             string sql = $@"insert into {schema}.UsersCompany (OwnerId, CompanySName, CompanyName, CompanyCode, CountryId, CurrencyId,
-                                                               AMSSchema, ApplicantSchema, PISSchema, PaySchema, AcctgSchema, OldPis, OldPay)
+                                                               AMSSchema, ApplicantSchema, PISSchema, PaySchema, AcctgSchema, OldPis, OldPay, CoTypeCode)
                                                        values (@UserId, @CompanyCode, @CompanyName, @CompanyCode, @CountryId, @CurrencyId,
-                                                               @AMSSchema, @ApplicantSchema, @PISSchema, @PaySchema, @AcctgSchema, @OldPis, @OldPay);
+                                                               @AMSSchema, @ApplicantSchema, @PISSchema, @PaySchema, @AcctgSchema, @OldPis, @OldPay, ifnull(@CoTypeCode, ''));
                             select last_insert_id();";
             owner.CompanyId = await cn.ExecuteScalarAsync<int>(sql, owner, tran);
 
@@ -101,7 +101,7 @@ public class _00RegisterDataAccess : I_00RegisterDataAccess
     public async Task _01OwnerEmpmas(RegisterOwnerModel owner, string? schema, string? connName = "MySqlConn")
     {
         string sql = $@"insert into {owner.PISSchema}.Empmas (SystemId, EmpNumber, EmpLastNm, EmpFirstNm, EmpMidNm, Suffix)
-                                                      values (@UserId,  '0001',    @LastName, @FirstName, @MiddleName, ifnull(@Suffix, ''));
+                                                      values (@UserId,  '00001',    @LastName, @FirstName, @MiddleName, ifnull(@Suffix, ''));
                         update {schema}.CompanyUsers set EmpmasId = last_insert_id() where UserId = @UserId and CompanyId = @CompanyId;";
         await _sql.ExecuteCmd(sql, owner, connName);
     }
@@ -111,8 +111,32 @@ public class _00RegisterDataAccess : I_00RegisterDataAccess
     public async Task _01OwnerOldEmpmas(RegisterOwnerModel owner, string? connName = "MySqlConn")
     {
         string sql = $@"insert into {owner.OldPis}.Empmas (EMPNUMBER, EMPLASTNM, EMPFIRSTNM, EMPMIDNM, suffix, email, EMPSTAT_)
-                                                   values ('0001',    @LastName, @FirstName, @MiddleName, ifnull(@Suffix, ''), @Email, '_')";
+                                                   values ('00001',   @LastName, @FirstName, @MiddleName, ifnull(@Suffix, ''), @Email, '_')";
         await _sql.ExecuteCmd(sql, owner, connName);
+    }
+
+    // -- 03 Company details at the start : {PISSchema}.RCoInfo, {OldPis}.coinfo and {PaySchema}.Settings (name, short name, schemas); the rest is filled in later --
+    public async Task _01OwnerCompanyInfo(RegisterOwnerModel owner, string? connName = "MySqlConn")
+    {
+        string sql = $@"insert into {owner.PISSchema}.RCoInfo (Id, CoName, ShortName)
+                        select 1, @CompanyName, @CompanyCode from dual where not exists (select 1 from {owner.PISSchema}.RCoInfo);
+                        insert into {owner.OldPis}.coinfo (CoName, shortname, schemapis, schemapay, schemaams)
+                        select @CompanyName, @CompanyCode, @PISSchema, @PaySchema, @AMSSchema from dual
+                        where not exists (select 1 from {owner.OldPis}.coinfo);
+                        update {owner.PaySchema}.Settings set CoShortName = left(@CompanyCode, 15), CoFullName = left(@CompanyName, 80)
+                        where Id = 1 and (ifnull(CoShortName, '') = '' and ifnull(CoFullName, '') = '');";
+        await _sql.ExecuteCmd(sql, owner, connName);
+    }
+
+    // -- 04 Payroll groups of a new company : possible group names in {OldPay}.Payrollgrp (own list, not copied from the new Pay), only when the table is empty --
+    public async Task _01PayrollGrps(string? oldPaySchema, string? connName = "MySqlConn")
+    {
+        string sql = $@"insert into {oldPaySchema}.Payrollgrp (Code, ClNumber, Name, Status)
+                        select lpad(t.n, 5, '0'), lpad(t.n, 5, '0'), t.name, 'A'
+                        from (select 1 n, 'Head Office' name union all select 2, 'Regular Employees' union all select 3, 'Probationary Employees'
+                              union all select 4, 'Contractual Employees' union all select 5, 'Project-Based Employees' union all select 6, 'Consultants') t
+                        where not exists (select 1 from {oldPaySchema}.Payrollgrp);";
+        await _sql.ExecuteCmd(sql, new { }, connName);
     }
 
     // -- 04 Employee : users + CompanyInvite (P pending) + MainPis.Empmas, in one transaction ------

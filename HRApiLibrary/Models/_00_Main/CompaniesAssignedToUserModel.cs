@@ -17,6 +17,7 @@ public class CompaniesAssignedToUserModel
     public string? ApplicantSchema { get; set; }
     public string? PisSchema { get; set; }
     public string? PaySchema { get; set; }
+    public string CoTypeCode { get; set; } = string.Empty;
 
     //---- Company User ------------------------------
     public int? UserId { get; set; }

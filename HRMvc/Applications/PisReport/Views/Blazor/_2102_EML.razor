@@ -1,36 +1,68 @@
 ﻿@using HRMvc.Applications.PisReport.Vars
 @using HRMvc.Applications.PisReport.Views.Blazor._2102
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRApiLibrary.DataAccess._20_Pay.Interface
+
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IOPisReportDataAccess _pisRep
+@inject IOCoinfoDataAccess _coinfo
+@inject IRCoInfoDataAccess _rcoinfo
+
+
+<style>
+    .ao-note { color:#6c757d; font-size:12px; }
+</style>
 
 <TelerikRootComponent>
     <div class="position-relative">
+        <TelerikNotification @ref="@NotificationRef" HorizontalPosition="@NotificationHorizontalPosition.Right" VerticalPosition="@NotificationVerticalPosition.Top" AnimationType="@AnimationType.SlideLeft" />
+        <TelerikLoaderContainer Visible="@v.IsLoading" LoaderType="@LoaderType.ConvergingSpinner" />
 
-        @*--- TELERIK NOTIFICATION ---*@
-        <TelerikNotification @ref="@NotificationRef"
-                             HorizontalPosition="@NotificationHorizontalPosition.Right"
-                             VerticalPosition="@NotificationVerticalPosition.Top"
-                             AnimationType="@AnimationType.SlideLeft" />
-
-        @*--- TELERIK LOADER ---*@
-        <TelerikLoaderContainer Visible="@v.IsLoading"
-                                LoaderType="@LoaderType.ConvergingSpinner" />
-
-        @*--- PARAMETERS ---*@
         <CascadingValue Value="@Uc">
             <CascadingValue Value="@v">
                 <CascadingValue Value="@rv">
                     <CascadingValue Value="@NotificationRef">
                         <_00BT_FullW HdrCaption="Employee Masterlist">
                             <Details>
-
-                                @*--- REPORT ---*@
                                 <_02BTRep Rv="rv" ChildAction="ChildAction" />
 
+                                <div class="p-0">
+                                    <div class="card-header d-flex gap-2">
+                                        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" tabindex="1" @onclick="ShowFilterModal">Filter List</button>
+                                        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="2" @onclick="GenerateReport">Print</button>
+                                    </div>
 
 
 
-                                 <_2102_EmployeeMasterList ChildAction="ChildAction" /> 
+                                    <_2102_EmployeeMasterList ChildAction="ChildAction" />
 
 
+
+                                    <TelerikWindow Modal="true" @bind-Visible="@showStatus" Width="420px" Height="560px">
+                                        <WindowTitle>Employee Status Settings</WindowTitle>
+                                        <WindowContent>
+                                            <div class="ao-note mb-2">Check the statuses of the employees you want to display in the list.</div>
+                                            <TelerikGrid Data="@v.OEmpStatuses" Height="420px" Size="@ThemeConstants.Grid.Size.Small">
+                                                <GridColumns>
+                                                    <GridColumn Field="@nameof(OEmpstatModel.IsMarked)" Title="" Width="50px">
+                                                        <Template>
+                                                            @{
+                                                                var s = (OEmpstatModel)context;
+                                                            }
+                                                            <TelerikCheckBox Value="@s.IsMarked" ValueChanged="@((bool value) => ToggleStatus(s, value))" />
+                                                        </Template>
+                                                    </GridColumn>
+                                                    <GridColumn Field="@nameof(OEmpstatModel.Name)" Title="Employee Status" />
+                                                </GridColumns>
+                                            </TelerikGrid>
+                                        </WindowContent>
+                                        <WindowActions>
+                                            <WindowAction Name="Close" />
+                                        </WindowActions>
+                                    </TelerikWindow>
+                                
+                                </div>
                             </Details>
                         </_00BT_FullW>
                     </CascadingValue>
@@ -38,30 +70,213 @@
             </CascadingValue>
         </CascadingValue>
     </div>
-
 </TelerikRootComponent>
 
 @code {
     [Parameter]
     public UserClaimsModel Uc { get; set; } = new();
 
-    V2102Model v = new();
-    V00_RepVars rv = new();
-
+    private V2102Model v = new();
+    private V00_RepVars rv = new();
     private TelerikNotification? NotificationRef;
+    private bool showStatus = false;
 
-
+    // INITIALIZATION
     protected override async Task OnInitializedAsync()
     {
-        v.IsLoading = false;
+        v.IsLoading = true;
+        try
+        {
+            if (Uc?.Conn == null || Uc.OpisDb == null)
+            {
+                NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            await LoadEmployeeStatuses();
+
+
+            await _02LoadMasterEmployeeList();
+            InitializeReport();
+            await _02LoadCompanyInfo();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to initialize Employee Masterlist.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            v.IsLoading = false;
+        }
     }
 
-
-
-    private async Task ChildAction()
+    // CHILD ACTION
+    private Task ChildAction()
     {
-        if (v == null) return;
-
         v.Action = "";
+        return Task.CompletedTask;
     }
+
+    private async Task _02LoadMasterEmployeeList()
+    {
+        try
+        {
+            List<string> statuses = v.OEmpStatuses.Where(s => s.IsMarked && !string.IsNullOrEmpty(s.Name)).Select(s => s.Code!).ToList();
+
+            var result = await _pisRep._02EmpmasByStatusByClient(statuses, Uc.OpisDb, Uc.Conn);
+            v.OEmpmass = result ?? [];
+
+            v.RepDtls = v.OEmpmass.Select(x => new R2102Model
+            {
+                EmpNumber = x.EmpNumber,
+                EmpName = x.EmpName,
+                ClName = x.ClName,
+                EmpStatus = x.EmpStatus
+            }).ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load employee master list. Please try again or contact your system administrator.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private async Task LoadEmployeeStatuses()
+    {
+        try
+        {
+            var result = await _pisRep._02Empstats(Uc.OpisDb, Uc.Conn);
+            v.OEmpStatuses = result ?? [];
+
+
+            foreach (var s in v.OEmpStatuses)
+            {
+                if (s.IsResigned == "0")
+                {
+                    s.IsMarked = true;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            v.OEmpStatuses = [];
+            NotificationRef?.Show("Unable to load employee status. Please try again or contact your system administrator.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private async Task ToggleStatus(OEmpstatModel s, bool status)
+    {
+        bool previousStatus = s.IsMarked;
+        try
+        {
+            s.IsMarked = status;
+            await _02LoadMasterEmployeeList();
+        }
+        catch (Exception ex)
+        {
+            s.IsMarked = previousStatus;
+            Console.WriteLine(ex);
+        }
+    }
+
+    private Task ShowFilterModal()
+    {
+        showStatus = true;
+        return Task.CompletedTask;
+    }
+
+    private async Task GenerateReport()
+    {
+        if (v.RepDtls == null || !v.RepDtls.Any())
+        {
+            NotificationRef?.Show("No employee records available for printing.", ThemeConstants.Notification.ThemeColor.Warning);
+            return;   // not "return Task.CompletedTask;"
+        }
+
+        try
+        {
+            v.IsLoading = true;
+
+            // Logo loaded once in _02LoadCompanyInfo. The report groups/sorts rows by status,
+            // so put it on every row, not just the first (same byte[], no copy)
+            foreach (var r in v.RepDtls) r.Logo = CompanyLogo;
+
+            rv.RelativePath = "Reports/_01Pis/J_2102_EML1.trdp";
+            rv.ReportData = v.RepDtls;
+            rv.ReportParams["ReportTitle"] = "Employee Master List";
+            rv.SelectedFormat = "PDF";
+            rv.ShowModal = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to generate employee masterlist report.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            v.IsLoading = false;
+        }
+        // no return needed at the end
+    }
+
+    private void InitializeReport()
+    {
+        rv.MCaption = "Employee Master List";
+        rv.RefreshToken = 21020000;
+        rv.ReportParams = new()
+        {
+            ["CoName"] = "-",
+            ["CoAddress"] = "-",
+            ["ReportTitle"] = "",
+            ["RunDate"] = DateTime.Now
+        };
+    }
+
+    // Company logo for the report header, loaded once with the company info (OnInitializedAsync).
+    // (Telerik report parameters can't hold an image, so the report reads it as =Fields.Logo from the rows.)
+    private byte[]? CompanyLogo;
+
+
+    // Company name / address / logo for the report header, read the same way as Company Information (_2005):
+    // the old PIS (Coinfo) comes first; what it does not have is taken from the new PIS (RCoInfo).
+    private async Task _02LoadCompanyInfo()
+    {
+        try
+        {
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
+
+            rv.ReportParams["CoName"] = Pick(o?.CoName, r?.CoName) ?? "";
+
+            // Old PIS keeps the full address in CoAdd (Address 1 + Address 2); otherwise join the two lines
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd,
+                                                JoinAddress(o?.Add1, o?.Add2),
+                                                JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load company information.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+
+        // Separate try: a missing logo should not stop the name / address from loading, and vice versa
+        try
+        {
+            CompanyLogo = (await _logo.GetAsync(Uc))?.Data;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+        }
+    }
+
+
+    // First value that is not empty (same helper as Company Information)
+    private static string? Pick(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    private static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
 }

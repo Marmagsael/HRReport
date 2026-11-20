@@ -1,4 +1,4 @@
-﻿using HRApiLibrary.DataAccess._00_Main;
+using HRApiLibrary.DataAccess._00_Main;
 using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.DataAccess._10_Pis;
 using HRApiLibrary.DataAccess._10_Pis.Interface;
@@ -497,7 +497,7 @@ public class AuthenticationController : Controller
         
     }
 
-    // -- 02.05 Tables of the current company (login / switch company) : only when appsettings "Migrations" is "true" --
+    // -- 02.05 Tables of the current company (login only) : only when appsettings "Migrations" is "true" --
     // -- a new company gets its tables + initial data in L01CompanySetup.CreateSchemas --
     private async Task _01CurrentCompanyTables(UsersModel? user, UserCompanyModel? uc, string conn)
     {
@@ -509,7 +509,7 @@ public class AuthenticationController : Controller
         }
         catch (Exception ex) { Console.WriteLine($"Migrations : user tables failed : {ex.Message}"); }
 
-        await MigrationExt.RunCompany(HttpContext.RequestServices, uc.Id);
+        await MigrationExt.RunOwnedCompanies(HttpContext.RequestServices, user.Id ?? 0, uc.Id);
     }
 
     private async Task CreateCompany(UsersModel user, UserCompanyModel? uc, string conn)
@@ -576,7 +576,6 @@ public class AuthenticationController : Controller
         UsersModel? user        = await _mainDA._02UsersById(userId, schema, conn);
         UserCompanyModel? uc    = await _02UserCompany(user!, schema, conn);
         await CreateClaims(user!, uc);
-        await _01CurrentCompanyTables(user, uc, conn);
 
         TempData["EngOk"] = $"You are now working in {uc?.CompanyName}.";
         return Redirect("~/12/003");
@@ -772,6 +771,16 @@ public class AuthenticationController : Controller
             empnumber = res.First().EmpNumber ?? "00000";    
             empmasId = res.First().Id.ToString() ?? "0";
         }
+        else if (!string.IsNullOrWhiteSpace(oldPis) && !string.IsNullOrWhiteSpace(email))
+        {
+            // -- No PIS record linked to this user yet : the old PIS (source of truth) finds the employee number by email --
+            try
+            {
+                var byMail = await _oldEmpmas._02ByEmail(email, oldPis, conn ?? "");
+                if (byMail?.Count > 0 && !string.IsNullOrWhiteSpace(byMail.First()?.EmpNumber)) empnumber = byMail.First()!.EmpNumber!.Trim();
+            }
+            catch { }
+        }
 
         if (!string.IsNullOrEmpty(user.DefaultCoId.ToString()) && user.DefaultCoId != 0)
         {
@@ -826,6 +835,7 @@ public class AuthenticationController : Controller
             new("Empnumber",            empnumber  ?? "00000"),  
             new("OldPis",               oldPis  ?? "secpis"),  
             new("OldPay",               oldPay  ?? "pay"),  
+            new("CoTypeCode",           uc?.CoTypeCode ?? ""),
             
             new("IsExclusiveCompany",   isExclusiveCompany),
             new("ExclusiveCompany",    exclusiveCompany), // For GSIA

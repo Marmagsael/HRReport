@@ -179,6 +179,8 @@ public static class ApiExt
         builder.Services.AddScoped<IOProcodeDataAccess, OProcodeDataAccess>();
         builder.Services.AddScoped<IOMlacodeDataAccess, OMlacodeDataAccess>();
         builder.Services.AddScoped<IOPositionDataAccess, OPositionDataAccess>();
+        builder.Services.AddScoped<IODesignationDataAccess, ODesignationDataAccess>();
+        builder.Services.AddScoped<IOLeaveTypeSyncDataAccess, OLeaveTypeSyncDataAccess>();
         builder.Services.AddScoped<IOInsuranceaccidentDataAccess, OInsuranceaccidentDataAccess>();
         builder.Services.AddScoped<ILvcreditDataAccess, LvcreditDataAccess>();
 
@@ -222,9 +224,11 @@ public static class ApiExt
         
         //-- Old Pis -----------------------------------------------------------------------
         builder.Services.AddScoped<IOCoinfoDataAccess, OCoinfoDataAccess>();
+        builder.Services.AddScoped<IRCoInfoDataAccess, RCoInfoDataAccess>();
         builder.Services.AddScoped<IOClientDataAccess, OClientDataAccess>();
         builder.Services.AddScoped<IClientstatusDataAccess, ClientstatusDataAccess>();
         builder.Services.AddScoped<IOEmpstatDataAccess, OEmpstatDataAccess>();
+        builder.Services.AddScoped<IOEmpstatMgtDataAccess, OEmpstatMgtDataAccess>();
         builder.Services.AddScoped<IODeprecDataAccess, ODeprecDataAccess>();
         builder.Services.AddScoped<IOPisReportDataAccess, OPisReportDataAccess>();
         builder.Services.AddScoped<IOPisDomainaccessDataAccess, OPisDomainaccessDataAccess>();
@@ -250,9 +254,11 @@ public static class ApiExt
         builder.Services.AddScoped<IOPaymainhdrDataAccess, OPaymainhdrDataAccess>();
         builder.Services.AddScoped<IOLoansDataAccess, OLoansDataAccess>();
         builder.Services.AddScoped<IOChartofacctDataAccess, OChartofacctDataAccess>();
+        builder.Services.AddScoped<IOChartAccountDataAccess, OChartAccountDataAccess>();
         builder.Services.AddScoped<IOEmpportalDataAccess, OEmpportalDataAccess>();
         builder.Services.AddScoped<IOPayrollgrpDataAccess, OPayrollgrpDataAccess>();
         builder.Services.AddScoped<IOHolidayDataAccess, OHolidayDataAccess>();
+        builder.Services.AddScoped<IOManhourPushDataAccess, OManhourPushDataAccess>();
         builder.Services.AddScoped<IOSalgradeDataAccess, OSalgradeDataAccess>();
         builder.Services.AddScoped<IOAcctMappingDataAccess, OAcctMappingDataAccess>();
         builder.Services.AddScoped<IORateSetupDataAccess, ORateSetupDataAccess>();

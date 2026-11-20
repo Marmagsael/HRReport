@@ -1,4 +1,5 @@
 @inject IMainmenuDataAccess _menu
+@inject HRMvc.StartupConfig.PayAccessService _access
 
 <link rel="stylesheet" href="css/ReportLayout/report-left-menu.css" />
 
@@ -18,6 +19,42 @@
     </ul>
 </div>
 
+@* --- Quick Links / Dashboard --- *@
+<div class="report-left-menu">
+    <ul>
+        <div class="fw-semibold" style="background:rgba(217,72,15,.09);">
+            <li class="menu-item">
+                <a href="13T/110" style="color:#d9480f !important;">
+                    <div class="d-flex align-items-center p-1 gap-2" style="color:#d9480f !important;">
+                        <i class="fa-solid fa-bolt fs-5"></i>
+                        Quick Links
+                    </div>
+                </a>
+            </li>
+        </div>
+        <div class="fw-semibold" style="background:rgba(11,114,133,.09);">
+            <li class="menu-item">
+                <a href="13T/101" style="color:#0b7285 !important;">
+                    <div class="d-flex align-items-center p-1 gap-2" style="color:#0b7285 !important;">
+                        <i class="fa-solid fa-gauge-high fs-5"></i>
+                        Dashboard
+                    </div>
+                </a>
+            </li>
+        </div>
+        <div class="fw-semibold" style="background:rgba(47,158,68,.09);">
+            <li class="menu-item">
+                <a href="13T/100" style="color:#2f9e44 !important;">
+                    <div class="d-flex align-items-center p-1 gap-2" style="color:#2f9e44 !important;">
+                        <i class="fa-solid fa-list-check fs-5"></i>
+                        Pre-requisites
+                    </div>
+                </a>
+            </li>
+        </div>
+    </ul>
+</div>
+
 <div class="report-left-menu">
     <ul>
         <li class="menu-item">
@@ -30,7 +67,6 @@
             </a>
             <ul class="submenu">
                 <ReportLeftMenuDtl1 Menus="menuspay" ParentId="101" />
-                <ReportLeftMenuDtl1 Menus="menuspay" ParentId="11001" />
             </ul>
         </li>
 
@@ -79,6 +115,11 @@
     protected override async Task OnInitializedAsync()
     {
         menus       = await _menu._02("Main", Uc?.Conn ?? "") ?? [];
-        menuspay    = await _menu._02("MainPay", Uc?.Conn ?? "") ?? [];
+        menuspay    = await _menu._02("MainPay", Uc?.CoTypeCode, Uc?.Conn ?? "") ?? [];
+        if (HttpContext != null)
+        {
+            var allowed = await _access.AllowedMenuIdsAsync(HttpContext.User);
+            menuspay    = HRMvc.StartupConfig.PisAccessService.Filter(menuspay, allowed);
+        }
     }
 }

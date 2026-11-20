@@ -1,4 +1,4 @@
-﻿using Dapper;
+using Dapper;
 using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._00_Main;
@@ -40,6 +40,11 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         await _01CompanyInvite(schema, connName);
         await _01CompanyUserType(schema, connName);
         await _01EmailOtp(schema, connName);
+        await _01CompanyType(schema, connName);
+        await _01MenuCoTypeId(schema, connName);
+        await _01MenuCoTypeId("MainPis", connName);
+        await _01MenuCoTypeId("MainPay", connName);
+        await _01MenuSecurityOnly(connName);
         await _01MenuSystemApplication(schema, connName);
 
 
@@ -517,6 +522,9 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
                     OldPay          VARCHAR (60)    NULL,
                     OldPis          VARCHAR (60)    NULL,
                     CompanyCode     VARCHAR (10)    NULL,
+                    EmployeeCnt     INT             NOT NULL DEFAULT 100,
+                    TimeZone        VARCHAR (50)    NOT NULL DEFAULT 'Asia/Manila',
+                    CoTypeCode      VARCHAR (10)    NOT NULL DEFAULT '',
                     PRIMARY KEY (`Id`),
                     UNIQUE KEY uq_userscompany_companycode (CompanyCode)) Engine = InnoDB;";
         await _sql.ExecuteCmd(sql, new { }, connName);
@@ -545,6 +553,26 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         if (!columns.Any(c => c.Field == "OldPis"))
         {
             sql = $@"ALTER TABLE {schema}.UsersCompany ADD COLUMN OldPis VARCHAR (60) NULL";
+            await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+        if (!columns.Any(c => c.Field == "EmployeeCnt"))
+        {
+            sql = $@"ALTER TABLE {schema}.UsersCompany ADD COLUMN EmployeeCnt INT NOT NULL DEFAULT 100";
+            await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+        if (!columns.Any(c => c.Field == "TimeZone"))
+        {
+            sql = $@"ALTER TABLE {schema}.UsersCompany ADD COLUMN TimeZone VARCHAR (50) NOT NULL DEFAULT 'Asia/Manila'";
+            await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+        if (!columns.Any(c => c.Field == "CoTypeCode"))
+        {
+            sql = $@"ALTER TABLE {schema}.UsersCompany ADD COLUMN CoTypeCode VARCHAR (10) NOT NULL DEFAULT ''";
+            await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+        if (columns.Any(c => c.Field == "CoTypeId"))
+        {
+            sql = $@"ALTER TABLE {schema}.UsersCompany DROP COLUMN CoTypeId";
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
     }
@@ -706,6 +734,196 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
     }
 
 
+
+    // -- Main.CompanyType : the type of a company (UsersCompany.CoTypeCode and Menu.CoTypeCode hold its Code); alphabetical by name, Others last --
+    private async Task _01CompanyType(string? schema, string? connName)
+    {
+        var sql = $@"CREATE TABLE IF NOT EXISTS {schema}.CompanyType (
+                        Id      INT UNSIGNED    NOT NULL AUTO_INCREMENT,
+                        Code    VARCHAR (10)    NOT NULL,
+                        Name    VARCHAR (80)    NOT NULL,
+                        PRIMARY KEY (`Id`),
+                        UNIQUE KEY uq_companytype_code (Code)) Engine = InnoDB;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        (string Code, string Name)[] types =
+        {
+            ("ACC", "Accounting / Auditing Firm"),
+            ("ADV", "Advertising / Marketing Agency"),
+            ("AGS", "Agricultural Supply"),
+            ("AIR", "Airline / Aviation"),
+            ("APL", "Appliance / Electronics Store"),
+            ("AQU", "Aquaculture / Fishpond"),
+            ("ARC", "Architectural / Design Firm"),
+            ("ARM", "Armored Car / Cash Delivery Services"),
+            ("ASN", "Association / Union"),
+            ("AUT", "Automotive / Auto Parts"),
+            ("BAK", "Bakery"),
+            ("BNK", "Bank"),
+            ("BAR", "Bar / Club"),
+            ("BEV", "Beverage Manufacturing"),
+            ("BPO", "BPO / Call Center"),
+            ("MNT", "Building Maintenance"),
+            ("BUS", "Bus / Land Transport"),
+            ("CAF", "Café / Coffee Shop"),
+            ("CAR", "Car Dealership"),
+            ("CAS", "Casino / Gaming"),
+            ("CTR", "Catering Services"),
+            ("CEM", "Cement / Construction Materials"),
+            ("CHM", "Chemicals"),
+            ("CIN", "Cinema / Theater"),
+            ("CIV", "Civil Works / Infrastructure"),
+            ("CLN", "Clinic / Medical Center"),
+            ("COL", "College / University"),
+            ("CON2", "Condominium Corporation / HOA"),
+            ("CNV", "Convenience Store"),
+            ("CSM", "Cosmetics / Personal Care"),
+            ("CUR", "Courier / Delivery"),
+            ("COP", "Credit Cooperative"),
+            ("CBR", "Customs Brokerage"),
+            ("DAT", "Data Center / Hosting"),
+            ("DNT", "Dental Clinic"),
+            ("DPT", "Department Store / Mall"),
+            ("LAB", "Diagnostic Laboratory"),
+            ("DRV", "Driver / Chauffeur Services"),
+            ("DRG", "Drugstore / Pharmacy"),
+            ("ECM", "E-commerce / Online Selling"),
+            ("ELC", "Electric Distribution / Cooperative"),
+            ("ELE", "Electrical Contractor"),
+            ("ELX", "Electronics / Semiconductor"),
+            ("ENG", "Engineering Consultancy"),
+            ("ENT", "Entertainment / Amusement"),
+            ("EVT", "Events / Function Venue"),
+            ("FAC", "Facility Management"),
+            ("AGR", "Farming / Agriculture"),
+            ("FFD", "Fast Food"),
+            ("FEE", "Feed Mill"),
+            ("FSH", "Fishing"),
+            ("FDM", "Food Manufacturing / Processing"),
+            ("SHO", "Footwear / Leather"),
+            ("FRN", "Franchise Business"),
+            ("FUR", "Furniture / Woodworks"),
+            ("GAR", "Garments / Textile"),
+            ("GSS", "Gasoline Station"),
+            ("CON", "General Construction"),
+            ("MFG", "General Manufacturing"),
+            ("GCC", "GOCC"),
+            ("GYM", "Gym / Fitness Center"),
+            ("HDW", "Hardware / Construction Supply"),
+            ("HSP", "Hospital"),
+            ("HTL", "Hotel"),
+            ("HKP", "Housekeeping Services"),
+            ("IMP", "Import / Export"),
+            ("INN", "Inn / Pension House"),
+            ("INS", "Insurance"),
+            ("ISP", "Internet Service Provider"),
+            ("INV", "Investigation / Detective Agency"),
+            ("ITS", "IT Services / Software Development"),
+            ("JAN", "Janitorial Services"),
+            ("LND", "Landscaping / Gardening Services"),
+            ("LAU", "Laundry Services"),
+            ("LAW", "Law Firm"),
+            ("LEN", "Lending / Financing Company"),
+            ("LGU", "Local Government Unit"),
+            ("LOG", "Logistics / Freight Forwarding"),
+            ("GAS", "LPG / Fuel Distribution"),
+            ("CNS", "Management Consultancy"),
+            ("MPW", "Manpower Agency"),
+            ("MEC", "Mechanical / HVAC Contractor"),
+            ("MED", "Media / Broadcasting"),
+            ("MSG", "Messengerial Services"),
+            ("MIN", "Mining"),
+            ("MTR", "Motorcycle Dealership"),
+            ("GOV", "National Government Agency"),
+            ("NGO", "NGO / Foundation"),
+            ("NUR", "Nursing Home / Caregiving"),
+            ("OIL", "Oil and Gas"),
+            ("OVR", "Overseas Recruitment Agency"),
+            ("PPR", "Paper / Printing"),
+            ("PRK", "Parking Services"),
+            ("PWN", "Pawnshop"),
+            ("PYR", "Payroll / HR Outsourcing"),
+            ("PST", "Pest Control Services"),
+            ("PHM", "Pharmaceutical Manufacturing"),
+            ("HOG", "Piggery / Livestock"),
+            ("PLT", "Plantation (Banana, Sugar, Coconut)"),
+            ("PLS", "Plastics / Packaging"),
+            ("PLB", "Plumbing Contractor"),
+            ("PRT", "Port / Arrastre Services"),
+            ("PLY", "Poultry"),
+            ("PWR", "Power Generation"),
+            ("PRE", "Pre-need"),
+            ("PMG", "Property Management"),
+            ("PUB", "Publishing"),
+            ("QRY", "Quarrying"),
+            ("REB", "Real Estate Brokerage"),
+            ("RED", "Real Estate Developer"),
+            ("REL", "Religious Organization"),
+            ("REM", "Remittance / Money Changer"),
+            ("RNE", "Renewable Energy (Solar, Wind, Hydro)"),
+            ("RSR", "Resort"),
+            ("RST", "Restaurant"),
+            ("RET", "Retail Store"),
+            ("REV", "Review Center"),
+            ("RCM", "Rice Mill"),
+            ("RBK", "Rural / Thrift Bank"),
+            ("SAR", "Sari-sari / Mini Mart"),
+            ("SCH", "School (Basic Education)"),
+            ("SEC", "Security Agency"),
+            ("SHP", "Shipbuilding / Ship Repair"),
+            ("SHI", "Shipping / Maritime"),
+            ("SPA", "Spa / Wellness / Salon"),
+            ("STF", "Staffing / Recruitment Agency"),
+            ("STL", "Steel / Metal Fabrication"),
+            ("SGM", "Sugar Mill"),
+            ("SUP", "Supermarket / Grocery"),
+            ("TAX", "Taxi / TNVS"),
+            ("TEL", "Telecommunications"),
+            ("TRC", "Training Center / TESDA"),
+            ("TRV", "Travel Agency / Tours"),
+            ("TRK", "Trucking / Hauling"),
+            ("VET", "Veterinary Clinic"),
+            ("WRH", "Warehousing"),
+            ("WTR", "Water Utility / Water District"),
+            ("WHS", "Wholesale / Distribution"),
+            ("OTH", "Others")
+        };
+
+        var have = (await _sql.FetchData<string, dynamic>($"select Code from {schema}.CompanyType", new { }, connName)).ToHashSet();
+        foreach (var t in types)
+        {
+            if (have.Contains(t.Code)) continue;
+            await _sql.ExecuteCmd($"INSERT INTO {schema}.CompanyType (Code, Name) VALUES (@Code, @Name)", new { t.Code, t.Name }, connName);
+        }
+    }
+
+    // -- Main.Menu.CoTypeCode : 'ALL' = every company, otherwise only the companies with that UsersCompany.CoTypeCode (CompanyType.Code) --
+    private async Task _01MenuCoTypeId(string? schema, string? connName)
+    {
+        var tbl = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.tables where lower(table_schema) = lower(@Schema) and lower(table_name) = 'menu'", new { Schema = schema }, connName);
+        if (tbl.FirstOrDefault() == 0) return;
+        var cols = await _sql.FetchData<string, dynamic>(
+            "select column_name from information_schema.columns where lower(table_schema) = lower(@Schema) and lower(table_name) = 'menu' and column_name in ('CoTypeCode', 'CoTypeId')", new { Schema = schema }, connName);
+        if (!cols.Contains("CoTypeCode"))
+            await _sql.ExecuteCmd($"ALTER TABLE {schema}.Menu ADD COLUMN CoTypeCode VARCHAR (10) NOT NULL DEFAULT 'ALL'", new { }, connName);
+        if (cols.Contains("CoTypeId"))
+            await _sql.ExecuteCmd($"ALTER TABLE {schema}.Menu DROP COLUMN CoTypeId", new { }, connName);
+
+        // -- every menu without a company type is for all companies --
+        await _sql.ExecuteCmd($"UPDATE {schema}.Menu SET CoTypeCode = 'ALL' WHERE CoTypeCode IS NULL OR TRIM(CoTypeCode) = ''", new { }, connName);
+    }
+
+    // -- Security Agency only (CompanyType.Code SEC): the guard modules of Transaction and Compliance Report --
+    private async Task _01MenuSecurityOnly(string? connName)
+    {
+        var tbl = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.tables where lower(table_schema) = 'mainpis' and lower(table_name) = 'menu'", new { }, connName);
+        if (tbl.FirstOrDefault() == 0) return;
+        // -- Deviation Penalty (2309) was once saved as the literal header row (Type, DispText ...) --
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Type = 'Dtl-Report', IdParent = 2301, Indent = 1, Icon = 'report_problem', DispText = 'Deviation Penalty', Action = '14/2309', Odr = 2310, CoTypeCode = 'SEC' WHERE Id = 2309 AND Type = 'Type'", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2303, 2304, 2305, 2307, 2308, 2309, 2392, 2393, 2202, 2204, 2205, 2206, 2207, 2208, 2209, 2210, 2211, 2212, 2214, 2215, 2216, 2217) AND CoTypeCode = 'ALL'", new { }, connName);
+    }
 
     // -- System Application (15/502) in the left menu; main.Menu itself is not made here --
     private async Task _01MenuSystemApplication(string? schema, string? connName)

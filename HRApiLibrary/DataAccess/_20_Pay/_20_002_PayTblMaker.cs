@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using HRApiLibrary.DataAccess._20_Pay.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._20_Pay;
@@ -96,6 +96,8 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
 
         await Menus("MainPis", connName, country);
         await Menus("MainPay", connName, country);
+        await AddIsCommercialUse("Main", connName);
+        await MenusMainPisData(connName);
         await MenusMainPayData(connName);
         await _01_102_MatrixWTax(schema, connName, country);
         await _01_103_MatrixSss(schema, connName, country);
@@ -103,6 +105,7 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
         await _01_104_MatrixPagibig(schema, connName, country);
 
         if (schema != "MainPay") await _01_303_PaymaindtlsetupPH(schema, connName, country);
+        if (schema != "MainPay" && country == "PH") await _02SeedPayDefaults(schema, connName);
 
     }
 
@@ -397,8 +400,14 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
         var res = await _sql.FetchData<SettingsModel, dynamic>(sql, new { }, connName);
         if (res == null || res.Count == 0)
         {
-            sql = $@" insert into {schema}.Settings (Daytohours) values (8)";
+            // -- Night differential window per the Labor Code (Art. 86) : 10:00 PM to 6:00 AM --
+            sql = $@" insert into {schema}.Settings (Daytohours, NDStart, NDEnd) values (8, 2200, 600)";
             await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+        else
+        {
+            await _sql.ExecuteCmd($"update {schema}.Settings set NDStart = 2200 where NDStart is null", new { }, connName);
+            await _sql.ExecuteCmd($"update {schema}.Settings set NDEnd = 600 where NDEnd is null", new { }, connName);
         }
     }
     private async Task _00_001_PayrollPrd(string? schema, string? connName)
@@ -577,7 +586,12 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
         {
             sql = $@"Insert into {schema}.PayrollGrp 
                         (ClNumber, Name   ) values 
-                        ('00001',  'Main' ) ;";
+                        ('00001',  'Head Office' ),
+                        ('00002',  'Regular Employees' ),
+                        ('00003',  'Probationary Employees' ),
+                        ('00004',  'Contractual Employees' ),
+                        ('00005',  'Project-Based Employees' ),
+                        ('00006',  'Consultants' ) ;";
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
     }
@@ -995,7 +1009,113 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
                           DispText      VARCHAR (80),
                           Action        VARCHAR (45),
                           Odr           INTEGER,
+                          IsCommercialUse     TINYINT         UNSIGNED NOT NULL DEFAULT 1,
+                          CoTypeCode          VARCHAR (10)    NOT NULL DEFAULT 'ALL',
                           PRIMARY KEY (`Id`))   ENGINE = InnoDB; ";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+        await AddIsCommercialUse(schema, connName);
+        await AddMenuCoTypeCode(schema, connName);
+    }
+
+    // -- Menu.IsCommercialUse on Main, MainPis and MainPay : added when the table already exists without it --
+    private async Task AddIsCommercialUse(string? schema, string? connName)
+    {
+        var has = await _sql.FetchData<long, dynamic>(
+            @"select count(*) from information_schema.columns
+              where lower(table_schema) = lower(@Schema) and lower(table_name) = 'menu' and column_name = 'IsCommercialUse'", new { Schema = schema }, connName);
+        var tbl = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.tables where lower(table_schema) = lower(@Schema) and lower(table_name) = 'menu'", new { Schema = schema }, connName);
+        if (tbl.FirstOrDefault() > 0 && has.FirstOrDefault() == 0)
+            await _sql.ExecuteCmd($"ALTER TABLE {schema}.Menu ADD COLUMN IsCommercialUse TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER Odr", new { }, connName);
+    }
+
+    // -- Menu.CoTypeCode on MainPis and MainPay : 'ALL' = every company, otherwise only the companies of that CompanyType.Code --
+    private async Task AddMenuCoTypeCode(string? schema, string? connName)
+    {
+        var has = await _sql.FetchData<long, dynamic>(
+            @"select count(*) from information_schema.columns
+              where lower(table_schema) = lower(@Schema) and lower(table_name) = 'menu' and column_name = 'CoTypeCode'", new { Schema = schema }, connName);
+        var tbl = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.tables where lower(table_schema) = lower(@Schema) and lower(table_name) = 'menu'", new { Schema = schema }, connName);
+        if (tbl.FirstOrDefault() > 0 && has.FirstOrDefault() == 0)
+            await _sql.ExecuteCmd($"ALTER TABLE {schema}.Menu ADD COLUMN CoTypeCode VARCHAR (10) NOT NULL DEFAULT 'ALL' AFTER IsCommercialUse", new { }, connName);
+    }
+
+    // -- MainPis.Menu 14/Compliance order: Status Mgt | Assignment Order, Special Duty Order | RTU, Recall Order, the rest --
+    private async Task MenusMainPisData(string? connName)
+    {
+        string? sql = @"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (2005, 'Dtl-Report', 2001, 1, 'business', 'Company Information', '14/2005', 2),
+                            (2310, 'Dtl-Report', 2301, 1, 'flight_takeoff', 'OB Entry', '14/2310', 2311),
+                            (2391, 'Separator', 2301, 1, NULL, '-', NULL, 2303),
+                            (2392, 'Separator', 2301, 1, NULL, '-', NULL, 2306),
+                            (2393, 'Separator', 2301, 1, NULL, '-', NULL, 2311),
+                            (2066, 'Dtl-Report', 2051, 1, 'account_tree', 'Division Entry', '14/2066', 2054),
+                            (2067, 'Dtl-Report', 2051, 1, 'corporate_fare', 'Department Entry', '14/2067', 2055),
+                            (2068, 'Dtl-Report', 2051, 1, 'segment', 'Section Entry', '14/2068', 2056),
+                            (2065, 'Dtl-Report', 2051, 1, 'badge', 'Designation Entry', '14/2065', 2058),
+                            (2394, 'Separator', 2051, 1, NULL, '-', NULL, 2053),
+                            (2395, 'Separator', 2051, 1, NULL, '-', NULL, 2055),
+                            (2396, 'Separator', 2051, 1, NULL, '-', NULL, 2057),
+                            (2397, 'Separator', 2051, 1, NULL, '-', NULL, 2059),
+                            (2398, 'Separator', 2051, 1, NULL, '-', NULL, 2061),
+                            (2411, 'Separator', 2051, 1, NULL, '-', NULL, 2063),
+                            (2412, 'Separator', 2051, 1, NULL, '-', NULL, 2065),
+                            (2413, 'Separator', 2051, 1, NULL, '-', NULL, 2067),
+                            (2414, 'Separator', 2051, 1, NULL, '-', NULL, 2069),
+                            (2415, 'Separator', 2051, 1, NULL, '-', NULL, 2071),
+                            (2416, 'Separator', 2051, 1, NULL, '-', NULL, 2073),
+                            (2417, 'Separator', 2051, 1, NULL, '-', NULL, 2075),
+                            (2418, 'Separator', 2051, 1, NULL, '-', NULL, 2077),
+                            (2419, 'Separator', 2051, 1, NULL, '-', NULL, 2079);
+                        UPDATE MainPis.Menu SET Odr = 2302 WHERE Id = 2302 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2303 WHERE Id = 2391 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2304 WHERE Id = 2308 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2305 WHERE Id = 2307 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2306 WHERE Id = 2392 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2307 WHERE Id = 2303 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2308 WHERE Id = 2305 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2309 WHERE Id = 2304 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2310 WHERE Id = 2309 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2312 WHERE Id = 2306 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2313 WHERE Id = 2310 AND IdParent = 2301;
+                        UPDATE MainPis.Menu SET Odr = 2052 WHERE IdParent = 2051 AND Id = 2052;
+                        UPDATE MainPis.Menu SET Odr = 2053 WHERE IdParent = 2051 AND Id = 2394;
+                        UPDATE MainPis.Menu SET Odr = 2054 WHERE IdParent = 2051 AND Id = 2066;
+                        UPDATE MainPis.Menu SET Odr = 2055 WHERE IdParent = 2051 AND Id = 2395;
+                        UPDATE MainPis.Menu SET Odr = 2056 WHERE IdParent = 2051 AND Id = 2067;
+                        UPDATE MainPis.Menu SET Odr = 2057 WHERE IdParent = 2051 AND Id = 2396;
+                        UPDATE MainPis.Menu SET Odr = 2058 WHERE IdParent = 2051 AND Id = 2068;
+                        UPDATE MainPis.Menu SET Odr = 2059 WHERE IdParent = 2051 AND Id = 2397;
+                        UPDATE MainPis.Menu SET Odr = 2060 WHERE IdParent = 2051 AND Id = 2053;
+                        UPDATE MainPis.Menu SET Odr = 2061 WHERE IdParent = 2051 AND Id = 2398;
+                        UPDATE MainPis.Menu SET Odr = 2062 WHERE IdParent = 2051 AND Id = 2055;
+                        UPDATE MainPis.Menu SET Odr = 2063 WHERE IdParent = 2051 AND Id = 2411;
+                        UPDATE MainPis.Menu SET Odr = 2064 WHERE IdParent = 2051 AND Id = 2065;
+                        UPDATE MainPis.Menu SET Odr = 2065 WHERE IdParent = 2051 AND Id = 2412;
+                        UPDATE MainPis.Menu SET Odr = 2066 WHERE IdParent = 2051 AND Id = 2062;
+                        UPDATE MainPis.Menu SET Odr = 2067 WHERE IdParent = 2051 AND Id = 2413;
+                        UPDATE MainPis.Menu SET Odr = 2068 WHERE IdParent = 2051 AND Id = 2063;
+                        UPDATE MainPis.Menu SET Odr = 2069 WHERE IdParent = 2051 AND Id = 2414;
+                        UPDATE MainPis.Menu SET Odr = 2070 WHERE IdParent = 2051 AND Id = 2057;
+                        UPDATE MainPis.Menu SET Odr = 2071 WHERE IdParent = 2051 AND Id = 2415;
+                        UPDATE MainPis.Menu SET Odr = 2072 WHERE IdParent = 2051 AND Id = 2058;
+                        UPDATE MainPis.Menu SET Odr = 2073 WHERE IdParent = 2051 AND Id = 2416;
+                        UPDATE MainPis.Menu SET Odr = 2074 WHERE IdParent = 2051 AND Id = 2059;
+                        UPDATE MainPis.Menu SET Odr = 2075 WHERE IdParent = 2051 AND Id = 2417;
+                        UPDATE MainPis.Menu SET Odr = 2076 WHERE IdParent = 2051 AND Id = 2061;
+                        UPDATE MainPis.Menu SET Odr = 2077 WHERE IdParent = 2051 AND Id = 2418;
+                        UPDATE MainPis.Menu SET Odr = 2078 WHERE IdParent = 2051 AND Id = 2060;
+                        UPDATE MainPis.Menu SET Odr = 2079 WHERE IdParent = 2051 AND Id = 2419;
+                        UPDATE MainPis.Menu SET Odr = 2080 WHERE IdParent = 2051 AND Id = 2054;
+                        UPDATE MainPis.Menu SET DispText = 'State / Province Entry' WHERE Id = 2060;
+                        UPDATE MainPis.Menu SET DispText = 'City / Municipality Entry' WHERE Id = 2061;
+                        DELETE FROM MainPis.Menu WHERE Id = 2056 AND DispText = 'Leave Type Entry';
+                        DELETE FROM MainPis.Menu WHERE Id = 2064 AND DispText = 'Employee Archiving';
+                        DELETE FROM MainPis.Menu WHERE Id = 2004 AND DispText = 'Attendance Management';
+                        UPDATE MainPis.Menu SET Type = 'Dtl-Report', IdParent = 2301, Indent = 1, Icon = 'report_problem', DispText = 'Deviation Penalty', Action = '14/2309', Odr = 2310, CoTypeCode = 'SEC' WHERE Id = 2309 AND Type = 'Type';
+                        UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2303, 2304, 2305, 2307, 2309, 2392, 2393, 2202, 2204, 2205, 2206, 2207, 2208, 2209, 2210, 2211, 2212, 2214, 2215, 2216, 2217) AND CoTypeCode = 'ALL';
+                        UPDATE MainPis.Menu SET CoTypeCode = 'ALL' WHERE Id = 2308 AND CoTypeCode = 'SEC';";
         await _sql.ExecuteCmd(sql, new { }, connName);
     }
 
@@ -1076,17 +1196,78 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
         sql = @"INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
                             (11009, 'Dtl-Transaction', 11001, 1, 'timer', 'Punch Grace Period', '1100/11009', 11009),
                             (11010, 'Dtl-Transaction', 11001, 1, 'event', 'Holiday Settings', '1100/11010', 11010),
+                            (11091, 'Separator',       11001, 1, NULL, '-', NULL, 11007),
                             (104,   'Dtl-Report',      101,   1, 'military_tech', 'Salary Grade', '13T/104', 104),
                             (105,   'Dtl-Report',      101,   1, 'account_tree', 'Payroll Account Mapping', '13T/105', 105),
-                            (106,   'Dtl-Report',      101,   1, 'price_change', 'Rate Setup', '13T/106', 106);";
+                            (106,   'Dtl-Report',      101,   1, 'price_change', 'Rate Setup', '13T/106', 106),
+                            (107,   'Dtl-Report',      101,   1, 'settings', 'Payroll Settings', '12/004', 107),
+                            (108,   'Dtl-Report',      101,   1, 'rule', 'Employee Status Visible in Payroll', '13T/108', 108),
+                            (109,   'Dtl-Report',      101,   1, 'account_balance', 'SSS, PhilHealth and Pag-IBIG Tables', '13T/109', 109),
+                            (111,   'Dtl-Report',      101,   1, 'receipt_long', 'Withholding Tax Table', '13T/111', 111),
+                            (112,   'Dtl-Report',      101,   1, 'list_alt', 'Chart of Accounts', '13T/112', 112);";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        // -- AMS Settings menu : the parent and its base items (the later AMS items are seeded below / above) --
+        sql = @"INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (11001, 'SHdr-Report',      1000,  1, 'functions',        'AMS Settings',                    '1100/11001', 11001),
+                            (11002, 'Dtl-Transaction',  11001, 1, 'work_history',     'Standard Working Hours Schedule', '1100/11002', 11002),
+                            (11003, 'Dtl-Transaction',  11001, 1, 'groups',           'Employee Schedule',               '1100/11003', 11003),
+                            (11004, 'Dtl-Transaction',  11001, 1, 'today',            'Daily Schedule Template',         '1100/11004', 11004),
+                            (11005, 'Dtl-Transaction',  11001, 1, 'date_range',       'Weekly Schedule Template',        '1100/11005', 11005),
+                            (11008, 'Dtl-Transaction',  11001, 1, 'more_time',        'Overtime Settings',               '1100/11008', 11008),
+                            (12002, 'Dtl-Transaction',  11001, 1, 'manage_history',   'Biometrics Uploading',             '1100/12002', 12020),
+                            (12003, 'Dtl-Transaction',  11001, 1, 'alarm_add',        'OT Entry',                        '1100/12003', 12003),
+                            (12004, 'Dtl-Transaction',  11001, 1, 'directions_walk',  'OB / Direct Assignment',          '1100/12004', 12005),
+                            (12005, 'Dtl-Transaction',  11001, 1, 'fingerprint',      'Punch Management',                '1100/12005', 12006);";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        // -- AMS Report Module : the parent and its reports --
+        sql = @"INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (13001, 'SHdr-Report', 1000,  1, 'summarize',    'AMS Reports',            '1100/13001', 13001),
+                            (13002, 'Dtl-Report',  13001, 1, 'schedule',     'Daily Time Record',      '1100/13002', 13002),
+                            (13003, 'Dtl-Report',  13001, 1, 'event_busy',   'Late and Absent Summary','1100/13003', 13003),
+                            (13004, 'Dtl-Report',  13001, 1, 'how_to_reg',   'Daily Attendance',       '1100/13004', 13004);";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        // -- Hospitalization (Deductions Schedule) --
+        sql = @"INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (606, 'Dtl-Report', 601, 1, 'local_hospital', 'Hospitalization', '13T/606', 606);";
         await _sql.ExecuteCmd(sql, new { }, connName);
 
         // -- Corrections for tables seeded before; each only touches the old wrong value --
         sql = @"UPDATE MainPay.Menu SET IdParent = 1151 WHERE Id IN (1152, 1153, 1154, 1155) AND IdParent = 1051;
+                UPDATE MainPay.Menu SET DispText = 'Biometrics Uploading' WHERE Id = 12002 AND DispText IN ('Attendance Processing', 'Biometrics Upload');
+                INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                    (12011, 'Dtl-Transaction', 11201, 1, 'manage_history', 'Attendance Processing', '1100/12011', 12002);
+                UPDATE MainPay.Menu SET Odr = 12020 WHERE Id = 12002 AND Odr <> 12020;
                 UPDATE MainPay.Menu SET DispText = 'SSS Contribution'  WHERE Id = 1252 AND DispText = 'SSS Contribution ';
                 UPDATE MainPay.Menu SET DispText = 'Tax Annualization' WHERE Id = 1302 AND DispText = 'Tax Annunalization';
                 DELETE FROM MainPay.Menu WHERE Id = 1313 AND DispText = 'Account Total' AND Action IN ('13/PayRep_1313', '13/1313');
-                UPDATE MainPay.Menu SET Action = CONCAT('13/', SUBSTRING(Action, 11)) WHERE Action LIKE '13/PayRep\_%';";
+                UPDATE MainPay.Menu SET Action = CONCAT('13/', SUBSTRING(Action, 11)) WHERE Action LIKE '13/PayRep\_%';
+                UPDATE MainPay.Menu SET Action = '1100/12004' WHERE Id = 12004 AND DispText = 'OB / Direct Assignment' AND Action IN ('1100/12005', '14/2310');
+                INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                    (12007, 'Dtl-Transaction', 11001, 1, 'event_note', 'Leave Transaction Entry', '1100/12007', 12004);
+                UPDATE MainPay.Menu SET Odr = 12004 WHERE Id = 12007;
+                UPDATE MainPay.Menu SET Odr = 12005 WHERE Id = 12004;
+                UPDATE MainPay.Menu SET Odr = 12006 WHERE Id = 12005;
+                INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                    (12008, 'Dtl-Transaction', 11001, 1, 'face', 'Enrollment', '1100/12008', 12008),
+                    (12009, 'Dtl-Transaction', 11001, 1, 'camera_front', 'Punch Capturing', '1100/12009', 12009),
+                    (12010, 'Dtl-Transaction', 11001, 1, 'manage_accounts', 'User Management', '1100/12010', 12010);
+                DELETE FROM Main.Menu WHERE Id = 1004 AND DispText = 'Payroll Settings' AND Action = '12/004';";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        // -- AMS left menu groups : each group is a row, the items are its children (same as the Payroll and PIS menus) --
+        sql = @"INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (11101, 'SHdr-Report', 1000, 1, 'face',                 'Employee Punches', '1100/11101', 11101),
+                            (11201, 'SHdr-Report', 1000, 1, 'verified',             'Compliance',       '1100/11201', 11201),
+                            (11301, 'SHdr-Report', 1000, 1, 'admin_panel_settings', 'Administration',   '1100/11301', 11301),
+                            (12091, 'Separator',   11201, 1, NULL,                  '-',                NULL,         12003);
+                UPDATE MainPay.Menu SET DispText = 'Settings', Icon = 'settings' WHERE Id = 11001 AND DispText = 'AMS Settings';
+                UPDATE MainPay.Menu SET DispText = 'Attendance Reports' WHERE Id = 13001 AND DispText = 'AMS Reports';
+                UPDATE MainPay.Menu SET IdParent = 11101 WHERE Id IN (12008, 12009) AND IdParent = 11001;
+                UPDATE MainPay.Menu SET IdParent = 11201 WHERE Id IN (12002, 12003, 12007, 12004, 12005) AND IdParent = 11001;
+                UPDATE MainPay.Menu SET IdParent = 11301 WHERE Id = 12010 AND IdParent = 11001;";
         await _sql.ExecuteCmd(sql, new { }, connName);
     }
 
@@ -1423,9 +1604,12 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
                               DATE              date                        DEFAULT NULL,
                               DEDNCODE          varchar(4)                  DEFAULT NULL,
                               DEDNDESC          varchar(20)                 DEFAULT NULL,
-                              AMOUNT            double(8,2)                 DEFAULT NULL,
-                              AMORT             double(7,2)                 DEFAULT NULL,
-                              BALANCE           double(8,2)                 DEFAULT NULL,
+                              Principal         double(14,2)                DEFAULT 0,
+                              InterestRate      double(7,4)                 DEFAULT 0,
+                              MoToPay           int(10)         unsigned    DEFAULT 0,
+                              AMOUNT            double(14,2)                DEFAULT NULL,
+                              AMORT             double(14,2)                DEFAULT NULL,
+                              BALANCE           double(14,2)                DEFAULT NULL,
                               STATUS            varchar(1)                  DEFAULT NULL,
                               ENCODEBY          varchar(10)                 DEFAULT NULL,
                               ENCODEDT          varchar(20)                 DEFAULT NULL,
@@ -1447,6 +1631,17 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
                               TRNLastPosted     char(12)                    DEFAULT '',
                               PRIMARY KEY (Id)
                             ) ENGINE=InnoDB DEFAULT CHARSET=latin1;"; 
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        sql = @$"CREATE TABLE if not exists {schema}.loansSchedule (
+                    Id          int(10)         unsigned NOT NULL AUTO_INCREMENT,
+                    LoansId     int(10)         unsigned NOT NULL,
+                    SchedNo     int(10)         unsigned NOT NULL,
+                    Amort       double(14,2)    NOT NULL DEFAULT 0,
+                    TRN         char(15)        DEFAULT NULL,
+                    PRIMARY KEY (Id),
+                    UNIQUE KEY uq_loansSchedule (LoansId, SchedNo)
+                ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, connName);
 
         sql = @$"CREATE TABLE if not exists {schema}.loanhdr (
@@ -1482,11 +1677,14 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
         string? sql = $@"Desc {schema}.Loans ";
         var res = await _sql.FetchData<TableStructureModel, dynamic>(sql, new { }, connName);
 
-        if (res.Count < 28)
-        {
-            sql = $@"ALTER TABLE {schema}.`loans` ADD COLUMN `Principal` DOUBLE(12,2) DEFAULT 0 AFTER `DedNDesc`;";
-            await _sql.ExecuteCmd(sql, new { }, connName);
-        }
+        if (!res.Any(c => string.Equals(c.Field, "Principal", StringComparison.OrdinalIgnoreCase)))
+            await _sql.ExecuteCmd($@"ALTER TABLE {schema}.`loans` ADD COLUMN `Principal` DOUBLE(14,2) DEFAULT 0 AFTER `DedNDesc`;", new { }, connName);
+        if (!res.Any(c => string.Equals(c.Field, "InterestRate", StringComparison.OrdinalIgnoreCase)))
+            await _sql.ExecuteCmd($@"ALTER TABLE {schema}.`loans` ADD COLUMN `InterestRate` DOUBLE(7,4) DEFAULT 0 AFTER `Principal`;", new { }, connName);
+        if (!res.Any(c => string.Equals(c.Field, "MoToPay", StringComparison.OrdinalIgnoreCase)))
+            await _sql.ExecuteCmd($@"ALTER TABLE {schema}.`loans` ADD COLUMN `MoToPay` INT UNSIGNED DEFAULT 0 AFTER `InterestRate`;", new { }, connName);
+
+        await _sql.ExecuteCmd($@"ALTER TABLE {schema}.`loans` MODIFY `Amount` DOUBLE(14,2) DEFAULT NULL, MODIFY `Amort` DOUBLE(14,2) DEFAULT NULL, MODIFY `Balance` DOUBLE(14,2) DEFAULT NULL, MODIFY `Principal` DOUBLE(14,2) DEFAULT 0;", new { }, connName);
     }
 
     private async Task _01_252_DedMandatory(string? schema, string? connName, string? country = "PH")
@@ -1676,6 +1874,77 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
                 await _sql.ExecuteCmd(sql, new { }, connName);
             }
         }
+    }
+
+    // -- Seeds of the company Pay schema : NWPC Wage Order NCR-28 salary grades (locked), accounts missing from Coa, and the payroll account mapping by account name --
+    private static readonly (string Name, string Type, string Short, double Rate)[] PayAccounts =
+    [
+        ("Regular Night Pay", "E", "RN", 1.00), ("Regular Night OT Pay", "E", "RNOT", 1.25), ("ND OT Pay", "E", "NDOT", 0.13),
+        ("ND - Double Hol Pay", "E", "NDDH", 0.20), ("ND - Double Hol OT", "E", "NDDHOT", 0.39),
+        ("ND - RD Double Hol Pay", "E", "NDRDDH", 0.29), ("ND - RD Double Hol OT", "E", "NDRDDHOT", 0.51),
+        ("Provision for Retirement", "E", "", 0.00), ("Uniform Allowance", "E", "", 0.00),
+        ("Cash Bond", "D", "", 0.00),
+    ];
+
+    private static readonly (string Field, string Name)[] PayMapping =
+    [
+        ("daywrk", "Basic Pay"), ("absent", "Tardiness"), ("late", "Tardiness"), ("utime", "Tardiness"),
+        ("rn", "Regular Night Pay"), ("rnot", "Regular Night OT Pay"), ("rot", "Reg. OT"),
+        ("rd", "Rest Day Pay"), ("rdot", "Rest Day OT Pay"), ("lh", "Legal Holiday Pay"), ("lhot", "Legal Holiday OT Pay"),
+        ("rdlh", "RD - Legal Holiday Pay"), ("rdlhot", "RD - Legal Holiday OT Pay"),
+        ("sh", "Special Holiday Pay"), ("shot", "Special Holiday OT Pay"),
+        ("rdsh", "RD - Special Holiday Pay"), ("rdshot", "RD - Special Holiday OT Pay"),
+        ("nd", "ND Pay"), ("ndot", "ND OT Pay"), ("ndrd", "ND - Restday Pay"), ("ndrdot", "ND - Restday OT Pay"),
+        ("ndlh", "ND - Legal Holiday Pay"), ("ndlhot", "ND - Legal Holiday OT"),
+        ("ndrdlh", "ND - Restday Legal Hol Pay"), ("ndrdlhot", "ND - Restday Legal Hol OT Pay"),
+        ("ndsh", "ND - Special Holiday Pay"), ("ndshot", "ND - Special Holiday OT"),
+        ("ndrdsh", "ND - Restday Special Hol Pay"), ("ndrdshot", "ND - Restday Special Hol OT Pay"),
+        ("DH", "Double Hol"), ("DHOT", "Double Hol OT"), ("RDDH", "RD - Double Hol"), ("RDDHOT", "RD - Double Hol OT"),
+        ("NDDH", "ND - Double Hol Pay"), ("NDDHOT", "ND - Double Hol OT"), ("NDRDDH", "ND - RD Double Hol Pay"), ("NDRDDHOT", "ND - RD Double Hol OT"),
+        ("sss", "SSS Premium"), ("pagibig", "Pagibig Premium"), ("phic", "Phil. Health Premium"),
+        ("Allowance", "Allowance"), ("CashBond", "Cash Bond"), ("IncentLeave", "Incentive Leave"), ("mealAllowance", "Meal Allowance"),
+        ("ProvForRetirement", "Provision for Retirement"), ("FreeUniform", "Uniform Allowance"), ("_13thMo", "13th Month"), ("retropay", "Retro Pay"),
+    ];
+
+    private async Task _02SeedPayDefaults(string? schema, string? connName)
+    {
+        try
+        {
+            var n = await _sql.FetchData<long, dynamic>($"select count(*) from {schema}.Salgrade", new { }, connName);
+            if (n.FirstOrDefault() == 0)
+                await _sql.ExecuteCmd($@"insert into {schema}.Salgrade (SgCode, SGrade, MonthlyRate, DailyRate, HourlyRate, WTax, WSss, WGsis, WPhic, WPagibig, IsLock) values
+                        ('NCR-28',  'NCR 755.00 Sept. 26, 2026', 22650, 755, 94.375, 0, 1, 0, 1, 1, 1),
+                        ('NCR-28B', 'NCR 718.00 Sept. 26, 2026 (Agri/Small Est.)', 21540, 718, 89.75, 0, 1, 0, 1, 1, 1)", new { }, connName);
+
+            foreach (var (name, type, shortDesc, rate) in PayAccounts)
+            {
+                var exists = await _sql.FetchData<long, dynamic>($"select count(*) from {schema}.Coa where lower(trim(AcctName)) = lower(@Name)", new { Name = name }, connName);
+                if (exists.FirstOrDefault() > 0) continue;
+
+                var next = await _sql.FetchData<long, dynamic>($"select ifnull(max(cast(substring(AcctNumber, 2) as unsigned)), 0) + 1 from {schema}.Coa where AcctNumber like @Prefix", new { Prefix = type + "%" }, connName);
+                var number = type + next.FirstOrDefault().ToString("000");
+                await _sql.ExecuteCmd($@"insert into {schema}.Coa (AcctNumber, AcctName, AcctType, ShortDesc, HasRateOverBasic, RateOverBasic, IsLock)
+                                         values (@Number, @Name, @Type, @Short, @Has, @Rate, 1)",
+                    new { Number = number, Name = name, Type = type, Short = shortDesc, Has = type == "E" && rate > 0 ? 1 : 0, Rate = rate }, connName);
+            }
+
+            var cols = (await _sql.FetchData<string, dynamic>("select column_name from information_schema.columns where table_schema = @Schema and table_name = 'paymaindtlsetup'", new { Schema = schema }, connName))
+                        .Select(c => c.ToLowerInvariant()).ToHashSet();
+            foreach (var (field, name) in PayMapping)
+            {
+                if (!cols.Contains(field.ToLowerInvariant())) continue;
+                await _sql.ExecuteCmd($@"update {schema}.paymaindtlsetup set `{field}` = (select AcctNumber from {schema}.Coa where lower(trim(AcctName)) = lower('{name}') order by AcctNumber limit 1)
+                                         where exists (select 1 from {schema}.Coa where lower(trim(AcctName)) = lower('{name}'))", new { }, connName);
+            }
+
+            var mapCols = cols.Where(c => c != "id").ToList();
+            if (mapCols.Count > 0)
+            {
+                var union = string.Join(" union ", mapCols.Select(c => $"select trim(`{c}`) from {schema}.paymaindtlsetup"));
+                await _sql.ExecuteCmd($"update {schema}.Coa set IsLock = 1 where trim(AcctNumber) in ({union})", new { }, connName);
+            }
+        }
+        catch { }
     }
 
     private async Task _01_304_PayMainHistory(string? schema, string? connName, string? country)

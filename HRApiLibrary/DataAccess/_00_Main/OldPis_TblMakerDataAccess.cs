@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
+using HRApiLibrary.Models._10_Pis.OPis;
 
 namespace HRApiLibrary.DataAccess._00_Main;
 
@@ -68,6 +69,16 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
             await ExecLegacy($@"insert ignore into {schema}.`empmas_visible_status` (empstat_)
                                 select CODE from {schema}.`empstat`
                                 where  ifnull(ISRESIGNED, '0') <> '1' and trim(ifnull(NAME, '')) <> ''", connName);
+
+        // -- 14/2002 PIS User Management : these users get every PIS module (domainaccess) by default; missing rows only --
+        await ExecLegacy($@"insert into {schema}.`domainaccess` (username, idsysmenu, module)
+                            select e.EMPNUMBER, m.Id, 'pis'
+                            from   {schema}.`empmas` e
+                            join   {sourceSchema}.`Menu` m on m.Action like '14/%'
+                            where  lower(trim(e.email)) in ('marmagsael@gmail.com', '00003@email.com')
+                              and  trim(ifnull(e.EMPNUMBER, '')) <> ''
+                              and  not exists (select 1 from {schema}.`domainaccess` d
+                                               where d.username = e.EMPNUMBER and d.idsysmenu = m.Id and lower(d.module) = 'pis')", connName);
     }
 
     // -- position / empstat : same Id and CODE as the company PIS (Position / REmpStat), so deprec ids mean the same in both.
@@ -173,6 +184,7 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         await _01Language(schema, connName);
         await _01Lastrefused(schema, connName);
         await _01Leave1(schema, connName);
+        await _01Ob1(schema, connName);
         await _01Levmonletter(schema, connName);
         await _01Levmonpara(schema, connName);
         await _01Levtbl(schema, connName);
@@ -365,9 +377,20 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `isTrucking` int unsigned DEFAULT '0',
                         `isLumpsum` int unsigned DEFAULT '0',
                         `withSIL` int unsigned DEFAULT '1',
+                        `IsMotherUnit` tinyint unsigned NOT NULL DEFAULT '0',
                         PRIMARY KEY (`CLNUMBER`)
                         ) ENGINE=MyISAM DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+
+        // -- IsMotherUnit : added to an existing table; units already used as a mother by another unit are flagged --
+        var hasMother = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.columns where table_schema = @Schema and table_name = 'client' and column_name = 'IsMotherUnit'",
+            new { Schema = schema }, conn);
+        if (hasMother.FirstOrDefault() == 0)
+        {
+            await ExecLegacy($"ALTER TABLE {schema}.`client` ADD COLUMN `IsMotherUnit` tinyint unsigned NOT NULL DEFAULT '0'", conn);
+            await ExecLegacy($"UPDATE {schema}.`client` m SET m.IsMotherUnit = 1 WHERE EXISTS (SELECT 1 FROM (SELECT ParentCd FROM {schema}.`client`) c WHERE c.ParentCd = m.CLNUMBER)", conn);
+        }
 
         foreach (var col in new[] { "contStart", "contEnd", "ContExp" })
         {
@@ -456,35 +479,82 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
     private async Task _01Coinfo(string? schema, string? conn)
     {
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`coinfo` (
-                        `CoName` varchar(150) NOT NULL,
-                        `CoAdd` varchar(300) NOT NULL,
-                        `TelNo` varchar(100) NOT NULL,
-                        `RegPeriod` int unsigned NOT NULL,
-                        `CurrBasicRate` double(6,2) NOT NULL DEFAULT '0.00',
-                        `min` double(10,4) NOT NULL DEFAULT '0.0000',
-                        `SDOSource` varchar(100) NOT NULL DEFAULT '',
-                        `SDOSaveTo` varchar(100) NOT NULL DEFAULT '',
-                        `shortname` varchar(45) NOT NULL,
-                        `schemapis` varchar(45) NOT NULL,
-                        `schemapay` varchar(45) NOT NULL,
-                        `schemaequip` varchar(45) NOT NULL,
-                        `cologo` varchar(45) DEFAULT NULL,
-                        `acctno` varchar(45) NOT NULL DEFAULT ' ',
-                        `TIN` varchar(25) NOT NULL,
-                        `SSS` varchar(25) NOT NULL,
-                        `PHIC` varchar(25) NOT NULL,
-                        `PAGIBIG` varchar(25) NOT NULL,
-                        `sssMemType` int unsigned NOT NULL DEFAULT '1' COMMENT '1 - Private, 2 - Loca, 3-GCC, 4 - NGA',
-                        `sssdocno` char(6) DEFAULT NULL,
-                        `sssLocCode` char(3) DEFAULT NULL,
-                        `schemaams` varchar(45) DEFAULT NULL,
+                        `CoName`        varchar(150) NOT NULL,
+                        `CoAdd`         varchar(300) DEFAULT NULL,
+                        `TelNo`         varchar(100) DEFAULT NULL,
+                        `RegPeriod`     int unsigned DEFAULT NULL,
+                        `CurrBasicRate` double(6,2) NULL DEFAULT '0.00',
+                        `min`           double(10,4) NULL DEFAULT '0.0000',
+                        `SDOSource`     varchar(100) NULL DEFAULT '',
+                        `SDOSaveTo`     varchar(100) NULL DEFAULT '',
+                        `shortname`     varchar(45) DEFAULT NULL,
+                        `schemapis`     varchar(45) DEFAULT NULL,
+                        `schemapay`     varchar(45) DEFAULT NULL,
+                        `schemaequip`   varchar(45) DEFAULT NULL,
+                        `cologo`        varchar(45) DEFAULT NULL,
+                        `acctno`        varchar(45) NULL DEFAULT ' ',
+                        `TIN`           varchar(25) DEFAULT NULL,
+                        `SSS`           varchar(25) DEFAULT NULL,
+                        `PHIC`          varchar(25) DEFAULT NULL,
+                        `PAGIBIG`       varchar(25) DEFAULT NULL,
+                        `sssMemType`    int unsigned NULL DEFAULT '1' COMMENT '1 - Private, 2 - Loca, 3-GCC, 4 - NGA',
+                        `sssdocno`      char(6) DEFAULT NULL,
+                        `sssLocCode`    char(3) DEFAULT NULL,
+                        `schemaams`     varchar(45) DEFAULT NULL,
                         `schemalumpsum` varchar(45) DEFAULT NULL,
-                        `schematruc` varchar(45) DEFAULT NULL,
-                        `schemaipay` varchar(45) DEFAULT NULL,
-                        `isHeadOffice` tinyint unsigned DEFAULT '0',
-                        PRIMARY KEY (`CoName`)
-                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+                        `schematruc`    varchar(45) DEFAULT NULL,
+                        `schemaipay`    varchar(45) DEFAULT NULL,
+                        `isHeadOffice`  tinyint unsigned DEFAULT '0',
+                        PRIMARY KEY (`CoName`)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+        foreach (var (col, def) in new[] {
+            ("Add1", "`Add1` varchar(250) DEFAULT NULL AFTER `CoAdd`"),
+            ("Add2", "`Add2` varchar(250) DEFAULT NULL AFTER `Add1`"),
+            ("RegNo", "`RegNo` varchar(60) DEFAULT NULL AFTER `Add2`")
+        })
+        {
+            var has = await _sql.FetchData<long, dynamic>(
+                "select count(*) from information_schema.columns where table_schema = @Schema and table_name = 'coinfo' and column_name = @Col",
+                new { Schema = schema, Col = col }, conn);
+            if (has.FirstOrDefault() == 0)
+                await ExecLegacy($"ALTER TABLE {schema}.`coinfo` ADD COLUMN {def}", conn);
+        }
+
+        foreach (var def in new[] {
+            "`CoAdd` varchar(300) DEFAULT NULL",
+            "`TelNo` varchar(100) DEFAULT NULL",
+            "`RegPeriod` int unsigned DEFAULT NULL",
+            "`CurrBasicRate` double(6,2) NULL DEFAULT '0.00'",
+            "`min` double(10,4) NULL DEFAULT '0.0000'",
+            "`SDOSource` varchar(100) NULL DEFAULT ''",
+            "`SDOSaveTo` varchar(100) NULL DEFAULT ''",
+            "`shortname` varchar(45) DEFAULT NULL",
+            "`schemapis` varchar(45) DEFAULT NULL",
+            "`schemapay` varchar(45) DEFAULT NULL",
+            "`schemaequip` varchar(45) DEFAULT NULL",
+            "`cologo` varchar(45) DEFAULT NULL",
+            "`acctno` varchar(45) NULL DEFAULT ' '",
+            "`TIN` varchar(25) DEFAULT NULL",
+            "`SSS` varchar(25) DEFAULT NULL",
+            "`PHIC` varchar(25) DEFAULT NULL",
+            "`PAGIBIG` varchar(25) DEFAULT NULL",
+            "`sssMemType` int unsigned NULL DEFAULT '1' COMMENT '1 - Private, 2 - Loca, 3-GCC, 4 - NGA'",
+            "`sssdocno` char(6) DEFAULT NULL",
+            "`sssLocCode` char(3) DEFAULT NULL",
+            "`schemaams` varchar(45) DEFAULT NULL",
+            "`schemalumpsum` varchar(45) DEFAULT NULL",
+            "`schematruc` varchar(45) DEFAULT NULL",
+            "`schemaipay` varchar(45) DEFAULT NULL",
+            "`isHeadOffice` tinyint unsigned DEFAULT '0'"
+        })
+        {
+            var col = def.Split('`')[1];
+            var notNull = await _sql.FetchData<long, dynamic>(
+                "select count(*) from information_schema.columns where table_schema = @Schema and table_name = 'coinfo' and column_name = @Col and is_nullable = 'NO'",
+                new { Schema = schema, Col = col }, conn);
+            if (notNull.FirstOrDefault() > 0)
+                await ExecLegacy($"ALTER TABLE {schema}.`coinfo` MODIFY COLUMN {def}", conn);
+        }
     }
 
     private async Task _01College(string? schema, string? conn)
@@ -590,9 +660,16 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `IsOnDiciplinary` smallint DEFAULT '0',
                         `IsOnInvestigation` smallint DEFAULT '0',
                         `IdInvestigate` int DEFAULT '0',
-                        PRIMARY KEY (`EmpNumber`)
+                        PRIMARY KEY (`EmpNumber`),
+                        KEY `idx_deprec_payrollgrp` (`PayrollgrpId`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+
+        var hasIdx = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.statistics where table_schema = @Schema and table_name = 'deprec' and index_name = 'idx_deprec_payrollgrp'",
+            new { Schema = schema }, conn);
+        if (hasIdx.FirstOrDefault() == 0)
+            await ExecLegacy($"ALTER TABLE {schema}.`deprec` ADD KEY `idx_deprec_payrollgrp` (`PayrollgrpId`)", conn);
     }
 
     private async Task _01Designation(string? schema, string? conn)
@@ -1427,14 +1504,55 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `LVCODE` varchar(2) DEFAULT NULL,
                         `START` date DEFAULT NULL,
                         `END` date DEFAULT NULL,
-                        `NO_DAYS` double(3,0) DEFAULT NULL,
+                        `NO_DAYS` double(5,2) DEFAULT NULL,
                         `WITHPAY` varchar(1) DEFAULT NULL,
+                        `DAYS_WITHPAY` double(5,2) DEFAULT NULL,
                         `ENCODEBY` varchar(10) DEFAULT NULL,
                         `ENCODEDT` varchar(10) DEFAULT NULL,
                         `CHANGEBY` varchar(10) DEFAULT NULL,
                         `CHANGEDT` varchar(10) DEFAULT NULL,
                         `POSTED` varchar(1) DEFAULT NULL,
                         `mode` varchar(1) NOT NULL DEFAULT 'L'
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await ExecLegacy(sql, conn);
+
+        // -- half days : NO_DAYS was a whole number (double(3,0)), it keeps two decimals now --
+        var whole = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.columns where table_schema = @Schema and table_name = 'leave1' and column_name = 'NO_DAYS' and numeric_scale = 0",
+            new { Schema = schema }, conn);
+        if (whole.FirstOrDefault() > 0)
+            await ExecLegacy($"ALTER TABLE {schema}.`leave1` MODIFY COLUMN `NO_DAYS` double(5,2) DEFAULT NULL", conn);
+
+        // -- number of days with pay : apart from the number of days of the leave --
+        var hasPay = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.columns where table_schema = @Schema and table_name = 'leave1' and column_name = 'DAYS_WITHPAY'",
+            new { Schema = schema }, conn);
+        if (hasPay.FirstOrDefault() == 0)
+            await ExecLegacy($"ALTER TABLE {schema}.`leave1` ADD COLUMN `DAYS_WITHPAY` double(5,2) DEFAULT NULL AFTER `WITHPAY`", conn);
+    }
+
+    // -- Official business (OB Entry) : one row per OB, like leave1 for the leave --
+    private async Task _01Ob1(string? schema, string? conn)
+    {
+        string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`ob1` (
+                        `OBNUMBER` varchar(10) CHARACTER SET latin1 COLLATE latin1_bin NOT NULL DEFAULT '',
+                        `OBDATE` date DEFAULT NULL,
+                        `EMPNUMBER` varchar(5) DEFAULT NULL,
+                        `START` date DEFAULT NULL,
+                        `END` date DEFAULT NULL,
+                        `NO_DAYS` double(5,2) DEFAULT NULL,
+                        `DAYS_WITHPAY` double(5,2) DEFAULT NULL,
+                        `DESTINATION` varchar(150) DEFAULT NULL,
+                        `PURPOSE` varchar(250) DEFAULT NULL,
+                        `CONTACTPERSON` varchar(100) DEFAULT NULL,
+                        `TELNO` varchar(45) DEFAULT NULL,
+                        `REMARKS` varchar(250) DEFAULT NULL,
+                        `ENCODEBY` varchar(10) DEFAULT NULL,
+                        `ENCODEDT` varchar(10) DEFAULT NULL,
+                        `CHANGEBY` varchar(10) DEFAULT NULL,
+                        `CHANGEDT` varchar(10) DEFAULT NULL,
+                        `mode` varchar(1) NOT NULL DEFAULT 'O',
+                        PRIMARY KEY (`OBNUMBER`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
     }
@@ -1590,6 +1708,11 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `NAME` varchar(30) DEFAULT NULL
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+
+        // -- Default Metro Manila cities / municipality (PSA PSGC Q4 2024, NCR), only when the company's own table is empty --
+        var rows = await _sql.FetchData<long, dynamic>($"select count(*) from {schema}.`mlacode`", new { }, conn);
+        if (rows.FirstOrDefault() == 0)
+            await ExecLegacy($@"insert into {schema}.`mlacode` (CODE, NAME) VALUES ('CALOO','Caloocan City'),('LASPI','Las Pinas City'),('MAKAT','Makati City'),('MALAB','Malabon City'),('MANDA','Mandaluyong City'),('MANIL','Manila'),('MARIK','Marikina City'),('MUNTI','Muntinlupa City'),('NAVOT','Navotas City'),('PARAN','Paranaque City'),('PASAY','Pasay City'),('PASIG','Pasig City'),('PATER','Pateros'),('QUEZO','Quezon City'),('SANJU','San Juan City'),('TAGUI','Taguig City'),('VALEN','Valenzuela City')", conn);
     }
 
     private async Task _01Movedtl(string? schema, string? conn)
@@ -1746,15 +1869,27 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
     private async Task _01Penalty(string? schema, string? conn)
     {
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`penalty` (
-                        `DEV_NO` varchar(10) DEFAULT NULL,
-                        `FREQ` varchar(1) DEFAULT NULL,
-                        `PENALTY_NO` varchar(2) DEFAULT NULL,
-                        `DESC_` varchar(20) DEFAULT NULL,
-                        `resetregref` varchar(1) NOT NULL DEFAULT '0' COMMENT '1true, 2false reset regularization period',
-                        `isterminated` varchar(1) NOT NULL DEFAULT '0',
-                        `days` double(6,0) NOT NULL DEFAULT '0'
+                        `DEV_NO`        varchar(10) DEFAULT NULL,
+                        `FREQ`          varchar(1) DEFAULT NULL,
+                        `PENALTY_NO`    varchar(2) DEFAULT NULL,
+                        `DESC_`         varchar(20) DEFAULT NULL,
+                        `resetregref`   varchar(1) NOT NULL DEFAULT '0' COMMENT '1true, 2false reset regularization period',
+                        `isterminated`  varchar(1) NOT NULL DEFAULT '0',
+                        `days`          double(6,0) NOT NULL DEFAULT '0'
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+
+        // -- Default penalty types, only when the company's own table is empty (DEV_NO / FREQ are left empty) --
+        var rows = await _sql.FetchData<long, dynamic>($"select count(*) from {schema}.`penalty`", new { }, conn);
+        if (rows.FirstOrDefault() == 0)
+            await ExecLegacy($@"insert into {schema}.`penalty` (PENALTY_NO, DESC_, resetregref, isterminated, days) VALUES
+                                ('WR','WRITTEN REPRIMAND','0','0',0),
+                                ('7D','7 DAYS SUSPENSION','1','0',7),
+                                ('15','15 DAYS SUSPENSION','1','0',15),
+                                ('30','30 DAYS SUSPENSION','1','0',30),
+                                ('SL','SUSPENDED L/POST','0','0',0),
+                                ('DM','DISMISSAL','1','1',0),
+                                ('DP','DISMISSAL/PAY COST','0','1',0)", conn);
     }
 
     private async Task _01Position(string? schema, string? conn)
@@ -1779,6 +1914,11 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `NAME` varchar(30) DEFAULT NULL
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+
+        // -- Default provinces of the Philippines (PSA PSGC Q4 2024), only when the company's own table is empty --
+        var rows = await _sql.FetchData<long, dynamic>($"select count(*) from {schema}.`procode`", new { }, conn);
+        if (rows.FirstOrDefault() == 0)
+            await ExecLegacy($@"insert into {schema}.`procode` (CODE, NAME) VALUES ('ILONO','Ilocos Norte'),('ILOSU','Ilocos Sur'),('LAUNI','La Union'),('PANGA','Pangasinan'),('BATAN','Batanes'),('CAGAY','Cagayan'),('ISABE','Isabela'),('NUEVI','Nueva Vizcaya'),('QUIRI','Quirino'),('BATAA','Bataan'),('BULAC','Bulacan'),('NUEEC','Nueva Ecija'),('PAMPA','Pampanga'),('TARLA','Tarlac'),('ZAMBA','Zambales'),('AUROR','Aurora'),('BATGA','Batangas'),('CAVIT','Cavite'),('LAGUN','Laguna'),('QUEZO','Quezon'),('RIZAL','Rizal'),('MARIN','Marinduque'),('OCCMI','Occidental Mindoro'),('ORIMI','Oriental Mindoro'),('PALAW','Palawan'),('ROMBL','Romblon'),('ALBAY','Albay'),('CAMNO','Camarines Norte'),('CAMSU','Camarines Sur'),('CATAN','Catanduanes'),('MASBA','Masbate'),('SORSO','Sorsogon'),('AKLAN','Aklan'),('ANTIQ','Antique'),('CAPIZ','Capiz'),('ILOIL','Iloilo'),('NEGOC','Negros Occidental'),('GUIMA','Guimaras'),('BOHOL','Bohol'),('CEBU','Cebu'),('NEGOR','Negros Oriental'),('SIQUI','Siquijor'),('EASSA','Eastern Samar'),('LEYTE','Leyte'),('NORSA','Northern Samar'),('SAMAR','Samar'),('SOULE','Southern Leyte'),('BILIR','Biliran'),('ZAMNO','Zamboanga del Norte'),('ZAMSU','Zamboanga del Sur'),('ZAMSI','Zamboanga Sibugay'),('BUKID','Bukidnon'),('CAMIG','Camiguin'),('LANNO','Lanao del Norte'),('MISOC','Misamis Occidental'),('MISOR','Misamis Oriental'),('DAVNO','Davao del Norte'),('DAVSU','Davao del Sur'),('DAVOR','Davao Oriental'),('DAORO','Davao de Oro'),('DAVOC','Davao Occidental'),('COTAB','Cotabato'),('SOUCO','South Cotabato'),('SULKU','Sultan Kudarat'),('SARAN','Sarangani'),('AGUNO','Agusan del Norte'),('AGUSU','Agusan del Sur'),('SURNO','Surigao del Norte'),('SURSU','Surigao del Sur'),('DINIS','Dinagat Islands'),('ABRA','Abra'),('BENGU','Benguet'),('IFUGA','Ifugao'),('KALIN','Kalinga'),('MOUPR','Mountain Province'),('APAYA','Apayao'),('BASIL','Basilan'),('LANSU','Lanao del Sur'),('MAGNO','Maguindanao del Norte'),('MAGSU','Maguindanao del Sur'),('SULU','Sulu'),('TAWTA','Tawi-Tawi')", conn);
     }
 
     private async Task _01Qrynum(string? schema, string? conn)

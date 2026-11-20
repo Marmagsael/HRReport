@@ -80,6 +80,7 @@ public class _00MainDA : I_00MainDA
             uc.OempNumber           = claims.FirstOrDefault(c => c?.Type == "Empnumber")?.Value;
             uc.OpayDb               = claims.FirstOrDefault(c => c?.Type == "OldPay")?.Value;
             uc.OpisDb               = claims.FirstOrDefault(c => c?.Type == "OldPis")?.Value;
+            uc.CoTypeCode           = claims.FirstOrDefault(c => c?.Type == "CoTypeCode")?.Value ?? string.Empty;
             
             uc.EmpmasId             = 0;
             var empmasId            = claims.FirstOrDefault(c => c?.Type == "EmpmasId")?.Value;
@@ -340,6 +341,12 @@ public class _00MainDA : I_00MainDA
     {
         string? sql = $@"select  Id, Code, Name, Symbol from {schema}.Currency order by Name";
         var data = await _sql.FetchData<CurrencyModel?, dynamic>(sql, new { }, conn);
+        return data;
+    }
+    public async Task<List<CompanyTypeModel?>> _02CompanyTypeList(string? schema, string? conn)
+    {
+        string? sql = $@"select  Id, Code, Name from {schema}.CompanyType order by Id";
+        var data = await _sql.FetchData<CompanyTypeModel?, dynamic>(sql, new { }, conn);
         return data;
     }
     public async Task<CountryModel?> _03Country(int? id, CountryModel country, string? schema, string? conn)

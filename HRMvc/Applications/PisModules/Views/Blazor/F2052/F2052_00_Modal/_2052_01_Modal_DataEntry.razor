@@ -206,7 +206,7 @@
                         </div>
                         
                     }
-                    else if (isEmailChecked && !string.IsNullOrWhiteSpace(V.EmpmasToEdit.Email) &&   V.IsEmailValid == true &&   V.IsEmailRegistered == false &&  V.IsEmailLinked == false)
+                    else if (isEmailChecked && !string.IsNullOrWhiteSpace(V.EmpmasToEdit.Email) &&   V.IsEmailValid == true &&   V.IsEmailRegistered == false &&  V.IsEmailLinked == false && V.EmpmasToEdit.UserId == 0)
                     {
                         <div class="txt-fcolor small">
                             This email address is available for use but is not yet registered.
@@ -273,6 +273,7 @@
 
     async Task OnSubmit()
     {
+   
         if (isBusy) return;
 
         isBusy = true;
@@ -280,6 +281,12 @@
         try
         {
             if (!ValidateFields()) return;
+
+            if (V.IsNewEntry == true)
+            {
+                var full = await _oempmas._02EmployeeLimitReached(Uc.OpisDb, Uc.SchemaUserPis, Uc.SchemaMain, Uc.Conn);
+                if (full != null) { NotificationRef?.Show(full, ThemeConstants.Notification.ThemeColor.Warning); return; }
+            }
 
             if (!await OnEmpNumberLostFocus()) return; // stop if empno  already exists in empmas and empmasarchived;
             if (!await OnEmailLostFocus())  return; // stop if email is already registered/associated with other employee (check in main.user and secpis.empmas);
@@ -358,41 +365,56 @@
 
         try
         {
-            var main        = await _user._02ByLoginName(V.Empmas.EmpNumber, Uc.SchemaMain, Uc.Conn);
-            var empmasrec   = await _empmas._02Empmas_Empnumber(V.Empmas.EmpNumber, Uc.SchemaUserPis, Uc.Conn);
+            // -- The employee being saved (not V.Empmas, which can be empty or another employee) --
+            var empNumber   = V.EmpmasToEdit.EmpNumber?.Trim();
+
+
+            // Disable ------------------------------------------
+            // var main        = await _user._02ByLoginName(empNumber, Uc.SchemaMain, Uc.Conn); why do we use empnumber instead of email?
+            //var empEmail    = V.EmpmasToEdit.Email?.Trim(); //use email 
+           // var main        = await _user._02ByLoginName(empEmail, Uc.SchemaMain, Uc.Conn); // pass email instead of empnumber since loginname is email
+
+            var empmasrec   = await _empmas._02Empmas_Empnumber(empNumber, Uc.SchemaUserPis, Uc.Conn); 
 
 
             EmpmasModel empmas = V.OldEmpmasToNewEmpmasMapper(V.EmpmasToEdit, new EmpmasModel());
+            empmas.EmpNumber   = empNumber;
 
-            if(main != null)
-            {
-                userId = main.Id;
-            }
 
-            empmas.SystemId = userId ;
+            // Disable ------------------------------------------
+            // if(main != null)
+            // {
+            //     userId = main.Id;
+            // }
+            // empmas.SystemId = userId ;
+
+
+
+
+
             int? empmasId = 0;
+
+
+            var res = new EmpmasModel();
 
             // Empmas --------------------
             if (empmasrec.Any())
             {
                 //Update
-                var res = await _empmas._03EmpmasWithEmpnumber(empmas, Uc.SchemaUserPis, Uc.Conn);
-                empmasId = res?.Id;
-                Console.WriteLine("Update");
+                res = await _empmas._03EmpmasWithEmpnumber(empmas, Uc.SchemaUserPis, Uc.Conn);
+                empmasId = res?.Id ?? empmasrec.FirstOrDefault()?.Id;
             }
             else
             {
                 // Insert
-                var res = await _empmas._01EmpmasWithSystemId(empmas, Uc.SchemaUserPis, Uc.Conn);
+                res = await _empmas._01EmpmasWithSystemId(empmas, Uc.SchemaUserPis, Uc.Conn);
                 empmasId = res?.Id;
-                Console.WriteLine("Insert");
 
 
             }
 
 
-            Console.WriteLine($"empmasId {empmasId}");
-            if(empmasId != 0)
+            if(empmasId is > 0)
             {
                 //Addresss ---------------------
                 await _empmas._01EmpmasAddress_EmailOnly(empmasId, V.EmpmasToEdit.Email, Uc.SchemaUserPis, Uc.Conn);
@@ -403,6 +425,7 @@
                 return;
             }
 
+            V.Empmas.UserId = res.SystemId; 
 
 
 
@@ -421,17 +444,19 @@
 
     void UpdateRecordOnEmpmas(OEmpmasModel source)
     {
-        V.Empmas.UserId         = userId;
-        V.Empmas.EmpFirstNm     = source.EmpFirstNm;
-        V.Empmas.EmpLastNm      = source.EmpLastNm;
-        V.Empmas.EmpMidNm       = source.EmpMidNm;
-        V.Empmas.Suffix         = source.Suffix;
-        V.Empmas.EmpAlias       = source.EmpAlias;
-        V.Empmas.Email          = source.Email;
+
+        V.Empmas.EmpFirstNm         = source.EmpFirstNm;
+        V.Empmas.EmpLastNm          = source.EmpLastNm;
+        V.Empmas.EmpMidNm           = source.EmpMidNm;
+        V.Empmas.Suffix             = source.Suffix;
+        V.Empmas.EmpAlias           = source.EmpAlias;
+        V.Empmas.Email              = source.Email;
+        V.Empmasaddress.EmailAdd    = source.Email; // added to update the primary email on address tab
     }
 
     void UpdateRecordOnEmpmasList(OEmpmasModel source)
     {
+
         var rec = V.EmpmasList.FirstOrDefault(e => e.EmpNumber == V.SelectedEmpnumber);
 
         rec.EmpFirstNm      = source.EmpFirstNm;
@@ -440,6 +465,8 @@
         rec.Suffix          = source.Suffix;
         rec.EmpAlias        = source.EmpAlias;
         rec.Email           = source.Email;
+
+
     }
 
 
@@ -488,7 +515,7 @@
         try
         {
             int lastNo = 0;
-            lastNo = int.Parse(V.LastEmpNumber);
+            int.TryParse(V.LastEmpNumber, out lastNo);
 
 
             int MaxEmpNumber = 99999;
@@ -544,6 +571,7 @@
 
     public async Task<bool> OnEmailLostFocus()
     {
+
         isEmailChecked = false;
 
         var email = V.EmpmasToEdit.Email?.Trim();
@@ -566,18 +594,23 @@
 
         V.IsEmailValid = true;
 
-        if (await CheckIfEmailRegisteredToOtherEmployee())
-        {
-            V.IsEmailLinked = false;
-            NotificationRef.Show("Unable to save. This email is already registered to another employee.", ThemeConstants.Notification.ThemeColor.Warning);
-            return false;
-        }
+
+        // Disable-----------------------------------------
+        // if (await CheckIfEmailRegisteredToOtherEmployee())
+        // {
+        //     V.IsEmailLinked = false;
+        //     NotificationRef.Show("Unable to save. This email is already registered to another employee.", ThemeConstants.Notification.ThemeColor.Warning);
+        //     return false;
+        // }
+
+        
 
         if (await CheckIfEmailLinkedToOtherEmployee())
         {
             NotificationRef.Show("Unable to save because this email is already associated with another employee.", ThemeConstants.Notification.ThemeColor.Warning);
             return false;
         }
+
 
 
         isEmailChecked = true;
@@ -633,7 +666,6 @@
 
         foreach (var employee in res)
         {
-            Console.WriteLine($"{employee.LoginName.Trim()}   -- {V.EmpmasToEdit.EmpNumber.Trim()}");
 
             if (V.IsNewEntry == true)
             {
@@ -645,14 +677,27 @@
             }
             
 
-            else if (employee.LoginName.Trim() != V.EmpmasToEdit.EmpNumber.Trim())
+            // else if (employee.LoginName.Trim() != V.EmpmasToEdit.EmpNumber.Trim())
+            // {
+            //     V.IsEmailRegistered = true;
+            //     V.EmailRegisteredToUser = employee.AFullName;
+            //     break;
+            // }
+
+            // else if (employee.LoginName.Trim() == V.EmpmasToEdit.EmpNumber.Trim())
+            // {
+            //     V.IsEmailRegistered = true;
+            //     break;
+            // }
+
+             else if (employee.LoginName.Trim().ToUpper() != V.EmpmasToEdit.Email.Trim().ToUpper())
             {
                 V.IsEmailRegistered = true;
                 V.EmailRegisteredToUser = employee.AFullName;
                 break;
             }
 
-            else if (employee.LoginName.Trim() == V.EmpmasToEdit.EmpNumber.Trim())
+            else if (employee.LoginName.Trim().ToUpper() == V.EmpmasToEdit.Email.Trim().ToUpper())
             {
                 V.IsEmailRegistered = true;
                 break;

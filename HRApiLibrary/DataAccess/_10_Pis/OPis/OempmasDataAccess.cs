@@ -406,13 +406,20 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
 	}
 
 
+    public async Task<string?> _02EmployeeLimitReached(string? opisdb, string? pisSchema, string? mainSchema, string? conn)
+    {
+        var lim = await _sql.FetchLegacy<int?, dynamic>($"select EmployeeCnt from {mainSchema}.UsersCompany where PISSchema = @Pis limit 1", new { Pis = pisSchema }, conn);
+        if (lim == null || lim.Count == 0 || lim[0] == null) return null;
+
+        var cnt = await _sql.FetchLegacy<long, dynamic>($"select count(*) from {opisdb}.Empmas", new { }, conn);
+        if (cnt.FirstOrDefault() >= lim[0]) return $"Employee limit ({lim[0]}) reached. You can no longer add employees. Please contact your administrator.";
+        return null;
+    }
+
     public async Task<OEmpmasModel?>_02MaxEmpnumber( string? schema, string? conn)
     {
 
-        var sql = $@"SELECT CASE
-                                WHEN a.MaxEmp >= b.MaxEmp THEN a.MaxEmp
-                                ELSE b.MaxEmp
-                            END AS Empnumber
+        var sql = $@"SELECT GREATEST(COALESCE(a.MaxEmp, 0), COALESCE(b.MaxEmp, 0)) AS Empnumber
                         FROM
                             (SELECT MAX(cast(empnumber as signed)) AS MaxEmp FROM {schema}.empmas) a
                         CROSS JOIN
@@ -421,6 +428,82 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
         var data = await _sql.FetchLegacy<OEmpmasModel?, dynamic>(sql, new {}, conn);
         return data.FirstOrDefault();
     }
+
+
+    public async Task<List<OEmpmasModel?>?> _02ByInsurance(OInsuranceModel insurance, string? schema, string? conn)
+    {
+        string sql = $@"SELECT e.EmpNumber, e.Email,
+                           CONCAT_WS(', ', NULLIF(TRIM(e.EmpLastNm), ''),
+                                           CONCAT_WS(' ', NULLIF(TRIM(e.EmpFirstNm), ''), NULLIF(TRIM(e.EmpMidNm), ''))) AS Fullname,
+                           s.Name AS EmpStatus,
+                           c.ClName
+                    FROM {schema}.Empmas e
+                    LEFT JOIN {schema}.EmpStat s ON s.Code     = e.EmpStat_
+                    LEFT JOIN {schema}.Client  c ON c.ClNumber = e.Client_
+                    WHERE TRIM(e.Insurance)     = TRIM(@Insurance)
+                      AND TRIM(e.PolicyNo)      = TRIM(@PolicyNo)
+                      AND ROUND(e.FaceValue, 2) = ROUND(@FaceValue, 2)
+                      AND ROUND(e.Premium, 2)   = ROUND(@Premium, 2)
+                      AND DATE(e.InsExpire)     = DATE(@InsExpire)
+                    ORDER BY e.EmpLastNm, e.EmpFirstNm;";
+        var param = new
+        {
+            Insurance = insurance.Name,
+            insurance.PolicyNo,
+            insurance.FaceValue,
+            Premium   = insurance.Premiums,
+            insurance.InsExpire
+        };
+
+        var data = await _sql.FetchLegacy<OEmpmasModel?, dynamic>(sql, param, conn);
+
+        return data;
+    }
+
+
+    // Assigns a Life insurance to the given employees (writes the insurance fields on Empmas)
+    public async Task _03AssignInsurance(List<string> empnumbers, OInsuranceModel insurance, string? schema, string? conn)
+    {
+        if (empnumbers == null || empnumbers.Count == 0) return;
+
+        string sql = $@"UPDATE {schema}.Empmas
+                           SET Insurance = @Insurance,
+                               PolicyNo  = @PolicyNo,
+                               FaceValue = @FaceValue,
+                               Premium   = @Premium,
+                               InsExpire = @InsExpire
+                         WHERE EmpNumber IN @EmpNumbers;";
+
+        await _sql.ExecuteLegacyCmd<dynamic>(sql, new
+        {
+            EmpNumbers = empnumbers,
+            Insurance  = insurance.Name?.Trim(),
+            PolicyNo   = insurance.PolicyNo?.Trim(),
+            insurance.FaceValue,
+            Premium    = insurance.Premiums,
+            insurance.InsExpire
+        }, conn);
+    }
+
+
+    // Removes the Life insurance from the given employees (clears the insurance fields on Empmas)
+    public async Task _03ClearInsurance(List<string> empnumbers, string? schema, string? conn)
+    {
+        if (empnumbers == null || empnumbers.Count == 0) return;
+
+        string sql = $@"UPDATE {schema}.Empmas
+                           SET Insurance = NULL,
+                               PolicyNo  = NULL,
+                               FaceValue = NULL,
+                               Premium   = NULL,
+                               InsExpire = NULL
+                         WHERE EmpNumber IN @EmpNumbers;";
+
+        await _sql.ExecuteLegacyCmd<dynamic>(sql, new { EmpNumbers = empnumbers }, conn);
+    }
+
+
+
 
     public async Task<OEmpmasModel?> _03(string? empnumber, OEmpmasModel empmas, string? schema, string? conn)
 	{
@@ -642,6 +725,24 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
     }
 
 
+    public async Task<OEmpmasModel?> _03_Clearance(string empnumber, OEmpmasModel m, string schema, string conn)
+    {
+        string sql = $@"UPDATE {schema}.Empmas SET
+                    Exp_Nbi = @Exp_Nbi, Exp_Police = @Exp_Police,
+                    Exp_Pnp = @Exp_Pnp, Exp_Brgy = @Exp_Brgy,
+                    Exp_Neuro = @Exp_Neuro, Exp_Drug = @Exp_Drug,  Exp_Court = @Exp_Court, ExpMed =@ExpMed
+                    WHERE EMPNUMBER = @EMPNUMBER";
+        await _sql.ExecuteLegacyCmd<dynamic>(sql, m, conn);
+
+        sql = $@"SELECT Exp_Nbi, Exp_Police, Exp_Pnp, Exp_Brgy, Exp_Neuro, Exp_Drug,  Exp_Court, ExpMed
+                    FROM {schema}.Empmas WHERE Empnumber = @Empnumber";
+
+
+        var data = await _sql.FetchLegacy<OEmpmasModel?, dynamic>(sql, new { Empnumber = empnumber }, conn);
+        return data?.FirstOrDefault();
+    }
+
+
 
     public async Task<OEmpmasModel?> _04(int? id, string? schema, string? conn)
 	{
@@ -842,9 +943,11 @@ public interface IOEmpmasDataAccess
     Task<List<OEmpmasModel?>?> _02EmpnumberOwnedByOthers(string? empnumber, string? schema, string? conn);
     Task<List<OEmpmasModel?>?> _02EmailLinkedToOthers(string? email, string? schema, string? conn);
     Task<OEmpmasModel?>         _02MaxEmpnumber(string? schema, string? conn);
-
+    Task<string?>               _02EmployeeLimitReached(string? opisdb, string? pisSchema, string? mainSchema, string? conn);
+    Task<List<OEmpmasModel?>?>  _02ByInsurance(OInsuranceModel insurance, string? schema, string? conn);
+    Task                        _03AssignInsurance(List<string> empnumbers, OInsuranceModel insurance, string? schema, string? conn);
+    Task                        _03ClearInsurance(List<string> empnumbers, string? schema, string? conn);
     Task<OEmpmasModel?>         _03(string? empnumber, OEmpmasModel empmas, string? schema, string? conn);
-
     Task<OEmpmasModel?>         _03_EmployeeName(string empnumber, OEmpmasModel empmas, string schema, string conn);
     Task<OEmpmasModel?>         _03_PersonalData(string empnumber, OEmpmasModel mempmas, string schema, string conn);
     Task<OEmpmasModel?>         _03_Address(string empnumber, OEmpmasModel empmas, string schema, string conn);
@@ -854,7 +957,7 @@ public interface IOEmpmasDataAccess
     Task<OEmpmasModel?>         _03_Insurance(string empnumber, OEmpmasModel empmas, string schema, string conn);
     Task<OEmpmasModel?>         _03_Education(string empnumber, OEmpmasModel empmas, string schema, string conn);
     Task<OEmpmasModel?>         _03_Security(string empnumber, OEmpmasModel mempmas, string schema, string conn);
-
+    Task<OEmpmasModel?>         _03_Clearance(string empnumber, OEmpmasModel m, string schema, string conn);
     Task<OEmpmasModel?>         _04(int? id, string? schema, string? conn);
 
 

@@ -70,6 +70,7 @@ public class _01CompanyController : Controller
     [HttpGet("new")]
     public async Task<IActionResult> New()
     {
+        if (await _setup.CurrentAdminCompany(UserId()) == null) return OnlyAdminCanCreate();
         await LoadLookups();
         return View(Pages + "_01_06_NewCompany.cshtml", new V01NewCompany());
     }
@@ -84,6 +85,9 @@ public class _01CompanyController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Check(string companyCode)
     {
+        if (await _setup.CurrentAdminCompany(UserId()) == null)
+            return Json(new { ok = false, error = "Only the owner or a system admin of your current company can create a company." });
+
         companyCode = (companyCode ?? string.Empty).Trim().ToUpperInvariant();
         if (await _setup.CodeTaken(companyCode))
             return Json(new { ok = false, error = "This company code is already taken." });
@@ -96,6 +100,8 @@ public class _01CompanyController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Save(V01NewCompany input)
     {
+        if (await _setup.CurrentAdminCompany(UserId()) == null) return OnlyAdminCanCreate();
+
         input.CompanyCode = (input.CompanyCode ?? string.Empty).Trim().ToUpperInvariant();
         int.TryParse(User.Claims.FirstOrDefault(c => c.Type == "UserId")?.Value, out var userId);
 
@@ -125,6 +131,7 @@ public class _01CompanyController : Controller
         owner.CompanyCode   = input.CompanyCode;
         owner.CountryId     = input.CountryId;
         owner.CurrencyId    = input.CurrencyId;
+        owner.CoTypeCode    = input.CoTypeCode;
 
         // -- 1). userscompany + companyusers (one transaction) --
         try
@@ -401,6 +408,12 @@ public class _01CompanyController : Controller
         return userId;
     }
 
+    private IActionResult OnlyAdminCanCreate()
+    {
+        TempData["EngError"] = "Only the owner or a system admin of your current company can create a new company. Switch to that company first.";
+        return Redirect("~/12/003");
+    }
+
     private IActionResult OnlyAdminCanInvite()
     {
         TempData["EngError"] = "Only the owner or a system admin of your current company can invite users. Switch to that company first.";
@@ -455,5 +468,6 @@ public class _01CompanyController : Controller
     {
         ViewData["Country"]  = await _setup.Countries();
         ViewData["Currency"] = await _setup.Currencies();
+        ViewData["CompanyType"] = await _setup.CompanyTypes();
     }
 }

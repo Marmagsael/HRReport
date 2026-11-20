@@ -9,7 +9,7 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
-                    tabindex="5">
+                    tabindex="7">
                 Save
             </button>
 
@@ -23,7 +23,7 @@
             @* --- Insurance Type --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-180p">
+                <label class="fw-normal w-120p">
                     Insurance Type
                 </label>
 
@@ -33,13 +33,19 @@
                                          @bind-Value="@V.Insurance.InsuranceType"
                                          Rounded="@ThemeConstants.DropDownList.Rounded.Large"
                                          FillMode="@ThemeConstants.DropDownList.FillMode.Solid"
-                                         TabIndex="2">
+                                         TabIndex="1"
+                                         Class="@(string.IsNullOrWhiteSpace(V.TypeErrorMsg) ? "" : "k-invalid")">
 
 
                         <DropDownListSettings>
                             <DropDownListPopupSettings Height="auto" />
                         </DropDownListSettings>
                     </TelerikDropDownList>
+
+                    @if (!string.IsNullOrWhiteSpace(V.TypeErrorMsg))
+                    {
+                        <div class="txt-red small">@V.TypeErrorMsg</div>
+                    }
 
                 </div>
 
@@ -49,7 +55,7 @@
             @* --- Insurance Name --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-180p">
+                <label class="fw-normal w-120p">
                     Insurance
                 </label>
 
@@ -58,8 +64,14 @@
                     <TelerikTextBox @bind-Value="@V.Insurance.Name"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                                    TabIndex="1">
-                    </TelerikTextBox>
+                                    TabIndex="2"
+                                    MaxLength="45"
+                                    Class="@(string.IsNullOrWhiteSpace(V.InsuranceDescErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.InsuranceDescErrorMsg))
+                    {
+                        <div class="txt-red small">@V.InsuranceDescErrorMsg</div>
+                    }
 
                 </div>
 
@@ -72,7 +84,7 @@
             @* --- Policy No. --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-180p">
+                <label class="fw-normal w-120p">
                     Policy No.
                 </label>
 
@@ -81,8 +93,14 @@
                     <TelerikTextBox @bind-Value="@V.Insurance.PolicyNo"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                                    TabIndex="3">
-                    </TelerikTextBox>
+                                    TabIndex="3"
+                                    MaxLength="25"
+                                    Class="@(string.IsNullOrWhiteSpace(V.PolicyNoErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.PolicyNoErrorMsg))
+                    {
+                        <div class="txt-red small">@V.PolicyNoErrorMsg</div>
+                    }
 
                 </div>
 
@@ -92,7 +110,7 @@
             @* --- Face Value --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-180p">
+                <label class="fw-normal w-120p">
                     Face Value
                 </label>
 
@@ -101,8 +119,19 @@
                     <TelerikNumericTextBox @bind-Value="@V.Insurance.FaceValue"
                                            Rounded="@ThemeConstants.NumericTextBox.Rounded.Large"
                                            FillMode="@ThemeConstants.NumericTextBox.FillMode.Solid"
-                                           TabIndex="4">
-                    </TelerikNumericTextBox>
+                                           TabIndex="4"
+                                           Min="0"
+                                           Max="999999.99"
+                                           Decimals="2"
+                                           Format="N2" 
+                                           Class="@(string.IsNullOrWhiteSpace(V.FaceValueErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.FaceValueErrorMsg))
+                    {
+                        <div class="txt-red small">@V.FaceValueErrorMsg</div>
+                    }
+
+                
 
                 </div>
 
@@ -112,7 +141,7 @@
             @* --- Premiums --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-180p">
+                <label class="fw-normal w-120p">
                     Premiums
                 </label>
 
@@ -121,8 +150,17 @@
                     <TelerikNumericTextBox @bind-Value="@V.Insurance.Premiums"
                                            Rounded="@ThemeConstants.NumericTextBox.Rounded.Large"
                                            FillMode="@ThemeConstants.NumericTextBox.FillMode.Solid"
-                                           TabIndex="5">
-                    </TelerikNumericTextBox>
+                                           TabIndex="5"
+                                           Min="0"
+                                           Max="999999.99"
+                                           Decimals="2"
+                                           Format="N2"
+                                           Class="@(string.IsNullOrWhiteSpace(V.PremiumErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.PremiumErrorMsg))
+                    {
+                        <div class="txt-red small">@V.PremiumErrorMsg</div>
+                    }
 
                 </div>
 
@@ -132,7 +170,7 @@
             @* --- Insurance Expiration --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-180p">
+                <label class="fw-normal w-120p">
                     Date Expire
                 </label>
 
@@ -141,8 +179,13 @@
                     <TelerikDatePicker @bind-Value="@V.Insurance.InsExpire"
                                        Rounded="@ThemeConstants.DatePicker.Rounded.Large"
                                        FillMode="@ThemeConstants.DatePicker.FillMode.Solid"
-                                       TabIndex="6">
-                    </TelerikDatePicker>
+                                       TabIndex="6"
+                                       Class="@(string.IsNullOrWhiteSpace(V.DateExNoErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.DateExNoErrorMsg))
+                    {
+                        <div class="txt-red small">@V.DateExNoErrorMsg</div>
+                    }
 
                 </div>
 
@@ -155,13 +198,223 @@
 </div>
 
 
+@using HRApiLibrary.DataAccess._10_Pis.OPis;
+@inject IOInsuranceDataAccess _insurance
+@inject IOEmpmasDataAccess _empmas
+@inject IOInsuranceaccidentDataAccess _accident
+
 @code {
+
+
+
+    [CascadingParameter]
+    public UserClaimsModel Uc { get; set; } = new();
 
     [CascadingParameter]
     public V2054Model V { get; set; } = new();
 
-    private void SaveInsurance()
+    [CascadingParameter]
+    public TelerikNotification? NotificationRef { get; set; }
+
+    [CascadingParameter]
+    public DialogFactory? DialogsRef { get; set; }
+
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+
+    private async Task SaveInsurance()
     {
-        
+        ResetErrorMessage();
+        if (!IsFormValid()) return;
+
+        // Same values are allowed in any field, but not the same values in ALL fields
+        // (type, name, policy no., face value, premiums and date expire)
+        try
+        {
+            var existingRecord = await _insurance._02ByAllFields(V.Insurance, Uc.OpisDb, Uc.Conn);
+
+            // When editing, the record itself is not a duplicate
+            bool duplicate = existingRecord != null && existingRecord.Any(c =>
+                V.InsuranceOriginalState == null || c?.Id != V.InsuranceOriginalState.Id);
+
+            if (duplicate)
+            {
+                NotificationRef?.Show("An insurance with the same details already exists.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to validate insurance.", ThemeConstants.Notification.ThemeColor.Error);
+            return;
+        }
+
+        if (V.Insurance.Id == 0)
+        {
+            await _01InsertRecord();
+        }
+        else
+        {
+            await _03UpdateRecord();
+        }
+    }
+
+
+    private async Task _01InsertRecord()
+    {
+        try
+        {
+            var res = await _insurance._01(V.Insurance, Uc.OpisDb, Uc.Conn);
+
+            if (res == null)
+            {
+                NotificationRef.Show("Unable to insert insurance.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            V.Insurances.Insert(0, res);
+            V.Insurance = new OInsuranceModel();
+
+            V.Action = "RefreshInsuranceGrid";
+            NotificationRef.Show("Insurance inserted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            await ChildAction.InvokeAsync();
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef.Show("Unable to insert insurance.", ThemeConstants.Notification.ThemeColor.Error);
+            return;
+        }
+    }
+
+
+    private async Task _03UpdateRecord()
+    {
+        // Employees hold a copy of the insurance fields (not a link by Id), so editing an assigned insurance
+        // would leave its employees stuck. Block it. (The list also blocks opening Edit; this covers
+        // employees assigned while the form was open.)
+        try
+        {
+            if (V.InsuranceOriginalState != null && await IsAssigned(V.InsuranceOriginalState))
+            {
+                NotificationRef?.Show("This insurance is already assigned to employees and can't be edited.",
+                                      ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to check the employees assigned to this insurance.", ThemeConstants.Notification.ThemeColor.Error);
+            return;
+        }
+
+        try
+        {
+            var res = await _insurance._03(V.Insurance.Id, V.Insurance, Uc.OpisDb, Uc.Conn);
+
+            if (res == null)
+            {
+
+                NotificationRef.Show("Unable to update insurance.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            V.InsuranceOriginalState = new OInsuranceModel
+            {
+                Id = res.Id,
+                Name = res.Name,
+                PolicyNo = res.PolicyNo,
+                InsuranceType = res.InsuranceType,
+                FaceValue = res.FaceValue,
+                Premiums = res.Premiums,
+                InsExpire = res.InsExpire
+            };
+
+
+            V.Action = "LoadInsurances";
+            NotificationRef.Show("Insurance updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef.Show("Unable to update insurance.", ThemeConstants.Notification.ThemeColor.Error);
+            return;
+        }
+    }
+
+
+    // True if any employee is assigned to the insurance (Life: Empmas, Accident: Insurance_accident)
+    private async Task<bool> IsAssigned(OInsuranceModel insurance)
+    {
+        var res = string.Equals(insurance.InsuranceType?.Trim(), "Life", StringComparison.OrdinalIgnoreCase)
+            ? await _empmas._02ByInsurance(insurance, Uc.OpisDb, Uc.Conn)
+            : await _accident._02ByInsurance(insurance, Uc.OpisDb, Uc.Conn);
+
+        return res?.Any(e => e != null) == true;
+    }
+
+
+
+
+    private bool IsFormValid()
+    {
+        bool isValid = true;
+
+        if (string.IsNullOrWhiteSpace(V.Insurance.InsuranceType))
+        {
+            V.TypeErrorMsg = "Insurance Type is required";
+            isValid = false;
+        }
+
+        if (string.IsNullOrWhiteSpace(V.Insurance.Name))
+        {
+            V.InsuranceDescErrorMsg = "Insurance Name is required";
+            isValid = false;
+        }
+
+        if (string.IsNullOrWhiteSpace(V.Insurance.PolicyNo))
+        {
+            V.PolicyNoErrorMsg = "Policy No. is required";
+            isValid = false;
+        }
+
+        if (V.Insurance.FaceValue <= 0)
+        {
+            V.FaceValueErrorMsg = "Face value is required";
+            isValid = false;
+        }
+
+
+        if (V.Insurance.Premiums <= 0)
+        {
+            V.PremiumErrorMsg = "Premiums value is required";
+            isValid = false;
+        }
+
+        if (V.Insurance.InsExpire == null)
+        {
+            V.DateExNoErrorMsg = "Date Expire is required";
+            isValid = false;
+        }
+
+        return isValid;
+    }
+
+
+
+    private void ResetErrorMessage()
+    {
+        V.TypeErrorMsg = string.Empty;
+        V.InsuranceDescErrorMsg = string.Empty;
+        V.PolicyNoErrorMsg = string.Empty;
+        V.FaceValueErrorMsg = string.Empty;
+        V.PremiumErrorMsg = string.Empty;
+        V.DateExNoErrorMsg = string.Empty;
     }
 }
