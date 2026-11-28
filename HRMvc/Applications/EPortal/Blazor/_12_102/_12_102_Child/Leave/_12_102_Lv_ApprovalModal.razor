@@ -76,6 +76,7 @@
 
 @inject IJSRuntime _js;
 @inject ILeaveapplicationDataAccess _lvapp;
+@inject HRMvc.StartupConfig.Library.LeaveApprovalService _approval;
 @inject IAttpunches1DataAccess      _attPunches;
 @inject HRMvc.StartupConfig.ClientTerminalService       _terminal;
 
@@ -86,6 +87,7 @@
 @inject  IAtttemplatereqhdrDataAccess    _attreqhdr;
 
 @code {
+    [CascadingParameter] public DialogFactory? TelerikDialogs { get; set; }
     [CascadingParameter] public UserClaimsModel         Uc { get; set; }
     [Parameter]          public EventCallback<bool>     Ec { get; set; }
     [Parameter]          public V12_102Obligation       V  { get; set; } = new();
@@ -107,26 +109,11 @@
 
     async Task Approve()
     {
-        const string? title = "Approve Request?";
-        const string? icon = "question";
-        var msg = $@"<div><span class='text-primary'> {V.LvApp.RequestorName}  </span> </div> ";
-        
-        var confirmed = await _js.InvokeAsync<bool>("ConfirmSwal", @title, @msg, @icon);
+        var confirmed = await TelerikDialogs!.ConfirmAsync($"{V.LvApp.RequestorName}", "Approve Request?");
         if (confirmed)
         {
-            await _lvapp._03Approve(V.LvApp, Uc.EmpmasId, Uc.SchemaUserPis, Uc.Conn);
-
-            @* --- final approver ( level 2 ) : payable days go to Attpunches1 as LV0 / LV1 / LV2 --- *@
-            if (V.LvApp.ApproverLevel == 2)
-            {
-                var days = V.LvAppdtls.Where(d => d.IsPayableB && d.Date != null)
-                                      .Select(d => (d.Date!.Value, d.LeaveDayTypeId, AttPunchStatus.LV(d.LeaveDayTypeId)));
-                var t    = await _terminal.GetAsync();
-                await _attPunches._01Approved(V.LvApp.EmpmasId, days, Uc.UserId, t.TimeZoneId, t.IpAddress, t.MacAddress, Uc.SchemaUserPis, Uc.Conn);
-
-                @* --- the approved leave is also posted to the old PIS (leave1) --- *@
-                await _lvapp._01PostToOPis(V.LvApp.Id, Uc.EmpmasId, Uc.SchemaUserPis, Uc.OpisDb, Uc.Conn);
-            }
+            if (!await _approval.Approve(V.LvApp, Uc))
+                await TelerikDialogs.AlertAsync("This request was already processed.", "Leave Request");
             V.LvApps = [];
 
             

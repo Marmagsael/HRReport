@@ -1753,9 +1753,18 @@ public class OldPay_TblMakerDataAccess : IOldPay_TblMakerDataAccess
                         `prd` char(2) NOT NULL,
                         `attStart` date DEFAULT NULL,
                         `attEnd` date DEFAULT NULL,
+                        `Status` char(1) NOT NULL DEFAULT 'O',
                         PRIMARY KEY (`pyear`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+        await _01PayrollprdStatus(schema, conn);
+    }
+
+    public async Task _01PayrollprdStatus(string? schema, string? conn)
+    {
+        var cols = await _sql.FetchData<dynamic, dynamic>($"DESC {schema}.payrollprd", new { }, conn);
+        if (!cols.Any(c => string.Equals((string)c.Field, "Status", StringComparison.OrdinalIgnoreCase)))
+            await ExecLegacy($"ALTER TABLE {schema}.payrollprd ADD COLUMN `Status` char(1) NOT NULL DEFAULT 'O'", conn);
     }
 
     private async Task _01Pepsiemplyee(string? schema, string? conn)

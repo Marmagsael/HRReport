@@ -91,6 +91,23 @@ public class L12_111
         }
     }
 
+    // -- FoxPro listoffloating : floating for 3 to 6 months, with the dates of the 4 letters (floatnotice) --
+    public async Task<List<V12_111Notice>> NoticeRows(string opis, string? conn)
+    {
+        var months = Months("e.MOVDATE", false);
+        var letters = string.Join(", ", Enumerable.Range(1, 4).Select(n => $"case when f.date{n} > '1900-01-01' then f.date{n} end as Letter{n}"));
+        var sql = $@"select e.EMPNUMBER as EmpNumber,
+                            concat(trim(e.EMPLASTNM), ', ', trim(e.EMPFIRSTNM), ' ', trim(coalesce(e.EMPMIDNM, ''))) as Name,
+                            e.MOVDATE as FloatStart, {months} as Months, {letters}
+                     from {opis}.empmas e
+                     left join {opis}.floatnotice f on f.empnumber = e.EMPNUMBER
+                     where {Valid("e.MOVDATE")}
+                       and e.EMPSTAT_ in (select CODE from {opis}.empstat where isfloating = '1')
+                       and {months} between 3 and 6
+                     order by e.EMPLASTNM, e.EMPFIRSTNM";
+        return await _sql.FetchLegacy<V12_111Notice, dynamic>(sql, new { }, conn);
+    }
+
     public async Task<List<V12_111Row>> Rows(V12_111Card c, string opis, string? conn)
     {
         var dateCol = string.IsNullOrEmpty(c.DateColumn) ? "null" : $"case when {c.DateColumn} > '1900-01-01' then {c.DateColumn} end";
@@ -125,6 +142,21 @@ public class V12_111Card
         Group = group; Key = key; Title = title; Icon = icon; Color = color; Where = where; DateColumn = dateColumn;
         NeedsNotice = needsNotice; IsClient = isClient; MoveMode = moveMode;
     }
+}
+
+public class V12_111Notice
+{
+    public string?      EmpNumber   { get; set; }
+    public string?      Name        { get; set; }
+    public DateTime?    FloatStart  { get; set; }
+    public int          Months      { get; set; }
+    public DateTime?    Letter1     { get; set; }
+    public DateTime?    Letter2     { get; set; }
+    public DateTime?    Letter3     { get; set; }
+    public DateTime?    Letter4     { get; set; }
+
+    // -- the n-th letter is due from month n + 2 --
+    public bool IsMissing(int n, DateTime? letter) => letter == null && Months >= n + 2;
 }
 
 public class V12_111Row

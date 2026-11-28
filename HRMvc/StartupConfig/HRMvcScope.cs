@@ -53,6 +53,7 @@ public static class HRMvcScope
         services.AddScoped<HRMvc.Applications._01Register.Library.L01CompanySetup>();
         services.AddScoped<L12_101>();
         services.AddScoped<L12_111>();
+        services.AddScoped<LeaveApprovalService>();
         services.AddScoped<AttendanceProcessor>();
         services.AddScoped<L12_102>();
         services.AddScoped<L12_103>();
@@ -94,6 +95,8 @@ public static class HRMvcScope
         services.AddScoped<IDA_13003O, DA_13003O>();
         services.AddScoped<IDA_2308O, DA_2308O>();
         services.AddScoped<IDA_2307O, DA_2307O>();
+        services.AddScoped<HRApiLibrary.Modules._12111O.IDA_12111O, HRApiLibrary.Modules._12111O.DA_12111O>();
+        services.AddScoped<HRApiLibrary.Modules._2213O.IDA_2213O, HRApiLibrary.Modules._2213O.DA_2213O>();
         services.AddScoped<IDA_2303O, DA_2303O>();
         services.AddScoped<IDA_2304O, DA_2304O>();
         services.AddScoped<IDA_2305O, DA_2305O>();
