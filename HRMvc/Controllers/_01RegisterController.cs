@@ -1,3 +1,4 @@
+using HRMvc.StartupConfig;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -269,10 +270,10 @@ public class _01RegisterController : Controller
         ViewData["Exclusive"]   = IsExclusive() ? "true" : "false";
     }
 
-    // -- CompanyInfo:Exclusive = true : one company per deployment, so no owner register --
+    // -- CompanyInfo:ShowCreateCompany = false : no owner register --
     private bool IsExclusive()
     {
-        return _config.GetSection("CompanyInfo:Exclusive").Value == "true";
+        return !_config.ShowCreateCompany();
     }
 
     private async Task LoadOwnerLookups()

@@ -87,6 +87,7 @@
 @inject IAttreqhdrDataAccess _arhdr;
 
 @code {
+    [CascadingParameter] public DialogFactory? TelerikDialogs { get; set; }
     [CascadingParameter]    public UserClaimsModel  Uc      { get; set;}
     [Parameter] public EventCallback<bool>          Ec      { get; set; } 
     [Parameter] public V12_102Obligation            V       { get; set; } = new();
@@ -122,11 +123,7 @@
     } 
 
     async Task Approve() {
-        const string? title = "Approve Request?";
-        const string? icon = "question";
-        var msg = $@"<div><span class='text-primary'> {V.Attreqhdr.RequestorName}  </span> </div> ";
-        
-        var confirmed = await _js.InvokeAsync<bool>("ConfirmSwal", @title, @msg, @icon);
+        var confirmed = await TelerikDialogs!.ConfirmAsync($"{V.Attreqhdr.RequestorName}", "Approve Request?");
         if (confirmed)
         {
             await _arhdr._03PartiallyApprove(V.Attreqhdr,Uc.OempNumber, Uc.SchemaUserPis, Uc.Conn) ;
