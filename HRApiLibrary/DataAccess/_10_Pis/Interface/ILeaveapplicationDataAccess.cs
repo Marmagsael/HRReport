@@ -12,6 +12,7 @@ namespace HRApiLibrary.DataAccess._10_Pis.Interface
         Task<List<LeaveapplicationModel?>?>     _02ForApproval_PerApprover(int? approverId, string? pisdb, string? conn);
         Task<List<LeaveapplicationModel?>?>     _02Overlapping(int? empmasId, int? lvapplicationId, DateTime startDate, DateTime endDate, string? schema, string? conn);
         Task<LeaveapplicationModel?>            _03(int? id, LeaveapplicationModel leaveapplication, string? schema, string? conn);
+        Task<bool>                              _03Cancel(int? id, int? empmasId, string? schema, string? conn);
         Task                                    _03Return(LeaveapplicationModel lva, int? approverId, string? schema, string? conn);
         Task<LeaveapplicationModel?>            _03SendForApproval(LeaveapplicationModel lva, string? schema, string? conn);
         Task                                    _03Approve(LeaveapplicationModel lva, int? approverId, string? schema, string? conn);

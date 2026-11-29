@@ -1,4 +1,5 @@
 @using HRApiLibrary.Modules._2306O
+@using HRApiLibrary.Modules._LeaveObConflict
 @using HRApiLibrary.Modules._12005O
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.Interface
@@ -6,6 +7,7 @@
 @using HRMvc.Applications._00GeneralComponents
 
 @inject IDA_2306O _da
+@inject IDA_LeaveObConflict _conflict
 @inject IDA_12005O _sched
 @inject ILeaveapplicationDataAccess _lvapp
 @inject IAttpunches1DataAccess _attPunches
@@ -27,7 +29,7 @@
             <div class="p-0">
                 <div class="card-header d-flex gap-2">
                     <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="1" @onclick="NewEntry">New</button>
-                    <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" tabindex="2" @onclick="SaveLeave">Save</button>
+                    <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" tabindex="2" @onclick="SaveLeave" disabled="@(ConflictMsg != "")">Save</button>
                     @if (IsExisting)
                     {
                         <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" @onclick="AskDelete">Delete</button>
@@ -160,6 +162,11 @@
                                                    Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" TabIndex="7" />
                             </div>
                         </div>
+
+                        @if (ConflictMsg != "")
+                        {
+                            <div class="alert alert-danger small py-1 px-2 mb-2">@ConflictMsg</div>
+                        }
 
                         @* -- Number of Days --- *@
                         <div class="d-flex flex-column flex-md-row mb-2">
@@ -358,6 +365,7 @@
     private List<M2306_Transaction> Transactions = [];
 
     private bool ShowDelete;
+    private string ConflictMsg = "";        // a leave or OB already on the chosen dates
 
     // -- The PIS side : the leave is recorded there too (keyed by Empmas.Id) so the leave balance can be monitored --
     private M2306_PisEmp? PisEmp;
@@ -461,7 +469,7 @@
     {
         IsExisting = false;
         LvDate = DateTime.Today;
-        EmpNumber = null; EmpName = EmpStatus = EmpClient = EmpError = "";
+        EmpNumber = null; EmpName = EmpStatus = EmpClient = EmpError = ""; ConflictMsg = "";
         History = []; Summary = [];
         LeaveCode = null; SetStatusCode = null; Balance = null; BalanceNote = ""; PisEmp = null; PisTypeId = 0; OrigEmpNumber = OrigLeaveCode = null;
         LvStart = LvEnd = DateTime.Today; NoDays = 1; DaysWithPay = 1; Reason = "";
@@ -480,14 +488,39 @@
         LvStart = v.Date;
         if (LvEnd < LvStart) LvEnd = LvStart;
         CountDays();
+        await CheckConflict();
         await RefreshBalance();
     }
 
-    private void EndChanged(DateTime v)
+    private async Task EndChanged(DateTime v)
     {
         LvEnd = v.Date;
         if (LvEnd < LvStart) LvStart = LvEnd;
         CountDays();
+        await CheckConflict();
+    }
+
+    private async Task CheckConflict()
+    {
+        ConflictMsg = "";
+        if (string.IsNullOrWhiteSpace(EmpNumber) || EmpName == "" || LvEnd < LvStart) return;
+
+        try
+        {
+            var sameEmp = IsExisting && OrigEmpNumber == EmpNumber.Trim();
+            var hits = await _conflict._02(new M_LeaveObCheck
+            {
+                EmpNumber = EmpNumber.Trim(), Start = LvStart, End = LvEnd,
+                ExceptLvNumber = IsExisting ? ControlNumber : null,
+                ExceptApprovedLeave = sameEmp ? (OrigStart, OrigEnd, OrigLeaveCode) : null
+            }, Pis, OPis, Conn);
+            if (hits.Count > 0)
+                ConflictMsg = $"Leave cannot be filed on these dates. The employee already has : {DA_LeaveObConflict.Describe(hits)}.";
+        }
+        catch (Exception ex)
+        {
+            ConflictMsg = $"Unable to check the dates : {ex.Message}";
+        }
     }
 
     // -- the days with pay follow the number of days until they are set apart --
@@ -505,7 +538,7 @@
 
     private async Task FillEmployee(string? number)
     {
-        EmpError = ""; EmpName = EmpStatus = EmpClient = "";
+        EmpError = ""; EmpName = EmpStatus = EmpClient = ""; ConflictMsg = "";
         History = []; Summary = []; Balance = null; BalanceNote = ""; PisEmp = null;
         if (string.IsNullOrWhiteSpace(number)) return;
 
@@ -516,6 +549,7 @@
             EmpName = e.EmpName ?? ""; EmpStatus = e.Status ?? ""; EmpClient = e.Client ?? "";
             await LoadHistory();
             await RefreshBalance();
+            await CheckConflict();
         }
         catch (Exception ex)
         {
@@ -598,9 +632,10 @@
         try
         {
             var emp = EmpNumber.Trim();
-            if (await _da._02Overlapping(emp, LvStart, LvEnd, IsExisting ? ControlNumber : null, OPis, Conn) > 0)
+            await CheckConflict();
+            if (ConflictMsg != "")
             {
-                NotificationRef.Show("The employee already has a leave on these dates.", ThemeConstants.Notification.ThemeColor.Warning);
+                NotificationRef.Show(ConflictMsg, ThemeConstants.Notification.ThemeColor.Warning);
                 IsLoading = false;
                 return;
             }
@@ -644,6 +679,7 @@
             OrigEmpNumber = emp; OrigLeaveCode = LeaveCode; OrigStart = LvStart; OrigEnd = LvEnd; OrigDaysWithPay = (double)DaysWithPay;
             await LoadHistory();
             await RefreshBalance();
+            await CheckConflict();
             NotificationRef.Show($"Leave {ControlNumber} saved." + pisNote, ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)

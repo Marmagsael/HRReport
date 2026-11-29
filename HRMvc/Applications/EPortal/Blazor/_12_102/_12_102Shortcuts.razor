@@ -1,3 +1,7 @@
+@implements IDisposable
+
+<link rel="stylesheet" href="/css/obligation-badge.css" />
+
 <!-- ROW 1 -->
 <div class="w-100 d-flex gap-3  px-2 py-2 ">
 
@@ -35,7 +39,12 @@
         </div>
     </div>
 
-    <div class="card p-2 w-25 text-center h-60p mb-btn mb-btn-blue  no-bdr @alink4" @onclick="() => SetActiveLink(4)">
+    <div class="card p-2 w-25 text-center h-60p mb-btn mb-btn-blue  no-bdr position-relative @alink4" @onclick="() => SetActiveLink(4)"
+         title="@(_obligation.Current.Total > 0 ? "For your approval : " + _obligation.Current.Detail : "")">
+        @if (_obligation.Current.Total > 0)
+        {
+            <span class="obligation-badge">@_obligation.Current.Total</span>
+        }
         <div class="d-flex gap-2 text-align-center">
             <div>
                 <i class="fa-solid fa-money-bill-transfer fs-2 txt-fcolor"></i>
@@ -98,10 +107,41 @@
 </div>
 
 @inject NavigationManager _nav
+@inject HRMvc.StartupConfig.Library.ObligationCounter _obligation
 
 @code {
 
-    [Parameter] public EventCallback<int>        Ec     { get; set; } 
+    [Parameter] public EventCallback<int>        Ec     { get; set; }
+    [Parameter] public UserClaimsModel?          Uc     { get; set; }
+
+    PeriodicTimer? timer;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || Uc == null) return;
+        _obligation.Changed += Redraw;
+        _ = Watch();
+    }
+
+    @* --- on load, then every minute : new requests show without reloading the page --- *@
+    async Task Watch()
+    {
+        timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        do
+        {
+            try { await InvokeAsync(() => _obligation.Refresh(Uc!)); }
+            catch (Exception ex) { Console.Error.WriteLine($"12/102 approval count failed: {ex.Message}"); }
+        }
+        while (await timer.WaitForNextTickAsync());
+    }
+
+    Task Redraw() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        _obligation.Changed -= Redraw;
+        timer?.Dispose();
+    }
 
     string? activeLink = string.Empty; 
     string? alink1 = "", alink2 = "", alink3 = "", alink4 = "", alink5 = "", alink6 = "", alink7 = "", alink8 = "";

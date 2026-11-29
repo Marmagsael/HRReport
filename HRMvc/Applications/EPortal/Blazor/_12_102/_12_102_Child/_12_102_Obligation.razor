@@ -7,6 +7,10 @@
 @using HRMvc.Applications.EPortal.Blazor._12_102._12_102_Child.OBL
 @using HRMvc.Applications.EPortal.Blazor._12_102._12_102_Child.OT
 
+@implements IDisposable
+
+<link rel="stylesheet" href="/css/obligation-badge.css" />
+
 <TelerikRootComponent>
 <CascadingValue Value="Uc" IsFixed="true">
     @* --- Approver must have an Empmas record mapped to the system user ( Empmas.SystemId ) --- *@
@@ -15,31 +19,36 @@
     @* --- Order follows the Dashboard shortcuts: Request Time-Off, Official Business, Fill in Time Sheet ( Punch, OT, Change Schedule ) --- *@
 
     @* --- Leave Request ----------------------- *@
-    <div class="mb-2 p-0 ">
+    <div class="mb-2 p-0 position-relative ">
+        @if (_obligation.Current.Leave > 0) { <span class="obligation-badge">@_obligation.Current.Leave</span> }
         @if (v?.LvApps!=null && v.LvApps.Count > 0)     { <_12_102_Lv_Approval V="@v" /> }
         else { <_12_102_EmptyyRequest HdrCaption="Leave Application Approval" BgCss="mb-a-black" BrdCss="b-green" /> }
     </div>
 
     @* --- Official Business Request ----------------------- *@
-    <div class="mb-2 p-0 ">
+    <div class="mb-2 p-0 position-relative ">
+        @if (_obligation.Current.Ob > 0) { <span class="obligation-badge">@_obligation.Current.Ob</span> }
         @if (v?.ObApps!=null && v.ObApps.Count > 0)     { <_12_102_OB_Approval V="@v" /> }
         else { <_12_102_EmptyyRequest HdrCaption="Official Business Approval" BgCss="mb-a-black" BrdCss="b-green" /> }
     </div>
 
     @* --- Attendance Request ----------------------- *@
-    <div class="mb-2 p-0 ">
+    <div class="mb-2 p-0 position-relative ">
+        @if (_obligation.Current.Attendance > 0) { <span class="obligation-badge">@_obligation.Current.Attendance</span> }
         @if (v?.Attreqhdrs!=null && v.Attreqhdrs.Count > 0)     { <_12_102_PReq V="@v" /> }
         else { <_12_102_EmptyyRequest HdrCaption="Attendance Request Approval" BgCss="mb-a-blue" BrdCss="b-green" /> }
     </div>
 
     @* --- OT Request Request ----------------------- *@
-    <div class="mb-2 p-0 ">
+    <div class="mb-2 p-0 position-relative ">
+        @if (_obligation.Current.Ot > 0) { <span class="obligation-badge">@_obligation.Current.Ot</span> }
         @if (v?.Otreqhdrs!=null && v.Otreqhdrs.Count > 0)     { <_12_102_OT_Approval V="@v" /> }
         else { <_12_102_EmptyyRequest HdrCaption="OT Request Approval" BgCss="mb-a-green" BrdCss="b-green" /> }
     </div>
 
     @* --- Change Schedule Request ----------------------- *@
-    <div class="mb-2 p-0 ">
+    <div class="mb-2 p-0 position-relative ">
+        @if (_obligation.Current.ChangeSchedule > 0) { <span class="obligation-badge">@_obligation.Current.ChangeSchedule</span> }
         @if (v?.Atttemplatereqhdrs!=null && v.Atttemplatereqhdrs.Count > 0)     { <_12_102_CS_Approval V="@v" /> }
         else { <_12_102_EmptyyRequest HdrCaption="Attendance Template Approval" BgCss="mb-a-maroon" BrdCss="b-green" /> }
     </div>
@@ -59,6 +68,7 @@
 @inject ILeaveapplicationDataAccess     _lvapp;
 @inject IObapplicationDataAccess        _obapp;
 @inject IObdurationDataAccess           _obDuration;
+@inject HRMvc.StartupConfig.Library.ObligationCounter _obligation
 
 
 
@@ -70,7 +80,56 @@
     
     protected override async Task OnParametersSetAsync()
     {
-        await LoadDatas(); 
+        await LoadDatas();
+    }
+
+    PeriodicTimer?  timer;
+    string          listed = string.Empty;
+
+    string Listed => $"{v.LvApps?.Count},{v.ObApps?.Count},{v.Attreqhdrs?.Count},{v.Otreqhdrs?.Count},{v.Atttemplatereqhdrs?.Count}";
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!firstRender || Uc == null) return;
+        _obligation.Changed += CountsChanged;
+        _ = Watch();
+    }
+
+    @* --- an approve / return / deny changes the lists : count again only then ( the lists are checked in memory ) --- *@
+    async Task Watch()
+    {
+        timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        while (await timer.WaitForNextTickAsync())
+        {
+            try
+            {
+                await InvokeAsync(async () => {
+                    if (Listed == listed) return;
+                    listed = Listed;
+                    await _obligation.Refresh(Uc!);
+                    StateHasChanged();
+                });
+            }
+            catch (Exception ex) { Console.Error.WriteLine($"12/102 approval count failed: {ex.Message}"); }
+        }
+    }
+
+    @* --- the counts changed : reload only the lists that no longer match --- *@
+    Task CountsChanged() => InvokeAsync(async () => {
+        var c = _obligation.Current;
+        if (IsMapped && c.Leave != (v.LvApps?.Count ?? 0))       await _02LvApp();
+        if (IsMapped && c.Ob != (v.ObApps?.Count ?? 0))          await _02ObApp();
+        if (c.Attendance != (v.Attreqhdrs?.Count ?? 0))          await _02AttReq();
+        if (c.Ot != (v.Otreqhdrs?.Count ?? 0))                   await _02OTReq();
+        if (c.ChangeSchedule != (v.Atttemplatereqhdrs?.Count ?? 0)) await _02AttTemlateReq();
+        listed = Listed;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        _obligation.Changed -= CountsChanged;
+        timer?.Dispose();
     }
 
     

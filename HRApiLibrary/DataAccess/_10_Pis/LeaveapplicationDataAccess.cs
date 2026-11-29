@@ -38,7 +38,7 @@ public class LeaveapplicationDataAccess : ILeaveapplicationDataAccess
     
     public async Task<List<LeaveapplicationModel?>?> _02ByRequest(int? empmasId, string? schema, string? conn)
     {
-        string? sql  = $@"select  * from {schema}.Leaveapplication where EmpmasId = @EmpmasId and Status in ('S','F') ";
+        string? sql  = $@"select  * from {schema}.Leaveapplication where EmpmasId = @EmpmasId and Status in ('S','F','R') order by LvStart desc ";
         var data    = await _sql.FetchData<LeaveapplicationModel?, dynamic>(sql, new { EmpmasId = empmasId }, conn);
         return data;
     }
@@ -129,6 +129,18 @@ public class LeaveapplicationDataAccess : ILeaveapplicationDataAccess
         return data?.FirstOrDefault();
     }
 
+
+    // -- only a saved (not yet sent) application can be cancelled by the requestor; false : it was no longer Saved --
+    public async Task<bool> _03Cancel(int? id, int? empmasId, string? schema, string? conn)
+    {
+        string? sql = $@"Insert into {schema}.LeaveApplicationHist (LvaId, EmpasId, Date, Action)
+                         select Id, @EmpmasId, now(), 'Cancelled' from {schema}.Leaveapplication where Id = @Id and EmpmasId = @EmpmasId and Status = 'S';
+                         Update {schema}.Leaveapplication set Status = 'C' where Id = @Id and EmpmasId = @EmpmasId and Status = 'S';";
+        await _sql.ExecuteCmd<dynamic>(sql, new { Id = id, EmpmasId = empmasId }, conn);
+
+        var current = await _02(id, schema, conn);
+        return current?.Status == "C";
+    }
 
     public async Task _03Return(LeaveapplicationModel lva, int? approverId, string? schema, string? conn)
     {

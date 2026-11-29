@@ -75,6 +75,8 @@ public static class HRMvcScope
         services.AddScoped<IDA_12005O, DA_12005O>();
         services.AddScoped<IDA_2306O, DA_2306O>();
         services.AddScoped<IDA_2310O, DA_2310O>();
+        services.AddScoped<HRApiLibrary.Modules._LeaveObConflict.IDA_LeaveObConflict, HRApiLibrary.Modules._LeaveObConflict.DA_LeaveObConflict>();
+        services.AddScoped<HRMvc.StartupConfig.Library.ObligationCounter>();
         services.AddScoped<IDA_12008O, DA_12008O>();
         services.AddScoped<IDA_11000O, DA_11000O>();
         services.AddScoped<IDA_101O, DA_101O>();

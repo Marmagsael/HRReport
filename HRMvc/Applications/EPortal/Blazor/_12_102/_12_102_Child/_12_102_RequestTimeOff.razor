@@ -3,6 +3,7 @@
 @using HRApiLibrary.DataAccess._20_Pay.Interface
 @using HRApiLibrary.DataAccess._90_Utils
 @using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Modules._LeaveObConflict
 @using HRMvc.Applications.EPortal.Blazor._12_102._12_102_Child.Leave
 @* @using HRMvc.Applications.PisModules.Vars *@
 @using Radzen
@@ -33,6 +34,15 @@
 
     @* <div>Count : @v.LeaveApplicationdtls.Count * @Uc.UserId </div> *@
     
+    @* --- Returned by the approver : show the reason --- *@
+    @if(v.LeaveApplication.Status == "R" && !string.IsNullOrWhiteSpace(v.LeaveApplication.ApprRemarks))
+    {
+        <div class="p-2 border-bottom small bg-danger bg-opacity-10">
+            <span class="fw-bold text-danger">Returned by approver : </span> @v.LeaveApplication.ApprRemarks
+            <div class="text-muted">Edit the request, Save, then Send For Approval again.</div>
+        </div>
+    }
+
     <div class="card-body p-0 @DivLocked ">
         <table class="table table-small table-bordered">
             <tbody>
@@ -120,6 +130,10 @@
                                         class="mb-date-accent w-150p" />
                                 </div>
                             </div>
+                            @if (conflictMsg != "")
+                            {
+                                <div class="alert alert-danger small py-1 px-2 mt-2 mb-0">@conflictMsg</div>
+                            }
                         </div>
                     </td>
                 </tr>
@@ -318,6 +332,7 @@
 @inject IEmpmasInternalDataAccess       _empmasInternal; 
 @inject I_10_EmpmasDataAccess           _empmas; 
 @inject ILeavedaytypeDataAccess         _lvdaytype;
+@inject IDA_LeaveObConflict             _conflict;
 
 
 
@@ -330,6 +345,7 @@
     int? ctr = 0; 
     int  payableKey = 0;
     bool isLoading = false;
+    string conflictMsg = "";        // a leave or OB already on the chosen dates
 
     void MarkPayable() {
         int ctr = 1; 
@@ -403,13 +419,10 @@
             return false;
         }
 
-        @* --- Check for Overlapping Leave Applications --- *@
-        var resOverlapping = await _lvApplication._02Overlapping(Uc.EmpmasId, v.LeaveApplication.Id, v.LeaveApplication.LvStart, v.LeaveApplication.LvEnd, Uc.SchemaUserPis, Uc.Conn);
-        if(resOverlapping!=null && resOverlapping.Any()) {
-            await _DialogService.Alert(
-            @"The leave application could not be saved because the selected dates overlap with an existing leave application. 
-                        Please review your current leave applications and modify the dates to avoid any overlap.",
-                "Overlapping Leave Application",    new AlertOptions() { OkButtonText = "OK" });
+        @* --- checked again : a leave or OB may have been filed while the form was open --- *@
+        await CheckConflict();
+        if(conflictMsg != "") {
+            await _DialogService.Alert(conflictMsg, "Dates Already Filed", new AlertOptions() { OkButtonText = "OK" });
             return false;
         }
         @* =================================================================================== *@
@@ -457,21 +470,30 @@
                     new ConfirmOptions() { OkButtonText = "Yes", CancelButtonText = "No" });
         if (option == true)
         {
-            await Save(); 
+            if (!await Save()) return;
             var res = await _lvApplication._03SendForApproval(v.LeaveApplication,Uc.SchemaUserPis, Uc.Conn); 
             v.LeaveApplication.Status = res.Status??"";
         }
-
-        await _lvApplication._03(1,v.LeaveApplication,Uc.SchemaUserPis, Uc.Conn); 
     }
 
     async Task ShowCancel() {
-        var option = await _DialogService.Confirm("Cancel current Leave Application and delete details?", "Cancel Leave Application",
+        var option = await _DialogService.Confirm("Cancel current Leave Application?", "Cancel Leave Application",
                     new ConfirmOptions() { OkButtonText = "Yes", CancelButtonText = "No" });
-        if (option == true)
-        {
-            @* await _lvApplication._04(lva.Id, Uc.SchemaUserPis, Uc.Conn);  *@
-            await New(); 
+        if (option != true) return;
+
+        try {
+            if (!await _lvApplication._03Cancel(lva.Id, Uc.EmpmasId, Uc.SchemaUserPis, Uc.Conn)) {
+                _NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Warning, Summary = "Not Cancelled",
+                    Detail = "Only a saved leave application can be cancelled.", Duration = 6000 });
+                return;
+            }
+            await New();
+            _NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Success, Summary = "Cancelled",
+                Detail = "Leave application has been cancelled.", Duration = 4000 });
+        }
+        catch (Exception ex) {
+            _NotificationService.Notify(new NotificationMessage { Severity = NotificationSeverity.Error, Summary = "Cancel Failed",
+                Detail = ex.Message, Duration = 6000 });
         }
     }
     async Task ShowMyRequest() 
@@ -532,7 +554,8 @@
 
     string center_xy => "d-flex justify-content-center align-items-center";
     bool IsCanSave => lva != null
-               && lva.Status is "N" or "S"
+               && conflictMsg == ""
+               && lva.Status is "N" or "S" or "R"
                && (v.LeaveApplicationdtls.Count > 0)
                && (lva.LeaveTypeId) > 0
                && lva.LvEnd >= lva.LvStart
@@ -541,6 +564,7 @@
                && !string.IsNullOrWhiteSpace(lva.TelNo) ;
 
     bool IsCanSend  =>  lva != null
+                        && conflictMsg == ""
                         && lva.Status is "S"
                         && (lva.LeaveTypeId) > 0
                         && lva.LvEnd >= lva.LvStart
@@ -556,7 +580,7 @@
                             && (lva.Status is "S" or "F"); 
                             
     bool IsLocked     =>  lva != null
-                            && (lva.Status is "N" or "S"); 
+                            && (lva.Status is "N" or "S" or "R");      // R : returned, requestor may edit again 
 
 
     string? CanSaveCss =>    IsCanSave ? "" : " disabled-div ";
@@ -575,9 +599,22 @@
 
     }
 
+    async Task CheckConflict()
+    {
+        conflictMsg = "";
+        var a = v.LeaveApplication;
+        if (a.Status is not ("N" or "S" or "R") || a.LvStart.Date > a.LvEnd.Date || (Uc.EmpmasId ?? 0) <= 0) return;
+
+        var hits = await _conflict._02(new M_LeaveObCheck { EmpmasId = Uc.EmpmasId ?? 0, Start = a.LvStart, End = a.LvEnd, ExceptLvaId = a.Id ?? 0 },
+                                       Uc.SchemaUserPis!, Uc.OpisDb!, Uc.Conn!);
+        if (hits.Count > 0)
+            conflictMsg = $"You cannot file leave on these dates. Already filed : {DA_LeaveObConflict.Describe(hits)}.";
+    }
+
     async Task Populatedtls()
     {
         v.LeaveApplicationdtls = [];
+        await CheckConflict();
         
         if (v.LeaveApplication.LvStart.Date > v.LeaveApplication.LvEnd.Date) return;
         var leaveApp = v.LeaveApplication;
@@ -717,7 +754,7 @@
     };
     
     string? _02LvTypeName(int? lvTypeId)  => (v?.LeaveTypes.FirstOrDefault(l=>l.Id == lvTypeId).LeaveName)??"-";
-    string? _02LvStatus(string? code)     => code switch { "N" => "New", "S" => "Save", "F" => "For Approval", "C" => "Cancelled", "A" => "Approved", _ => "Unknown" };
+    string? _02LvStatus(string? code)     => code switch { "N" => "New", "S" => "Save", "F" => "For Approval", "C" => "Cancelled", "A" => "Approved", "R" => "Returned", _ => "Unknown" };
 
     
 }
