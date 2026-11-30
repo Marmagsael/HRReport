@@ -6,6 +6,8 @@ public class V2202Model
 {
     public string?              Msg             { get; set; } = "";
     public bool                 IsLoading       { get; set; } = true;
+    public string?              Action          { get; set; } = "";
+    public string?              SelectedClNumber { get; set; }
     public List<OClientModel>   Clients         { get; set; } = [];
     public List<R2202Model>     RepDtls         { get; set; } = [];
 }

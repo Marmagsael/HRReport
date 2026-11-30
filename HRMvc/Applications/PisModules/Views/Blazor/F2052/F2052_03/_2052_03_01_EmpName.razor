@@ -7,22 +7,25 @@
 
 
 
-<div class="w-100 p-3 bg-lightgray">
+<div class="w-100 p-3 bg-lightgray emp-name-wrap">
 
     @if (V.Empmas?.EmpLastNm?.Length > 0)
     {
         <div class="mb-3 d-flex align-items-center gap-4">
-            <button class="btn btn-link p-0 d-flex align-items-center"
+            <button class="btn btn-link p-0 d-flex align-items-center justify-content-center position-relative emp-toggle"
                     type="button"
+                    title="Show / hide the photo and details"
                     data-bs-toggle="collapse"
                     data-bs-target="#empmasFormContent"
                     aria-expanded="true"
                     aria-controls="empmasFormContent"
                     style="color: #0066cc; text-decoration: none; cursor: pointer;">
                 <i class="fa-solid fa-chevron-down" style="font-size: .85rem; transition: transform 0.3s ease;"></i>
+                <span @key="@V.Empmas.EmpNumber" class="emp-toggle-ring"></span>
+                <span @key="@(V.Empmas.EmpNumber + "-hint")" class="emp-toggle-hint"><span class="txt-hide">Click to collapse</span><span class="txt-show">Click to expand</span></span>
             </button>
 
-            <div class="d-flex gap-4" style="flex: 1;">
+            <div class="d-flex flex-wrap gap-4 emp-names" style="flex: 1; row-gap: .75rem !important;">
                 <div>
                     <div class="fw-bold border-bottom pb-1 fs-5 op-90">@V.Empmas.EmpLastNm &nbsp;</div>
                     <div class="text-uppercase text-muted fw-medium mt-1" style="font-size:.7rem; letter-spacing:.03em;">Last name</div>
@@ -46,7 +49,7 @@
     @* COLLAPSIBLE CONTENT - Picture & Form *@
     <div class="collapse show" id="empmasFormContent">
 
-            <div class="d-flex gap-5">
+            <div class="d-flex flex-wrap gap-5 emp-info">
                 @* --- Picture ------------- *@
                 <div class="d-flex align-items-center justify-content-center" style="width:180px;">
                     <div class="rounded-3 border bg-light d-flex align-items-center justify-content-center overflow-hidden"
@@ -213,8 +216,47 @@
         display: inline-block;
     }
 
-    button[data-bs-toggle="collapse"].collapsed i {
+    /* follows the panel, not Bootstrap's .collapsed (the button is re-created per employee) */
+    .emp-name-wrap:has(> #empmasFormContent:not(.show)) .emp-toggle i {
         transform: rotate(-90deg);
+    }
+
+    /* ring pulses each time an employee is selected (the key re-creates only the ring) */
+    .emp-toggle {
+        width: 30px; height: 30px; border-radius: 8px;
+        border: 1px solid rgba(0, 102, 204, .35) !important; background: #fff;
+    }
+    .emp-toggle:hover { background: rgba(0, 102, 204, .08); }
+    .emp-toggle-hint {
+        position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+        background: #0066cc; color: #fff; font-size: .75rem; font-weight: 600; white-space: nowrap;
+        padding: 4px 10px; border-radius: 6px; pointer-events: none; z-index: 10;
+        animation: emp-toggle-hint 3.6s ease forwards;
+    }
+    .emp-toggle-hint::before {
+        content: ""; position: absolute; left: -5px; top: 50%; transform: translateY(-50%);
+        border: 5px solid transparent; border-left: 0; border-right-color: #0066cc;
+    }
+    .emp-toggle .txt-show,
+    .emp-name-wrap:has(> #empmasFormContent:not(.show)) .emp-toggle .txt-hide { display: none; }
+    .emp-name-wrap:has(> #empmasFormContent:not(.show)) .emp-toggle .txt-show { display: inline; }
+    .emp-toggle-ring { position: absolute; inset: -1px; border-radius: 8px; pointer-events: none; animation: emp-toggle-pulse 1.2s ease-out 3; }
+
+    @@keyframes emp-toggle-hint {
+        0%   { opacity: 0; }
+        10%  { opacity: 1; }
+        85%  { opacity: 1; }
+        100% { opacity: 0; visibility: hidden; }
+    }
+
+    @@keyframes emp-toggle-pulse {
+        0%   { box-shadow: 0 0 0 0 rgba(0, 102, 204, .55); }
+        100% { box-shadow: 0 0 0 10px rgba(0, 102, 204, 0); }
+    }
+
+    @@media (max-width: 767.98px) {
+        .emp-info  { gap: 1rem !important; }
+        .emp-info > * { flex: 1 1 100%; min-width: 0; }
     }
 
     .collapse.collapsing {

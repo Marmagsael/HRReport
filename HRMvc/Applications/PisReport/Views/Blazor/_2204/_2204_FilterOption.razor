@@ -1,11 +1,12 @@
 @using HRMvc.Applications.PisReport.Vars
 
 <div class="p-0">
-    <div class="card-header d-flex gap-2 mb-2">
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
-                type="button" tabindex="6">
-            Print
-        </button>
+    <div class="card-header d-flex gap-2 mb-2 align-items-center">
+        <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+            <small class="text-muted pe-3 border-end">Report Format</small>
+            <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="Generate">Generate</button>
+        </div>
     </div>
 
 
@@ -25,7 +26,7 @@
                         <label class="fw-normal w-100p">To</label>
 
                         <div class="col-12 col-md-7">
-                            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
+                            <TelerikTextBox @bind-Value="@V.To"
                                             Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                             FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                             TabIndex="2">
@@ -39,7 +40,7 @@
                         <label class="fw-normal w-100p">Subject</label>
 
                         <div class="col-12 col-md-7">
-                            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
+                            <TelerikTextBox @bind-Value="@V.Subject"
                                             Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                             FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                             TabIndex="2">
@@ -56,7 +57,7 @@
                                     Date
                                 </label>
                                 <div class="col-12 col-md-7">
-                                    <TelerikDatePicker @bind-Value="@V.OEmpmas.MovPrepDate"
+                                    <TelerikDatePicker @bind-Value="@V.LetterDate"
                                                        Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                                        FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                                        ReadOnly="true"
@@ -72,10 +73,10 @@
                                     For the Month of
                                 </label>
                                 <div class="col-12 col-md-7">
-                                    <TelerikDropDownList Data="@V.OEmployees"
-                                                         TextField="Empmas"
-                                                         ValueField="Empnumber"
-                                                         @bind-Value="@V.OEmpmas.EmpNumber"
+                                    <TelerikDropDownList Data="@V.Months"
+                                                         TextField="Name"
+                                                         ValueField="Number"
+                                                         @bind-Value="@V.Month"
                                                          DefaultText="Select an item..."
                                                          Filterable="true"
                                                          Width="100%"
@@ -95,10 +96,8 @@
                                     Year
                                 </label>
                                 <div class="col-12 col-md-7">
-                                    <TelerikDropDownList Data="@V.OEmployees"
-                                                         TextField="Empmas"
-                                                         ValueField="Empnumber"
-                                                         @bind-Value="@V.OEmpmas.EmpNumber"
+                                    <TelerikDropDownList Data="@V.Years"
+                                                         @bind-Value="@V.Year"
                                                          DefaultText="Select an item..."
                                                          Filterable="true"
                                                          Width="100%"
@@ -125,13 +124,23 @@
     public UserClaimsModel Uc { get; set; } = new();
 
     [CascadingParameter]
-    public V2102Model V { get; set; } = new();
+    public V2204Model V { get; set; } = new();
 
     [CascadingParameter]
     public V00_RepVars Rv { get; set; } = new();
 
     [Parameter]
     public EventCallback ChildAction { get; set; }
+
+    [CascadingParameter]
+    public TelerikNotification? NotificationRef { get; set; }
+
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+
+    // Mockup: no report yet
+    void Generate() =>
+        NotificationRef?.Show("PNP SAGSD report is not available yet.", ThemeConstants.Notification.ThemeColor.Info);
 
     private TelerikGrid<OSecliclogsModel> LicVerifGridRef;
 

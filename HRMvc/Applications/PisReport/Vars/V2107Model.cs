@@ -16,6 +16,9 @@ namespace HRMvc.Applications.PisReport.Vars
         public DateTime?    regref          { get; set; }
         public string?      StatusName     { get; set; } = "";
         public string?      ClName          { get; set; } = "";
+        public string?      ClNumber        { get; set; } = "";
+        public DateTime?    RegDate         { get; set; }
+        public byte[]?      Logo            { get; set; } = null;
 
         //------------------------------------
         public string? EmpFirstNm { get; set; }

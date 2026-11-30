@@ -4,8 +4,7 @@
 
 
 
-@* -- Personal Data (tab 1) and Address (tab 2) grow with their fields instead of scrolling inside the box -- *@
-<div class="w-100" style="border:1px solid lightgray; margin-left:5px; margin-top:5px; display:flex; flex-direction:column; @(V.TabNo is 1 or 2 ? "min-height" : "height"):calc(100vh - 182px);">
+<div class="w-100" style="border:1px solid lightgray; margin-left:5px; margin-top:5px; display:flex; flex-direction:column; height:calc(100vh - 182px);">
 
     <div class="w-100 p-2" style="border-bottom:1px solid #d9dde2; flex-shrink:0;">
 
@@ -17,6 +16,17 @@
                     <button type="button" class="card  flex-fill text-center h-40p mb-btn mb-btn-blue p-2 px-4 " @onclick="NewEntry">
                         <div class="d-flex gap-1 align-items-center justify-content-center">
                             <span class="fw-semibold"><small>Add Employee</small></span>
+                        </div>
+                    </button>
+                }
+
+                @* --- Search Employee : small screens only (the list beside the record is hidden there) *@
+                @if (!V.IsViewOnly && !V.IsSelf)
+                {
+                    <button type="button" class="card flex-fill text-center h-40p mb-btn mb-btn-gray p-2 px-3 d-md-none" @onclick="() => showSearchWin = true">
+                        <div class="d-flex gap-1 align-items-center justify-content-center">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                            <span class="fw-semibold"><small>Search Employee</small></span>
                         </div>
                     </button>
                 }
@@ -54,15 +64,38 @@
 
     @* --- Tabs *@
     <div style="flex-shrink:0;">
-        <_2052_03_01_Buttons  ChildAction="ChildAction"  />
+        <_2052_03_01_Buttons  ChildAction="ChildAction" OnTabChanged="StateHasChanged" />
     </div>
 
     @* --- Tab Content (view-only : shown as is, no clicks, no buttons) *@
     <style>
         .pis-view-only          { pointer-events: none; }
         .pis-view-only button   { display: none !important; }
+
+        /* small screens: every tab stacks the label above a full-width field */
+        @@media (max-width: 991.98px) {
+            .emp-tab-body .w-100.d-flex.p-1,
+            .emp-tab-body .w-100.d-flex.p-2,
+            .emp-tab-body .d-flex.align-items-center.gap-2.p-1 { flex-wrap: wrap; row-gap: 2px; }
+
+            .emp-tab-body .w-100.d-flex > .w-20,
+            .emp-tab-body .w-100.d-flex > .w-30,
+            .emp-tab-body .w-100.d-flex > .w-40,
+            .emp-tab-body .w-100.d-flex > .w-50,
+            .emp-tab-body .w-100.d-flex > .w-70,
+            .emp-tab-body .w-100.d-flex > .w-80 { width: 100% !important; }
+            .emp-tab-body .w-100.d-flex > .w-20,
+            .emp-tab-body .w-100.d-flex > .w-30 { padding: 2px 0 0 !important; }
+
+            .emp-tab-body .d-flex.align-items-center.gap-2.p-1 > [style*="width:160px"] { width: 100% !important; }
+            .emp-tab-body .d-flex.align-items-center.gap-2.p-1 > [style*="max-width:"] { flex: 1 1 100% !important; max-width: none !important; }
+
+            .emp-tab-body .rz-datepicker,
+            .emp-tab-body .rz-dropdown,
+            .emp-tab-body .rz-textbox { width: 100% !important; max-width: none !important; }
+        }
     </style>
-    <div class="hide-scroll" style="flex:1; @(V.TabNo is 1 or 2 ? "overflow:visible;" : "overflow-y:auto; overflow-x:hidden;")">
+    <div class="hide-scroll emp-tab-body" style="flex:1; min-height:0; overflow-y:auto; overflow-x:hidden;">
       <div class="@(V.IsViewOnly ? "pis-view-only" : "")">
         @if (V.TabNo == 1)
         {
@@ -120,8 +153,33 @@
     </div>
 </div>
 
+@* --- Search Employee window (small screens); cascades are re-provided because they do not reach TelerikWindow content *@
+<TelerikWindow Modal="true" @bind-Visible="@showSearchWin" Width="95vw" Height="85vh" Class="ee-search-win">
+    <WindowTitle>Search Employee</WindowTitle>
+    <WindowContent>
+        <CascadingValue Value="@Uc">
+            <CascadingValue Value="@V">
+                <CascadingValue Value="@NotificationRef">
+                    <_2052_02_EmpList ChildAction="OnSearchWinAction" />
+                </CascadingValue>
+            </CascadingValue>
+        </CascadingValue>
+    </WindowContent>
+    <WindowActions>
+        <WindowAction Name="Close" />
+    </WindowActions>
+</TelerikWindow>
+
+<style>
+    /* one scrollbar: the window does not scroll, the name list fills what is left and scrolls */
+    .ee-search-win .k-window-content { overflow: hidden !important; display: flex; flex-direction: column; }
+    .ee-search-win .k-window-content > div { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .ee-search-win .emp-entry-tbl { flex: 1; min-height: 0; height: auto !important; }
+</style>
+
 @inject IOEmpmasDataAccess _empmas
 @inject EmployeePhotoService _photo
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
 
 
 @code
@@ -142,7 +200,18 @@
     [Parameter]
     public EventCallback ChildAction { get; set; }
 
-   
+    bool showSearchWin = false;
+
+    // company logo for the report header, loaded once
+    byte[]? companyLogo;
+
+    // picking an employee in the window closes it
+    async Task OnSearchWinAction()
+    {
+        if (V.Action == "SelectEmpmas") showSearchWin = false;
+        await ChildAction.InvokeAsync();
+    }
+
 
     async Task NewEntry()
     {
@@ -199,20 +268,37 @@
 
     private async Task GenerateReport()
     {
-        if (string.IsNullOrWhiteSpace(V.SelectedEmpnumber)) return;
+        if (string.IsNullOrWhiteSpace(V.SelectedEmpnumber))
+        {
+            NotificationRef?.Show("Please select an employee to print.", ThemeConstants.Notification.ThemeColor.Info);
+            return;
+        }
 
+        // the loader lives on the parent, so re-render it before the photo and report work
         V.IsLoading = true;
+        V.Action    = "";
+        await ChildAction.InvokeAsync();
+        await Task.Yield();
 
-        var photo = await _photo.GetAsync(Uc, V.SelectedEmpnumber, icon: false);
-        PrepareReport(V, Rv, photo?.Data);
-
-        V.Action = "GenerateReport";
+        try
+        {
+            var photo = await _photo.GetAsync(Uc, V.SelectedEmpnumber, icon: false);
+            companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
+            PrepareReport(V, Rv, photo?.Data, companyLogo);
+            V.Action = "GenerateReport";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            V.IsLoading = false;
+            V.Action    = "";
+        }
 
         await ChildAction.InvokeAsync();
     }
 
     // -- Personal Data Sheet data and settings (also used by the 12/103 view) --
-    public static void PrepareReport(V2052 V, V00_RepVars Rv, byte[]? photo = null)
+    public static void PrepareReport(V2052 V, V00_RepVars Rv, byte[]? photo = null, byte[]? logo = null)
     {
         Rv.MCaption = "Personal Data Sheet";
         Rv.RelativePath = "";
@@ -236,6 +322,7 @@
             {
                 Empmas          = V.Empmas,
                 Photo           = photo,
+                Logo            = logo,
                 EmpAddress      = V.Empmasaddress,
                 Familys         = V.Familys,
 

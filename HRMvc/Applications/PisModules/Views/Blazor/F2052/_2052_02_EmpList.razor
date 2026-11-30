@@ -9,11 +9,11 @@
     @if (!disableAction)
     {
         <div class="d-flex mt-1" style="border: 1px solid #d9dde2; border-radius: 4px; overflow:hidden; margin-bottom: 10px;">
-            <div class="@class1 flex-fill text-center" onclick="@(() => ChangeClass(1))">A-J</div>
-            <div class="@class2 flex-fill text-center" onclick="@(() => ChangeClass(2))">K-N</div>
-            <div class="@class3 flex-fill text-center" onclick="@(() => ChangeClass(3))">O-T</div>
-            <div class="@class4 flex-fill text-center" onclick="@(() => ChangeClass(4))">U-Z</div>
-            <div class="@class5 flex-fill text-center" onclick="@(() => ChangeClass(5))">Search</div>
+            <div class="@Cls(1) flex-fill text-center" onclick="@(() => ChangeClass(1))">A-J</div>
+            <div class="@Cls(2) flex-fill text-center" onclick="@(() => ChangeClass(2))">K-N</div>
+            <div class="@Cls(3) flex-fill text-center" onclick="@(() => ChangeClass(3))">O-T</div>
+            <div class="@Cls(4) flex-fill text-center" onclick="@(() => ChangeClass(4))">U-Z</div>
+            <div class="@Cls(5) flex-fill text-center" onclick="@(() => ChangeClass(5))">Search</div>
         </div>
     }
     else
@@ -29,13 +29,13 @@
     @if (showSearch)
     {
         <div class="d-flex gap-2" style="margin-bottom: 10px;">
-            <div style="width: 70%;">
-                <input type="text" @oninput="@(() => StateHasChanged())" @bind-value="V.SearchValue" placeholder="Lastname" class="form-control">
+            <div class="flex-fill" style="min-width: 0;">
+                <input type="text" @oninput="@(() => StateHasChanged())" @bind-value="V.SearchValue" placeholder="Enter last name or first name" class="form-control">
             </div>
 
 
-            <div style="width: 30%;">
-                <button onclick="@(() => SearchEmployee())"  type="submit" class="card  flex-fill text-center h-40p mb-btn mb-btn-blue p-2 px-4 ">
+            <div class="flex-shrink-0">
+                <button onclick="@(() => SearchEmployee())"  type="submit" class="card text-center h-40p mb-btn mb-btn-blue p-2 px-3 ">
                     <div class="d-flex gap-1 align-items-center justify-content-center">
                         <span class="fw-semibold"><small>Search</small></span>
                     </div>
@@ -101,15 +101,12 @@
 @code {
     string skey = "";
 
-    string class1 = "c-222-selected";
-    string class2 = "c-222-active";
-    string class3 = "c-222-active";
-    string class4 = "c-222-active";
-    string class5 = "c-222-active";
+    // the selected letter range / search lives on V, so a new list (search window) opens on the same tab as its names
+    string Cls(int n) => V.EmpListTab == n ? "c-222-selected" : "c-222-active";
+    bool showSearch => V.EmpListTab == 5;
 
     int selectedId = 0;
 
-    bool showSearch = false;
     bool disableAction = false;
     bool showRequiredLength = false;
 
@@ -124,6 +121,9 @@
     [Parameter]
     public EventCallback ChildAction { get; set; }
 
+    [CascadingParameter]
+    public TelerikNotification? NotificationRef { get; set; }
+
 
 
 
@@ -134,12 +134,7 @@
         disableAction = true;
         showRequiredLength = false;
 
-        class1 = "c-222-active";
-        class2 = "c-222-active";
-        class3 = "c-222-active";
-        class4 = "c-222-active";
-        class5 = "c-222-active";
-        showSearch = false;
+        V.EmpListTab = classNo;
 
 
          var statuses = new List<string>();
@@ -153,23 +148,19 @@
         switch (classNo)
         {
             case 1:
-                class1 = "c-222-selected";
                 V.EmpmasList = await _empmas._02By1stLetterRangeByStatus("A", "J", statuses, Uc.OpisDb!, Uc.Conn!);
                 break;
 
 
             case 2:
-                class2 = "c-222-selected";
                 V.EmpmasList = await _empmas._02By1stLetterRangeByStatus("K", "N", statuses, Uc.OpisDb!, Uc.Conn!);
                 break;
 
             case 3:
-                class3 = "c-222-selected";
                 V.EmpmasList = await _empmas._02By1stLetterRangeByStatus("O", "T", statuses, Uc.OpisDb!, Uc.Conn!);
                 break;
 
             case 4:
-                class4 = "c-222-selected";
                 V.EmpmasList = await _empmas._02By1stLetterRangeByStatus("U", "Z", statuses, Uc.OpisDb!, Uc.Conn!);
                 break;
 
@@ -177,11 +168,6 @@
                 break;
         }
 
-        if (classNo == 5)
-        {
-            showSearch = true;
-            class5 = "c-222-selected";
-        }
 
         disableAction = false;
 
@@ -220,6 +206,10 @@
         }
 
         V.EmpmasList = await _empmas._02SearchNameByStatus(V.SearchValue, statuses, Uc.OpisDb!, Uc.Conn!);
+
+        if (V.EmpmasList?.Any() != true)
+            NotificationRef?.Show($"No employee found for \"{V.SearchValue}\" in the selected statuses.", ThemeConstants.Notification.ThemeColor.Info);
+
         await ChildAction.InvokeAsync();
     }
 

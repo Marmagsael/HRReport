@@ -9,6 +9,7 @@ public class V2102Model
     public string?              Action          { get; set; } = string.Empty;
     public string?              ModalCaption    { get; set; } = string.Empty;
     public bool?                ShowEntryModal  { get; set; } = false;
+    public bool                 GroupByClient   { get; set; } = false;
 
 
     public List<OEmpmasModel>       OEmpmass    { get; set; } = [];
@@ -25,7 +26,8 @@ public class R2102Model
 {
     public string?   EmpNumber       { get; set; } = ""; 
     public string?   EmpName         { get; set; } = ""; 
-    public string?   ClName          { get; set; } = ""; 
+    public string?   ClNumber        { get; set; } = "";
+    public string?   ClName          { get; set; } = "";
     public string?   EmpStatus       { get; set; } = "";
     public byte[]? Logo              { get; set; } = null;
 

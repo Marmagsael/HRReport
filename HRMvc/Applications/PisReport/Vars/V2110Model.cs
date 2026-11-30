@@ -26,6 +26,8 @@
 
         //-------------------------
         public string? ClName       { get; set; } = "";
+        public string? ClNumber     { get; set; } = "";
+        public byte[]? Logo         { get; set; } = null;
 
     }
 

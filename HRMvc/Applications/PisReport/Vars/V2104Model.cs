@@ -25,6 +25,7 @@ public class R2104Model
     public string?      EmpFirstNm       { get; set; }
     public string?      EmpLastNm        { get; set; }
     public Double?      Age              { get; set; }
+    public byte[]?      Logo             { get; set; } = null;
 
 
 }
