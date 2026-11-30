@@ -30,7 +30,8 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
         {
             string? sql = $@"select  CODE, NAME from {schema}.Civstat order by NAME";
             var data = await _sql.FetchLegacy<OCivstatModel?, dynamic>(sql, new { }, conn);
-            return data;
+            // -- legacy civstat has no unique key; a repeated code crashes the dropdowns --
+            return data?.DistinctBy(x => x?.Code?.Trim().ToUpperInvariant()).ToList();
         }
 
         public async Task<List<OCivstatModel?>?> _02ByCodeorName(string code, string name, string schema, string conn)

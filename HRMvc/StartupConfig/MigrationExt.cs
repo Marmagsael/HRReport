@@ -107,7 +107,7 @@ public static class MigrationExt
             try
             {
                 var started = DateTime.Now;
-                await RunCompanySchemas(sp, sql, log, main, mainPis, conn, companyId.Value);
+                await RunCompanySteps(sp, sql, log, config, main, mainPis, conn, companyId.Value);
                 log.LogInformation("Migrations : company {CompanyId} done in {Seconds:0} s", companyId, (DateTime.Now - started).TotalSeconds);
             }
             finally
@@ -144,6 +144,80 @@ public static class MigrationExt
         }
 
         foreach (var id in ids) await RunCompany(sp, id);
+    }
+
+    // -- Numbered steps : 1 = everything the table makers did before the numbering (RunCompanySchemas) --
+    // -- a new change = a new step with the next number; each step is stamped per company in Main.CompanyMigrations --
+    private record Step(int Version, string Name, Func<IServiceProvider, CompanySchemas, string, bool> Needs, Func<IServiceProvider, CompanySchemas, string, Task> Run);
+
+    private static readonly Step[] Steps =
+    [
+        new(2, "Attendance Period : EmpDTR tables and menu",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.PISSchema),
+            async (sp, c, conn) =>
+            {
+                var db   = sp.GetRequiredService<I_90_001_MySqlDataAccess>();
+                var pis  = c.PISSchema!.Trim();
+
+                // -- copies made in the OPay schema by an earlier try : all four tables live in the PIS schema --
+                var opay = (c.OldPay ?? string.Empty).Trim();
+                if (opay.Length > 0 && !opay.Equals(pis, StringComparison.OrdinalIgnoreCase) && System.Text.RegularExpressions.Regex.IsMatch(opay, @"^\w+$"))
+                    foreach (var t in new[] { "EmpDTRDtl", "EmpDTRHdr", "TempEmpDTRDtl", "TempEmpDTRHdr" })
+                        await db.ExecuteCmd($"DROP TABLE IF EXISTS {opay}.{t}", new { }, conn);
+
+                await sp.GetRequiredService<I_00MainPisTblMakerAccess>()._01EmpDtr(pis, conn);
+                await sp.GetRequiredService<I_20_002_PayTblMaker>()._01AttendancePeriodMenu(conn);
+            })
+        ,
+        new(3, "Attendance Period : payrollprd Status column",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPay),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPay_TblMakerDataAccess>()._01PayrollprdStatus(c.OldPay!.Trim(), conn))
+    ];
+
+    // -- appsettings "MigrationRun" : empty = only the steps not yet stamped; "2" or "2,3" = run these steps again; "all" = step 1 (everything) and all the steps --
+    private static async Task RunCompanySteps(IServiceProvider sp, I_90_001_MySqlDataAccess sql, ILogger log, IConfiguration config, string main, string mainPis, string conn, int companyId)
+    {
+        await sql.ExecuteCmd($@"CREATE TABLE IF NOT EXISTS {main}.CompanyMigrations (
+                                    CompanyId INT NOT NULL, Version INT NOT NULL, Name VARCHAR(100) NOT NULL DEFAULT '', AppliedAt DATETIME NOT NULL,
+                                    PRIMARY KEY (CompanyId, Version)) ENGINE=InnoDB DEFAULT CHARSET=latin1", new { }, conn);
+
+        var applied = (await sql.FetchData<int, dynamic>($"select Version from {main}.CompanyMigrations where CompanyId = @Id", new { Id = companyId }, conn)).ToHashSet();
+        var force   = (config.GetValue<string>("MigrationRun") ?? string.Empty).Trim();
+        bool all    = force.Equals("all", StringComparison.OrdinalIgnoreCase);
+        var forced  = force.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => int.TryParse(x, out _)).Select(int.Parse).ToHashSet();
+
+        async Task Stamp(int version, string name)
+        {
+            await sql.ExecuteCmd($@"INSERT INTO {main}.CompanyMigrations (CompanyId, Version, Name, AppliedAt) VALUES (@Id, @Version, @Name, now())
+                                    ON DUPLICATE KEY UPDATE AppliedAt = now()", new { Id = companyId, Version = version, Name = name }, conn);
+            applied.Add(version);
+        }
+
+        if (all)
+        {
+            await RunCompanySchemas(sp, sql, log, main, mainPis, conn, companyId);
+            await Stamp(1, "Table makers before numbering");
+        }
+        else if (applied.Count == 0)
+        {
+            await Stamp(1, "Table makers before numbering (assumed done)");
+            log.LogInformation("Migrations : company {CompanyId} had no stamp, step 1 is assumed done", companyId);
+        }
+
+        var c = (await sql.FetchData<CompanySchemas, dynamic>(
+            $"select PISSchema, AMSSchema, PaySchema, AcctgSchema, OldPis, OldPay, CountryId from {main}.UsersCompany where Id = @Id",
+            new { Id = companyId }, conn)).FirstOrDefault();
+        if (c == null) return;
+
+        foreach (var step in Steps.OrderBy(s => s.Version))
+        {
+            if (!all && !forced.Contains(step.Version) && applied.Contains(step.Version)) continue;
+            if (!step.Needs(sp, c, conn)) { log.LogWarning("Migrations : step {Version} skipped, the company has no schema for it", step.Version); continue; }
+
+            log.LogInformation("Migrations : step {Version} {Name}", step.Version, step.Name);
+            await step.Run(sp, c, conn);
+            await Stamp(step.Version, step.Name);
+        }
     }
 
     // -- The company's schemas that exist on this server, each schema run once ------------------------------

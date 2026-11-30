@@ -1,11 +1,13 @@
 @using HRApiLibrary.Modules._2306O
 @using HRApiLibrary.Modules._2310O
+@using HRApiLibrary.Modules._LeaveObConflict
 @using HRApiLibrary.Modules._12005O
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRMvc.Applications._00GeneralComponents
 
 @inject IDA_2310O _da
+@inject IDA_LeaveObConflict _conflict
 @inject IDA_2306O _emp
 @inject IDA_12005O _sched
 @inject IAttpunches1DataAccess _attPunches
@@ -27,7 +29,7 @@
             <div class="p-0">
                 <div class="card-header d-flex gap-2">
                     <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="1" @onclick="NewEntry">New</button>
-                    <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" tabindex="2" @onclick="SaveOb">Save</button>
+                    <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" tabindex="2" @onclick="SaveOb" disabled="@(ConflictMsg != "")">Save</button>
                     @if (IsExisting)
                     {
                         <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" @onclick="AskDelete">Delete</button>
@@ -149,6 +151,11 @@
                                                    Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" TabIndex="9" />
                             </div>
                         </div>
+
+                        @if (ConflictMsg != "")
+                        {
+                            <div class="alert alert-danger small py-1 px-2 mb-2">@ConflictMsg</div>
+                        }
 
                         <div class="d-flex flex-column flex-md-row mb-2">
                             <label class="fw-normal w-180p">Number of Days</label>
@@ -328,6 +335,7 @@
     private List<M2310_Transaction> Transactions = [];
 
     private bool ShowDelete;
+    private string ConflictMsg = "";        // a leave or OB already on the chosen dates
 
     // -- OB history of the chosen employee --
     private List<M2310_Transaction> History = [];
@@ -361,7 +369,7 @@
     {
         IsExisting = false;
         ObDate = DateTime.Today;
-        EmpNumber = null; EmpName = EmpStatus = EmpClient = EmpError = "";
+        EmpNumber = null; EmpName = EmpStatus = EmpClient = EmpError = ""; ConflictMsg = "";
         History = []; OrigEmpNumber = null;
         Destination = Purpose = ContactPerson = TelNo = Remarks = null;
         ObStart = ObEnd = DateTime.Today; NoDays = 1; DaysWithPay = 1;
@@ -375,18 +383,43 @@
     }
 
     // -- No. of days is counted from the dates (both days included); it can be changed afterwards, e.g. for a half day --
-    private void StartChanged(DateTime v)
+    private async Task StartChanged(DateTime v)
     {
         ObStart = v.Date;
         if (ObEnd < ObStart) ObEnd = ObStart;
         CountDays();
+        await CheckConflict();
     }
 
-    private void EndChanged(DateTime v)
+    private async Task EndChanged(DateTime v)
     {
         ObEnd = v.Date;
         if (ObEnd < ObStart) ObStart = ObEnd;
         CountDays();
+        await CheckConflict();
+    }
+
+    private async Task CheckConflict()
+    {
+        ConflictMsg = "";
+        if (string.IsNullOrWhiteSpace(EmpNumber) || EmpName == "" || ObEnd < ObStart) return;
+
+        try
+        {
+            var sameEmp = IsExisting && OrigEmpNumber == EmpNumber.Trim();
+            var hits = await _conflict._02(new M_LeaveObCheck
+            {
+                EmpNumber = EmpNumber.Trim(), Start = ObStart, End = ObEnd,
+                ExceptObNumber = IsExisting ? ControlNumber : null,
+                ExceptApprovedOb = sameEmp ? (OrigStart, OrigEnd) : null
+            }, Pis, OPis, Conn);
+            if (hits.Count > 0)
+                ConflictMsg = $"OB cannot be filed on these dates. The employee already has : {DA_LeaveObConflict.Describe(hits)}.";
+        }
+        catch (Exception ex)
+        {
+            ConflictMsg = $"Unable to check the dates : {ex.Message}";
+        }
     }
 
     private void CountDays()
@@ -403,7 +436,7 @@
 
     private async Task FillEmployee(string? number)
     {
-        EmpError = ""; EmpName = EmpStatus = EmpClient = "";
+        EmpError = ""; EmpName = EmpStatus = EmpClient = ""; ConflictMsg = "";
         History = [];
         if (string.IsNullOrWhiteSpace(number)) return;
 
@@ -413,6 +446,7 @@
             if (e == null) { EmpError = "Employee number not found."; return; }
             EmpName = e.EmpName ?? ""; EmpStatus = e.Status ?? ""; EmpClient = e.Client ?? "";
             await LoadHistory();
+            await CheckConflict();
         }
         catch (Exception ex)
         {
@@ -501,9 +535,10 @@
         try
         {
             var emp = EmpNumber.Trim();
-            if (await _da._02Overlapping(emp, ObStart, ObEnd, IsExisting ? ControlNumber : null, OPis, Conn) > 0)
+            await CheckConflict();
+            if (ConflictMsg != "")
             {
-                NotificationRef.Show("The employee already has an OB on these dates.", ThemeConstants.Notification.ThemeColor.Warning);
+                NotificationRef.Show(ConflictMsg, ThemeConstants.Notification.ThemeColor.Warning);
                 IsLoading = false;
                 return;
             }
@@ -527,6 +562,7 @@
 
             OrigEmpNumber = emp; OrigStart = ObStart; OrigEnd = ObEnd;
             await LoadHistory();
+            await CheckConflict();
             NotificationRef.Show($"OB {ControlNumber} saved." + pisNote, ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)

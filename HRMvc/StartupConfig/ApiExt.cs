@@ -71,6 +71,8 @@ public static class ApiExt
         builder.Services.AddScoped<IAttdailyDataAccess, AttdailyDataAccess>();
         builder.Services.AddScoped<IAttpunchesDataAccess, AttpunchesDataAccess>();
         builder.Services.AddScoped<IAttpunches1DataAccess, Attpunches1DataAccess>();
+        builder.Services.AddScoped<IEmpDtrHdrDataAccess, EmpDtrHdrDataAccess>();
+        builder.Services.AddScoped<IAttPeriodDataAccess, AttPeriodDataAccess>();
         builder.Services.AddScoped<IEmpmasInternalDataAccess, EmpmasInternalDataAccess>();
         builder.Services.AddScoped<IPissettingsDataAccess, PissettingsDataAccess>();
         builder.Services.AddScoped<ILeavedaytypeDataAccess, LeavedaytypeDataAccess>();

@@ -1269,6 +1269,17 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
                 UPDATE MainPay.Menu SET IdParent = 11201 WHERE Id IN (12002, 12003, 12007, 12004, 12005) AND IdParent = 11001;
                 UPDATE MainPay.Menu SET IdParent = 11301 WHERE Id = 12010 AND IdParent = 11001;";
         await _sql.ExecuteCmd(sql, new { }, connName);
+
+        await _01AttendancePeriodMenu(connName);
+    }
+
+    public async Task _01AttendancePeriodMenu(string? connName)
+    {
+        string sql = @"INSERT IGNORE INTO MainPay.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (12012, 'Dtl-Transaction', 11201, 1, 'event_available', 'Attendance Period', '1100/12012', 1),
+                            (503,   'Dtl-Pay',         501,   1, 'event_available', 'Attendance Period', '13T/503',    1);
+                UPDATE MainPay.Menu SET Odr = 1 WHERE Id IN (12012, 503) AND Odr <> 1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
     }
 
 

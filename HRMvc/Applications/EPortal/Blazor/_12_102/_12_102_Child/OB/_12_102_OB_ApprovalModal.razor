@@ -132,6 +132,7 @@
 @inject HRMvc.StartupConfig.ClientTerminalService           _terminal;
 
 @code {
+    [CascadingParameter] public DialogFactory? TelerikDialogs { get; set; }
     [CascadingParameter] public UserClaimsModel         Uc { get; set; }
     [Parameter]          public EventCallback<bool>     Ec { get; set; }
     [Parameter]          public V12_102Obligation       V  { get; set; } = new();
@@ -149,11 +150,7 @@
     @* --- level 1 -> moves to level 2 ; level 2 -> Approved --- *@
     async Task Approve()
     {
-        const string? title = "Approve Request?";
-        const string? icon = "question";
-        var msg = $@"<div><span class='text-primary'> {hdr.RequestorName}  </span> </div> ";
-
-        var confirmed = await _js.InvokeAsync<bool>("ConfirmSwal", @title, @msg, @icon);
+        var confirmed = await TelerikDialogs!.ConfirmAsync($"{hdr.RequestorName}", "Approve Request?");
         if (!confirmed) return;
 
         await _obapp._03Approve(hdr, Uc.SchemaUserPis, Uc.Conn);
@@ -179,11 +176,7 @@
     {
         if (string.IsNullOrWhiteSpace(apprRemarks)) return;
 
-        const string? title = "Return Request?";
-        const string? icon = "warning";
-        var msg = $@"<div><span class='text-primary'> {hdr.RequestorName}  </span> </div> ";
-
-        var confirmed = await _js.InvokeAsync<bool>("ConfirmSwal", @title, @msg, @icon);
+        var confirmed = await TelerikDialogs!.ConfirmAsync($"{hdr.RequestorName}", "Return Request?");
         if (!confirmed) return;
 
         await _obapp._03Return(hdr.Id, apprRemarks, Uc.SchemaUserPis, Uc.Conn);

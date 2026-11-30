@@ -1,3 +1,4 @@
+using HRMvc.StartupConfig;
 using System.Text.RegularExpressions;
 using HRApiLibrary.DataAccess._00_Main;
 using HRApiLibrary.DataAccess._00_Main.Interface;
@@ -33,7 +34,7 @@ public class _01CompanyController : Controller
         _engagement = engagement;
     }
 
-    // -- Exclusive server (CompanyInfo:Exclusive = true) : no Create New Company and no Invite User --
+    // -- CompanyInfo:ShowCreateCompany = false : no Create New Company and no Invite User --
     // -- Accept / Decline of an invite, the Registration Requests and the Company Users stay open --
     private static readonly string[] AjaxActions    = [nameof(Check), nameof(InviteSearch), nameof(InviteCheck)];
     private static readonly string[] AlwaysAllowed  = [nameof(InviteAccept), nameof(InviteDecline),
@@ -44,7 +45,7 @@ public class _01CompanyController : Controller
     {
         string action = (context.ActionDescriptor as ControllerActionDescriptor)?.ActionName ?? "";
 
-        if (_config.GetSection("CompanyInfo:Exclusive").Value == "true" && !AlwaysAllowed.Contains(action))
+        if (!_config.ShowCreateCompany() && !AlwaysAllowed.Contains(action))
         {
             const string msg = "Creating companies and inviting users are not available on this server.";
             if (AjaxActions.Contains(action))

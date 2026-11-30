@@ -60,3 +60,7 @@ There is no assembly scanning. New DA classes or services must be registered by 
 ## Configuration
 
 `HRMvc/appsettings.json` holds the `ConnectionStrings` (`MySqlConn`, `MySqlConnNoDb`, …), `Schema` names, and `CompanyInfo` (`Exclusive`, `DefaultCoId`, `DeploymentCaption`). Some flows have "Exclusive" and "NonExclusive" variants (e.g. `L12_103` vs `L12_103NonExclusive`, `PisModules/Vars/NonExclusive`), chosen by the company's exclusive flag. Data-protection keys are persisted to `HRMvc/keys`.
+
+## Styling
+
+- Do not put CSS inside `.razor` files (no `<style>` blocks). Put the styles in a file under `HRMvc/wwwroot/css/` and link it from the component or the layout.

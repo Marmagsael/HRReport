@@ -1,27 +1,22 @@
 @using HRMvc.Applications._00GeneralComponents
 @using HRApiLibrary.Models._00_Main
 @using HRMvc.StartupConfig.Library
+@using Telerik.SvgIcons
 
 @inject L12_111 _lib
 
-<TelerikRootComponent>
+<link rel="stylesheet" href="css/operation-monitoring.css" />
+<link rel="stylesheet" href="css/notice-manager.css" />
 
-    <style>
-        .op-card    { background:#fff; border:1px solid #e5e7eb; border-radius:10px; padding:.55rem .8rem; display:flex; align-items:center; gap:.7rem; height:100%; box-shadow:0 1px 3px rgba(0,0,0,.05); }
-        .op-card.sel{ border-color:#1f6fb2; box-shadow:0 0 0 2px rgba(31,111,178,.18); }
-        .op-ico     { flex:0 0 38px; height:38px; display:flex; align-items:center; justify-content:center; border-radius:10px; font-size:1rem; }
-        .op-num     { font-size:1.35rem; font-weight:700; line-height:1.1; color:#1f2937; min-width:46px; text-align:right; }
-        .op-lbl     { flex:1; font-size:.82rem; color:#374151; }
-        .op-more    { border:1px solid #d5dae1; background:#f8f9fb; border-radius:6px; padding:.1rem .55rem; font-weight:700; color:#475467; cursor:pointer; }
-        .op-grp     { font-weight:700; color:#1f2937; margin:.4rem 0 .1rem; }
-    </style>
+<TelerikRootComponent>
 
     <_00BT_FullW HdrCaption="Operation Monitoring Summary">
     <Details>
-    <div class="p-2 d-flex flex-column gap-2">
+    <div class="om">
 
-        <div class="d-flex align-items-center gap-3">
-            <a href="12/101" class="small">Back to Dashboard</a>
+        <div class="om-bar">
+            <span>As of @DateTime.Today.ToString("MMMM dd, yyyy")</span>
+            <a href="12/101"><i class="fa-solid fa-arrow-left me-1"></i>Back to Dashboard</a>
         </div>
 
         @if (Cards == null)
@@ -30,22 +25,93 @@
         }
         else
         {
-            @foreach (var g in Cards.GroupBy(x => x.Group))
-            {
-                <div class="op-grp">@g.Key</div>
-                <div class="row g-2">
-                    @foreach (var c in g)
+            <div class="om-kpis">
+                @foreach (var c in Pick(KpiKeys))
+                {
+                    <button type="button" class="om-kpi" title="Show the list" @onclick="() => Open(c)">
+                        <span class="om-kpi-label">@c.Title</span>
+                        <span class="om-kpi-value">@Count(c)</span>
+                    </button>
+                }
+            </div>
+
+            <div class="om-cols">
+                @foreach (var column in Columns)
+                {
+                    <div class="om-col">
+                        @foreach (var group in column)
+                        {
+                            var items = Cards.Where(x => x.Group == group && !KpiKeys.Contains(x.Key)).ToList();
+                            if (items.Count == 0) { continue; }
+                            <section class="om-panel">
+                                <h2>@group</h2>
+                                @foreach (var c in items)
+                                {
+                                    <button type="button" class="om-row @(Selected == c ? "sel" : "")" title="Show the list" @onclick="() => Open(c)">
+                                        <span class="om-row-label">@c.Title</span>
+                                        <span class="om-row-value @(c.Total == 0 ? "zero" : IsAlert(c) ? "alert-count" : "")">@Count(c)</span>
+                                        <i class="fa-solid fa-chevron-right"></i>
+                                    </button>
+                                    @if (c.Key == "need4")
+                                    {
+                                        <div class="om-action">
+                                            <button type="button" class="btn btn-sm btn-primary" @onclick="OpenNotices">
+                                                <i class="fa-solid fa-envelope-open-text me-2"></i>Notice Manager
+                                            </button>
+                                        </div>
+                                    }
+                                }
+                            </section>
+                        }
+                    </div>
+                }
+            </div>
+
+            <TelerikWindow Visible="@ShowNotices" VisibleChanged="@((bool v) => ShowNotices = v)" Modal="true" Width="1100px" Height="640px">
+                <WindowTitle><div class="fw-bold">Notice Manager <span class="text-secondary fw-normal">(@Notices.Count.ToString("N0"))</span></div></WindowTitle>
+                <WindowActions>
+                    <WindowAction Name="Close" />
+                </WindowActions>
+                <WindowContent>
+                    <div class="d-flex justify-content-between small text-secondary mb-2">
+                        <span>List of Floating Employees : floating for 3 to 6 months. Click <b>Issue</b> to create a letter, or a date to view it.</span>
+                        <span><span class="nm-legend"></span>Letter is due but not yet issued</span>
+                    </div>
+                    @if (NoticeError != null)
                     {
-                        <div class="col-12 col-md-6 col-xl-4">
-                            <div class="op-card @(Selected == c ? "sel" : "")">
-                                <div class="op-ico" style="background:@(c.Color)1f;color:@c.Color"><i class="fa-solid @c.Icon"></i></div>
-                                <div class="op-lbl">@c.Title</div>
-                                <div class="op-num">@c.Total.ToString("N0")</div>
-                                <button type="button" class="op-more" title="Show the list" @onclick="() => Open(c)">...</button>
-                            </div>
-                        </div>
+                        <div class="alert alert-danger py-2">@NoticeError</div>
                     }
-                </div>
+                    <TelerikGrid Data="@Notices" Pageable="true" PageSize="20" Sortable="true" Height="530px" Size="@ThemeConstants.Grid.Size.Small">
+                        <GridToolBarTemplate>
+                            <GridCommandButton Command="ExcelExport" Icon="@SvgIcon.FileExcel">Export to Excel</GridCommandButton>
+                        </GridToolBarTemplate>
+                        <GridExport>
+                            <GridExcelExport FileName="NoticeManager" AllPages="true" />
+                        </GridExport>
+                        <GridColumns>
+                            <GridColumn Field="@nameof(V12_111Notice.Name)"       Title="Employee Name" />
+                            <GridColumn Field="@nameof(V12_111Notice.FloatStart)" Title="Floating Stat. Started" DisplayFormat="{0:MMM dd, yyyy}" Width="130px" TextAlign="@ColumnTextAlign.Center" />
+                            <GridColumn Field="@nameof(V12_111Notice.Months)"     Title="Duration in Months" Width="100px" TextAlign="@ColumnTextAlign.Right" />
+                            <GridColumn Field="@nameof(V12_111Notice.Letter1)" Title="Issuance of First Letter" Width="130px" TextAlign="@ColumnTextAlign.Center" OnCellRender="@(e => MarkLetter(e, 1))">
+                                <Template>@LetterCell((V12_111Notice)context, 1)</Template>
+                            </GridColumn>
+                            <GridColumn Field="@nameof(V12_111Notice.Letter2)" Title="Issuance of Second Letter" Width="130px" TextAlign="@ColumnTextAlign.Center" OnCellRender="@(e => MarkLetter(e, 2))">
+                                <Template>@LetterCell((V12_111Notice)context, 2)</Template>
+                            </GridColumn>
+                            <GridColumn Field="@nameof(V12_111Notice.Letter3)" Title="Issuance of Third Letter" Width="130px" TextAlign="@ColumnTextAlign.Center" OnCellRender="@(e => MarkLetter(e, 3))">
+                                <Template>@LetterCell((V12_111Notice)context, 3)</Template>
+                            </GridColumn>
+                            <GridColumn Field="@nameof(V12_111Notice.Letter4)" Title="Issuance of Fourth Letter" Width="130px" TextAlign="@ColumnTextAlign.Center" OnCellRender="@(e => MarkLetter(e, 4))">
+                                <Template>@LetterCell((V12_111Notice)context, 4)</Template>
+                            </GridColumn>
+                        </GridColumns>
+                    </TelerikGrid>
+                </WindowContent>
+            </TelerikWindow>
+
+            @if (NoticeRow != null)
+            {
+                <_12_111NoticeForm Uc="Uc" Row="NoticeRow" Letter="NoticeLetter" OnSaved="LoadNotices" OnClose="CloseNoticeForm" />
             }
 
             <TelerikWindow Visible="@(Selected != null)" VisibleChanged="@((bool v) => { if (!v) Close(); })" Modal="true" Width="1000px" Height="640px">
@@ -92,6 +158,79 @@
     List<V12_111Card>?  Cards;
     V12_111Card?        Selected;
     List<V12_111Row>    Rows = new();
+
+    static readonly string[] KpiKeys = { "deployed", "undeployed", "floating", "clients" };
+
+    static readonly string[][] Columns =
+    {
+        new[] { "Employees" },
+        new[] { "Notices" },
+        new[] { "Clients and License", "Issued this month" },
+    };
+
+    IEnumerable<V12_111Card> Pick(string[] keys) => keys.Select(k => Cards!.FirstOrDefault(c => c.Key == k)).OfType<V12_111Card>();
+
+    static string Count(V12_111Card c) => c.Failed ? "n/a" : c.Total.ToString("N0");
+
+    static bool IsAlert(V12_111Card c) => c.Group == "Notices" || c.Key is "explic" or "clearance30" or "leavedone";
+
+    bool                ShowNotices;
+    List<V12_111Notice> Notices = new();
+    string?             NoticeError;
+
+    V12_111Notice?      NoticeRow;
+    int                 NoticeLetter;
+
+    async Task OpenNotices()
+    {
+        Notices = new();
+        ShowNotices = true;
+        await LoadNotices();
+    }
+
+    async Task LoadNotices()
+    {
+        NoticeError = null;
+        try { Notices = await _lib.NoticeRows(Uc.OpisDb!.Trim(), Uc.Conn); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"12/111 Notice Manager failed (OpisDb={Uc.OpisDb}): {ex}");
+            NoticeError = "Unable to load the list of floating employees.";
+        }
+        StateHasChanged();
+    }
+
+    void OpenNoticeForm(V12_111Notice row, int letter)
+    {
+        NoticeRow = row;
+        NoticeLetter = letter;
+    }
+
+    // -- the "Need for n-th Notice" counts change after issuing letters --
+    async Task CloseNoticeForm()
+    {
+        NoticeRow = null;
+        if (Cards != null) await _lib.Count(Cards, Uc.OpisDb!.Trim(), Uc.Conn);
+    }
+
+    RenderFragment LetterCell(V12_111Notice row, int n) => builder =>
+    {
+        var date = n switch { 1 => row.Letter1, 2 => row.Letter2, 3 => row.Letter3, _ => row.Letter4 };
+        builder.OpenElement(0, "button");
+        builder.AddAttribute(1, "type", "button");
+        builder.AddAttribute(2, "class", date == null ? "nm-issue" : "nm-issued");
+        builder.AddAttribute(3, "title", date == null ? "Create this letter" : "View this letter");
+        builder.AddAttribute(4, "onclick", EventCallback.Factory.Create(this, () => OpenNoticeForm(row, n)));
+        builder.AddContent(5, date == null ? "Issue" : date.Value.ToString("MMM dd, yyyy"));
+        builder.CloseElement();
+    };
+
+    static void MarkLetter(GridCellRenderEventArgs e, int n)
+    {
+        var row = (V12_111Notice)e.Item;
+        var letter = n switch { 1 => row.Letter1, 2 => row.Letter2, 3 => row.Letter3, _ => row.Letter4 };
+        if (row.IsMissing(n, letter)) e.Class = "nm-missing";
+    }
 
     protected override async Task OnInitializedAsync()
     {

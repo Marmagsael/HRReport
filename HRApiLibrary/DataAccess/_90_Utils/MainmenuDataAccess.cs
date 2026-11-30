@@ -25,6 +25,9 @@ public class MainmenuDataAccess : IMainmenuDataAccess
     {
         var sql = $@"select  Id, Type, IdParent, Indent, Icon, DispText, Action, Odr, IsCommercialUse, CoTypeCode from {schema}.Menu where CoTypeCode = 'ALL' or CoTypeCode = @CoTypeCode order by Odr, Id";
         var data = await _sql.FetchData<MainmenuModel?, dynamic>(sql, new { CoTypeCode = coTypeCode ?? "" }, conn);
+        if (coTypeCode == "SEC")
+            foreach (var m in (data ?? []).Where(m => m?.Action?.Trim() == "14/2053"))
+                m!.DispText = "Client Entry";
         return data;
     }
 }

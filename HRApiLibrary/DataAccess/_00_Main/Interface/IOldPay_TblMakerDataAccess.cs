@@ -6,5 +6,6 @@ namespace HRApiLibrary.DataAccess._00_Main.Interface
         Task _01OldPayMasterDefaults(string? schema, string? connName = "MySqlConn");
         Task _01OldPayDefaults(string? schema, string? pisSchema, string? connName = "MySqlConn");
         Task _01ReportSettings(string? schema, string? conn);
+        Task _01PayrollprdStatus(string? schema, string? conn);
     }
 }

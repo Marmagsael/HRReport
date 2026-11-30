@@ -18,8 +18,13 @@
             <button @onclick="UnmarkAll" class="btn text-primary w-90p bordered-bottom p-1 @unmarkAllCss ">Unmark All
             </button>
             <div class="w-10p bordered-left">&nbsp; </div>
-            <button class="btn text-successw  w-130p bordered-bottom p-1 @noSelectedCss ">Approve Selected </button>
+            <button @onclick="ApproveSelected" disabled="@busy" class="btn text-successw  w-130p bordered-bottom p-1 @noSelectedCss ">Approve Selected </button>
         </div>
+
+        @if (resultText != null)
+        {
+            <div class="alert @(resultFailed ? "alert-warning" : "alert-success") py-1 px-2 m-1 small">@resultText</div>
+        }
     </div>
 
     <div class="card-body">
@@ -64,13 +69,54 @@
 
 @inject ILeaveapplicationDataAccess     _lvapp;
 @inject ILeaveapplicationdtlDataAccess  _lvappdtl;
+@inject HRMvc.StartupConfig.Library.LeaveApprovalService _approval;
 
 
 @code {
     [CascadingParameter]    public UserClaimsModel      Uc { get; set; } = new();
     [Parameter]             public V12_102Obligation    V { get; set; } = new();
 
+    [CascadingParameter]    public DialogFactory?       TelerikDialogs { get; set; }
+
     bool   ShowModal   = false; 
+    bool   busy, resultFailed;
+    string? resultText;
+
+    async Task ApproveSelected()
+    {
+        var selected = V.LvApps.Where(a => a.IsSelected).ToList();
+        if (busy || selected.Count == 0) return;
+
+        busy = true;
+        try
+        {
+            if (!await TelerikDialogs!.ConfirmAsync($"Approve {selected.Count} selected leave request(s)?", "Approve Selected")) return;
+
+            resultText = null;
+            var approved = 0;
+            var problems = new List<string>();
+            foreach (var app in selected)
+            {
+                try
+                {
+                    if (await _approval.Approve(app, Uc)) approved++;
+                    else problems.Add($"{app.RequestorName} (TRN {app.Id}): already processed");
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"12/102 bulk leave approval failed (Id={app.Id}): {ex}");
+                    problems.Add($"{app.RequestorName} (TRN {app.Id}): error, please check this request");
+                }
+            }
+
+            V.LvApps = (await _lvapp._02ForApproval_PerApprover(Uc.EmpmasId, Uc.SchemaUserPis, Uc.Conn))?
+                            .Where(a => a != null).Select(a => a!).ToList() ?? [];
+
+            resultFailed = problems.Count > 0;
+            resultText = $"Approved {approved} of {selected.Count}." + (resultFailed ? " " + string.Join("; ", problems) : "");
+        }
+        finally { busy = false; }
+    }
 
 
     async Task ShowDtl(LeaveapplicationModel h)

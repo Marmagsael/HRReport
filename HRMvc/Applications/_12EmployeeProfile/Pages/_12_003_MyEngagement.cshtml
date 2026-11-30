@@ -20,8 +20,8 @@
     // -- Invite User / Registration Requests : the approved Owner (1) or System Admin (5) of the current company --
     bool adminCurrent = companies.Any(c => c.IsDefault == 1 && (c.CompanyUserTypeId == 1 || c.CompanyUserTypeId == 5) && c.Status == "A");
 
-    // -- Exclusive server (one company only) : no Create New Company and no Invite User --
-    bool exclusive   = _config.GetSection("CompanyInfo:Exclusive").Value == "true";
+    // -- CompanyInfo:ShowCreateCompany = false : no Create New Company and no Invite User --
+    bool exclusive   = !HRMvc.StartupConfig.CompanyInfoExt.ShowCreateCompany(_config);
 
     // -- Registration Requests : also on an exclusive server --
     var current      = companies.FirstOrDefault(c => c.IsDefault == 1);

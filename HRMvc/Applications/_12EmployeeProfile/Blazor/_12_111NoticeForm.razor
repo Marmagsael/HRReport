@@ -1,0 +1,311 @@
+@using HRApiLibrary.Models._00_Main
+@using HRApiLibrary.Modules._12111O
+@using HRApiLibrary.Modules._2308O
+@using HRMvc.StartupConfig.Library
+@using Telerik.SvgIcons
+
+@inject IDA_12111O _da
+@inject IDA_2308O _emp
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+
+<TelerikWindow Modal="true" Visible="true" VisibleChanged="@((bool v) => { if (!v) OnClose.InvokeAsync(); })" Width="820px">
+    <WindowTitle><div class="fw-bold">Employee Notice (floating status)</div></WindowTitle>
+    <WindowActions><WindowAction Name="Close" /></WindowActions>
+    <WindowContent>
+        <div class="nm-form">
+            <div class="nm-bar">
+                <TelerikButton OnClick="@Save" ThemeColor="primary" Icon="@SvgIcon.Save" Enabled="@(!saved && ready && !busy)">Save</TelerikButton>
+                <TelerikButton OnClick="@Print" Icon="@SvgIcon.FilePdf" Enabled="@(saved && !busy)">Print Letter</TelerikButton>
+            </div>
+
+            @if (message != null)
+            {
+                <div class="alert @(failed ? "alert-danger" : "alert-success") py-2 m-0">@message</div>
+            }
+
+            <div class="nm-line">
+                <label>Control No.</label>
+                <TelerikTextBox Value="@notice.ControlNo" Enabled="false" Width="140px" Placeholder="Set on Save" />
+                <label class="nm-short">Subject</label>
+                <TelerikTextBox Value="@notice.Subject" Enabled="false" Width="160px" />
+            </div>
+            <div class="nm-line">
+                <label>To</label>
+                <TelerikTextBox Value="@empName" Enabled="false" Width="100%" />
+            </div>
+            <div class="nm-line">
+                <label>From</label>
+                <TelerikTextBox @bind-Value="notice.From" MaxLength="60" DebounceDelay="150" Enabled="@(!saved)" Width="100%" />
+            </div>
+            <div class="nm-line">
+                <label>Cc</label>
+                <TelerikTextBox @bind-Value="notice.Cc" MaxLength="60" DebounceDelay="150" Enabled="@(!saved)" Width="100%" />
+            </div>
+            <div class="nm-line">
+                <label>Date</label>
+                <TelerikDatePicker @bind-Value="notice.NoticeDate" Format="MM/dd/yyyy" Width="170px" Enabled="@(!saved)" />
+                <label class="nm-short">Report Date</label>
+                <TelerikDatePicker Value="@reportDate" ValueChanged="@((DateTime? d) => OnReportDate(d))" Format="MM/dd/yyyy" Width="170px" Enabled="@(!saved)" />
+                <label class="nm-short">Time</label>
+                <TelerikTimePicker Value="@reportTime" ValueChanged="@((DateTime? t) => OnReportTime(t))" Format="h:mm tt" Width="130px" Enabled="@(!saved)" />
+            </div>
+            <div class="nm-line">
+                <label>Message</label>
+                <TelerikTextArea @bind-Value="notice.Message" DebounceDelay="150" Rows="4" Enabled="@(!saved)" Width="100%" />
+            </div>
+
+            @foreach (var s in signatures)
+            {
+                <div class="nm-line">
+                    <label>@s.Caption</label>
+                    <TelerikDropDownList Data="@s.List" Value="@s.SelectedId" ValueChanged="@((int v) => s.SelectedId = v)" TextField="StaffNm" ValueField="StaffId" Width="300px" />
+                    <TelerikTextBox @key="s.SelectedId" Value="@(s.Selected?.StaffPos ?? "")" Enabled="false" Width="220px" />
+                    <TelerikButton OnClick="@(() => OpenSign(s))" Icon="@SvgIcon.UserOutline" Title="Signatory Manager" />
+                </div>
+            }
+        </div>
+    </WindowContent>
+</TelerikWindow>
+
+@if (managing != null)
+{
+    <TelerikWindow Modal="true" Visible="true" VisibleChanged="@((bool v) => { if (!v) managing = null; })" Width="620px">
+        <WindowTitle>Signatory Manager : @managing.Caption</WindowTitle>
+        <WindowActions><WindowAction Name="Close" /></WindowActions>
+        <WindowContent>
+            <div class="nm-form">
+                <TelerikGrid Data="@managing.List" Height="230px" Size="@ThemeConstants.Grid.Size.Small" SelectionMode="GridSelectionMode.Single" SelectedItems="@signSel" SelectedItemsChanged="@((IEnumerable<M2308_Signatory> l) => PickSign(l))">
+                    <GridColumns>
+                        <GridColumn Field="@nameof(M2308_Signatory.StaffNm)" Title="Name" />
+                        <GridColumn Field="@nameof(M2308_Signatory.StaffPos)" Title="Position" />
+                        <GridColumn Field="@nameof(M2308_Signatory.Defa)" Title="Default" Width="80px" TextAlign="ColumnTextAlign.Center"><Template>@(((M2308_Signatory)context).Defa == 1 ? "Yes" : "")</Template></GridColumn>
+                    </GridColumns>
+                </TelerikGrid>
+                <div class="nm-line"><label>Name</label><TelerikTextBox @bind-Value="sign.StaffNm" DebounceDelay="150" MaxLength="60" Width="100%" /></div>
+                <div class="nm-line"><label>Position</label><TelerikTextBox @bind-Value="sign.StaffPos" DebounceDelay="150" MaxLength="60" Width="100%" /></div>
+                <div class="nm-line"><label></label><TelerikCheckBox @bind-Value="signDefault" /> <span>Default signatory</span></div>
+                @if (signError != null)
+                {
+                    <div class="alert alert-danger py-2 m-0">@signError</div>
+                }
+                <div class="nm-bar">
+                    <TelerikButton OnClick="@NewSign" Icon="@SvgIcon.FileAdd">New</TelerikButton>
+                    <TelerikButton OnClick="@SaveSign" ThemeColor="primary" Icon="@SvgIcon.Save">Save</TelerikButton>
+                    <TelerikButton OnClick="@(() => askDelete = true)" Icon="@SvgIcon.Trash" Enabled="@(sign.StaffId > 0)">Delete</TelerikButton>
+                    @if (askDelete)
+                    {
+                        <span>Delete @sign.StaffNm?</span>
+                        <TelerikButton OnClick="@DeleteSign" ThemeColor="error">Yes</TelerikButton>
+                        <TelerikButton OnClick="@(() => askDelete = false)">No</TelerikButton>
+                    }
+                </div>
+            </div>
+        </WindowContent>
+    </TelerikWindow>
+}
+
+@if (pdf != null)
+{
+    <TelerikWindow Modal="true" Visible="true" VisibleChanged="@((bool v) => { if (!v) pdf = null; })" Width="90vw" Height="92vh">
+        <WindowTitle>@notice.Subject : @empName</WindowTitle>
+        <WindowActions><WindowAction Name="Close" /></WindowActions>
+        <WindowContent>
+            <iframe src="data:application/pdf;base64,@pdf" class="nm-pdf"></iframe>
+        </WindowContent>
+    </TelerikWindow>
+}
+
+@code {
+    [Parameter, EditorRequired] public UserClaimsModel Uc { get; set; } = new();
+    [Parameter, EditorRequired] public V12_111Notice Row { get; set; } = new();
+    [Parameter, EditorRequired] public int Letter { get; set; }
+    [Parameter] public EventCallback OnSaved { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    const string DefaultFrom = "HUMAN RESOURCES DEPARTMENT";
+    const string DefaultCc = "201 / File";
+    const string DatePlaceholder = "[ENTER DATE HERE]";
+
+    static readonly string[] Subjects = { "1ST NOTICE", "2ND NOTICE", "3RD NOTICE", "4TH NOTICE" };
+
+    class Signature
+    {
+        public string Caption = "";
+        public int Table;
+        public List<M2308_Signatory> List = new();
+        public int SelectedId;
+        public M2308_Signatory? Selected => List.FirstOrDefault(x => x.StaffId == SelectedId);
+        public void SelectDefault() => SelectedId = (Selected ?? List.FirstOrDefault(x => x.Defa == 1) ?? List.FirstOrDefault())?.StaffId ?? 0;
+    }
+
+    readonly Signature[] signatures =
+    {
+        new() { Caption = "Very truly yours", Table = 4 },
+        new() { Caption = "Approved by", Table = 3 },
+    };
+
+    M12111_Notice notice = new();
+    DateTime? reportDate;
+    DateTime? reportTime = DateTime.Today.AddHours(9);
+    string empName = "";
+    bool ready, saved, busy, failed;
+    string? message, pdf;
+
+    Signature? managing;
+    M2308_Signatory sign = new();
+    bool signDefault, askDelete;
+    string? signError;
+    IEnumerable<M2308_Signatory> signSel = new List<M2308_Signatory>();
+
+    string Opis => (Uc.OpisDb ?? "").Trim();
+    string Conn => Uc.Conn ?? "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var employee = await _emp._02Employee(Row.EmpNumber ?? "", Opis, Conn);
+            empName = employee?.FullName ?? Row.Name ?? "";
+            foreach (var s in signatures)
+            {
+                s.List = await _da._02Signatories(s.Table, Opis, Conn);
+                s.SelectDefault();
+            }
+
+            var number = await _da._02LetterNo(Row.EmpNumber ?? "", Letter, Opis, Conn);
+            var existing = number == "" ? null : await _da._02Notice(number, Opis, Conn);
+            if (existing != null)
+            {
+                notice = existing;
+                saved = true;
+            }
+            else
+            {
+                notice = new() { EmpNumber = (Row.EmpNumber ?? "").Trim(), From = DefaultFrom, Cc = DefaultCc, NoticeDate = DateTime.Today, Subject = Subjects[Letter - 1], Message = ReportMessage() };
+                // -- a date without its notice record : saving again would replace that date --
+                var issued = Letter switch { 1 => Row.Letter1, 2 => Row.Letter2, 3 => Row.Letter3, _ => Row.Letter4 };
+                if (issued != null) Fail($"This letter is dated {issued:MM/dd/yyyy} but its notice record was not found. Saving will create a new one.");
+            }
+            ready = true;
+        }
+        catch (Exception ex) { Log("load", ex); Fail("Unable to load the notice."); }
+    }
+
+    void OnReportDate(DateTime? d)
+    {
+        reportDate = d;
+        if (d != null) notice.Message = ReportMessage();
+    }
+
+    void OnReportTime(DateTime? t)
+    {
+        reportTime = t;
+        if (t != null) notice.Message = ReportMessage();
+    }
+
+    string ReportMessage()
+    {
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        var day = reportDate?.ToString("d MMMM, yyyy", culture) ?? DatePlaceholder;
+        var time = (reportTime ?? DateTime.Today.AddHours(9)).ToString("h:mm tt", culture);
+        return $"Please report to the undersigned on or before {day} at {time} regarding your next work assignment.";
+    }
+
+    async Task Save()
+    {
+        if (saved || busy) return;
+        if (string.IsNullOrWhiteSpace(empName)) { Fail("Invalid employee."); return; }
+        if (notice.NoticeDate == null) { Fail("Date is empty."); return; }
+        if (string.IsNullOrWhiteSpace(notice.Message) || notice.Message.Contains(DatePlaceholder)) { Fail("Enter the Report Date, or type the date in the message."); return; }
+
+        busy = true;
+        try
+        {
+            if (await _da._02LetterNo(notice.EmpNumber, Letter, Opis, Conn) is { Length: > 0 } taken && await _da._02Notice(taken, Opis, Conn) != null)
+            {
+                Fail($"This letter was already issued (Control No. {taken}). Close and open it again.");
+                return;
+            }
+            notice.ControlNo = await _da._01Notice(notice, Letter, Opis, Conn);
+            saved = true;
+            failed = false;
+            message = $"Saved. Control No. {notice.ControlNo}";
+            await OnSaved.InvokeAsync();
+        }
+        catch (Exception ex) { Log("save", ex); Fail("Unable to save the notice."); }
+        finally { busy = false; }
+    }
+
+    async Task Print()
+    {
+        if (!saved) return;
+        try
+        {
+            var company = await _emp._02Company(Opis, Conn);
+            var logo = (await _logo.GetAsync(Uc))?.Data;
+            var truly = signatures[0].Selected;
+            var approver = signatures[1].Selected;
+            pdf = Convert.ToBase64String(NoticePdf.Build(new NoticePdfData
+            {
+                Logo = logo, CompName = company.Name, CompAdd = company.Address, ControlNo = notice.ControlNo, To = empName,
+                From = notice.From, Cc = notice.Cc, Date = notice.NoticeDate?.ToString("MM/dd/yyyy") ?? "", Subject = notice.Subject, Message = notice.Message.Trim(),
+                Sign1 = truly?.StaffNm ?? "", Pos1 = truly?.StaffPos ?? "", Sign2 = approver?.StaffNm ?? "", Pos2 = approver?.StaffPos ?? ""
+            }));
+        }
+        catch (Exception ex) { Log("pdf", ex); Fail("Unable to create the PDF."); }
+    }
+
+    void OpenSign(Signature s) { managing = s; NewSign(); }
+
+    void NewSign()
+    {
+        sign = new(); signDefault = false; askDelete = false; signError = null;
+        signSel = new List<M2308_Signatory>();
+    }
+
+    void PickSign(IEnumerable<M2308_Signatory> list)
+    {
+        signSel = list;
+        var x = list.FirstOrDefault();
+        if (x == null) return;
+        sign = new() { StaffId = x.StaffId, StaffNm = x.StaffNm, StaffPos = x.StaffPos, Defa = x.Defa };
+        signDefault = x.Defa == 1;
+        askDelete = false;
+    }
+
+    async Task SaveSign()
+    {
+        if (managing == null) return;
+        if (string.IsNullOrWhiteSpace(sign.StaffNm) || string.IsNullOrWhiteSpace(sign.StaffPos)) { signError = "Name and position are required."; return; }
+        sign.Defa = signDefault ? 1 : 0;
+        try
+        {
+            await _da._01Signatory(managing.Table, sign, Opis, Conn);
+            await ReloadSigns(managing);
+            NewSign();
+        }
+        catch (Exception ex) { Log("signatory", ex); signError = "Unable to save the signatory."; }
+    }
+
+    async Task DeleteSign()
+    {
+        if (managing == null || sign.StaffId <= 0) return;
+        try
+        {
+            await _da._04Signatory(managing.Table, sign.StaffId, Opis, Conn);
+            await ReloadSigns(managing);
+            NewSign();
+        }
+        catch (Exception ex) { Log("signatory", ex); signError = "Unable to delete the signatory."; }
+    }
+
+    async Task ReloadSigns(Signature s)
+    {
+        s.List = await _da._02Signatories(s.Table, Opis, Conn);
+        s.SelectDefault();
+    }
+
+    void Fail(string text) { failed = true; message = text; }
+
+    void Log(string what, Exception ex) => Console.Error.WriteLine($"12/111 notice {what} failed (OpisDb={Opis}): {ex}");
+}

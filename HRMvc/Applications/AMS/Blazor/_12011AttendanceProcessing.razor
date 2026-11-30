@@ -23,6 +23,14 @@
                          HorizontalPosition="NotificationHorizontalPosition.Center"
                          VerticalPosition="NotificationVerticalPosition.Top" />
 
+    <TelerikDialog @bind-Visible="@_lockConfirmOpen" Title="Lock Attendance" Width="460px">
+        <DialogContent><p>Lock the attendance of this payroll group for <b>@PayrollCode</b>? It can no longer be processed or changed after locking.</p></DialogContent>
+        <DialogButtons>
+            <TelerikButton OnClick="OnLockConfirm" ThemeColor="primary">Yes, Lock</TelerikButton>
+            <TelerikButton OnClick="@(() => _lockConfirmOpen = false)">Cancel</TelerikButton>
+        </DialogButtons>
+    </TelerikDialog>
+
     <TelerikDialog @bind-Visible="@_pushConfirmOpen" Title="Push to Payroll Entry" Width="460px">
         <DialogContent>
             <p>Push the manhours of <b>@_pushCount</b> selected employee(s) to payroll transaction <b>@_pushTrn</b> (@_start.ToString("MM/dd/yyyy") - @_end.ToString("MM/dd/yyyy"))?</p>
@@ -102,16 +110,16 @@
                 </div>
                 <div>
                     <div class="att-lbl">YEAR</div>
-                    <TelerikDropDownList Data="@_years" Value="@_year" ValueChanged="@((string v) => OnPeriodChanged(() => _year = v))" Width="90px" />
+                    <TelerikDropDownList Data="@_years" Value="@_year" Enabled="false" Width="90px" />
                 </div>
                 <div>
                     <div class="att-lbl">MONTH</div>
-                    <TelerikDropDownList Data="@_months" Value="@_month" ValueChanged="@((string v) => OnPeriodChanged(() => _month = v))" Width="75px" />
+                    <TelerikDropDownList Data="@_months" Value="@_month" Enabled="false" Width="75px" />
                 </div>
                 <div>
                     <div class="att-lbl">PERIOD</div>
                     <TelerikDropDownList Data="@_periods" TextField="@nameof(OPayPeriod.PdNumber)" ValueField="@nameof(OPayPeriod.PdNumber)"
-                                         Value="@_period" ValueChanged="@((string v) => OnPeriodChanged(() => _period = v))" Width="75px" />
+                                         Value="@_period" Enabled="false" Width="75px" />
                 </div>
                 <div>
                     <div class="att-lbl">ATTENDANCE START</div>
@@ -121,7 +129,8 @@
                     <div class="att-lbl">ATTENDANCE END</div>
                     <TelerikDatePicker Value="@_end" ValueChanged="@((DateTime v) => { _end = v; ResetResults(); })" Format="MMM dd, yyyy" Width="150px" />
                 </div>
-                <TelerikButton OnClick="OnLoad" ThemeColor="primary" Icon="@SvgIcon.ArrowRotateCw" Enabled="@(!_busy && _payrollGrpId is not null)">@(_busy ? "Loading..." : "Load")</TelerikButton>
+                <TelerikButton OnClick="OnLoad" ThemeColor="primary" Icon="@SvgIcon.ArrowRotateCw" Enabled="@(!_busy && _payrollGrpId is not null && _attPeriod is not null)">@(_busy ? "Loading..." : "Load")</TelerikButton>
+                <TelerikButton OnClick="OnLockClick" Icon="@SvgIcon.Lock" Enabled="@(!_busy && _amsStatus == "D" && !PeriodLocked)">Lock</TelerikButton>
                 <TelerikButton OnClick="ExportExcel" FillMode="outline" Icon="@SvgIcon.FileExcel" Enabled="@(SummaryView.Count > 0)">Excel</TelerikButton>
                 <TelerikButton OnClick="ExportPdf" FillMode="outline" Icon="@SvgIcon.FilePdf" Enabled="@(SummaryView.Count > 0)">PDF</TelerikButton>
             </div>
@@ -132,6 +141,7 @@
                 <span class="att-chip"><b>Att. Coverage</b>@_start.ToString("MMM dd") - @_end.ToString("MMM dd, yyyy")</span>
                 @if (!string.IsNullOrEmpty(PayrollCode))
                 {
+                    <span class="att-chip @(_amsStatus == "L" ? "lock" : _amsStatus == "D" ? "ok" : "bad")"><b>Attendance</b>@(_amsStatus == "L" ? "Locked" : _amsStatus == "D" ? "Draft" : "Not processed")</span>
                     <span class="att-chip @(_trnStatus is null ? "bad" : _trnStatus == "Lock" ? "lock" : "ok")"><b>Payroll Status</b>@(_trnStatus ?? "No open transaction")</span>
                 }
             </div>
@@ -286,6 +296,9 @@
 @inject IOManhourPushDataAccess _pushDa
 @inject IOPayrollDataAccess _payroll
 @inject IJSRuntime _js
+@inject IOPayrollgrpDataAccess _grpDa
+@inject IAttPeriodDataAccess _periodDa
+@inject IEmpDtrHdrDataAccess _dtrDa
 
 @code {
     [Parameter] public UserClaimsModel? Uc { get; set; }
@@ -310,6 +323,11 @@
             return gid is null || _year.Length < 4 ? string.Empty : $"{_year[2..]}{_month}{_period}-{gid:D5}";
         }
     }
+    private AttPeriodModel? _attPeriod;
+    private string   _amsStatus = "N";
+    private long?    _dtrHdrId;
+    private bool     _lockConfirmOpen;
+    private bool     PeriodLocked => _attPeriod?.Status == "L";
     private bool     _pushConfirmOpen;
     private string   _pushTrn = string.Empty;
     private int      _pushCount;
@@ -334,7 +352,15 @@
             _payrollGrps = await _daO._02Payrollgrps(Uc.OpayDb!, Uc.Conn!) ?? [];
             var fromDb = await _payroll._02Periods(Uc.OpayDb!, Uc.Conn!);
             if (fromDb.Count > 0) _periods = fromDb;
-            SetDefaultDates();
+
+            _attPeriod = await _periodDa._02Current(Uc.OpayDb, Uc.Conn);
+            if (_attPeriod is null) { Notify("No attendance period yet. Open one in Attendance Period first.", "warning"); return; }
+            _year   = _attPeriod.PYear!.Trim();
+            _month  = _attPeriod.PMonth!.Trim().PadLeft(2, '0');
+            _period = _attPeriod.Prd!.Trim().PadLeft(2, '0');
+            if (!_years.Contains(_year)) _years.Add(_year);
+            if (_attPeriod.AttStart is not null) _start = _attPeriod.AttStart.Value;
+            if (_attPeriod.AttEnd   is not null) _end   = _attPeriod.AttEnd.Value;
         }
         catch (Exception ex) { Notify($"Load failed: {ex.Message}", "error"); }
     }
@@ -374,10 +400,67 @@
 
             _selectedEmps = _emps.ToList();
             ShowCurrent(_current ?? _emps.FirstOrDefault());
-            Notify($"{_emps.Count} employee(s) loaded.", "success");
+
+            var saved = await SaveDraft(res);
+            Notify($"{_emps.Count} employee(s) loaded." + saved, "success");
         }
         catch (Exception ex) { Notify($"Load failed: {ex.Message}", "error"); }
         _busy = false;
+    }
+
+    private async Task<string> SaveDraft(AttendanceProcessResult res)
+    {
+        if (_attPeriod is null || PeriodLocked || _amsStatus == "L" || string.IsNullOrEmpty(PayrollCode)) return string.Empty;
+
+        var grace = (await _grpDa._02(_payrollGrpId!.Value, Uc!.OpayDb!, Uc.Conn!))?.GracePrd ?? 0;
+        var rows  = new List<EmpDtrDtlModel>();
+        foreach (var (empmasId, days) in res.DailyByEmp)
+            foreach (var d in days)
+            {
+                DateTime? In  = TimeSpan.TryParse(d.TimeIn,  out var ti) ? d.Date.Add(ti) : null;
+                DateTime? Out = TimeSpan.TryParse(d.TimeOut, out var to) ? d.Date.Add(to) : null;
+                if (In is not null && Out is not null && Out < In) Out = Out.Value.AddDays(1);
+
+                rows.Add(new EmpDtrDtlModel
+                {
+                    EmpmasId = empmasId, DtrDate = d.Date, DayType = d.DayType, Holiday = d.Holiday, Kind = d.Kind, Remarks = d.Remarks, Credit = d.Credit,
+                    DutyStart = d.DutyStart, DutyEnd = d.DutyEnd, PunchInDate = In, PunchOutDate = Out, GracePrdMin = grace,
+                    LateMin = d.Tardiness, UndertimeMin = d.Undertime, AbsentHrs = d.AbsentHrs, TardinessHrs = Math.Round(d.TotTardHrs, 2),
+                    RegHrs = d.RegHrs, OvertimeHrs = d.Overtime, NdRegHrs = d.NdReg, NdOtHrs = d.NdOt
+                });
+            }
+
+        var err = await _dtrDa._01Save(PayrollCode, _payrollGrpId!.Value, _start, _end, Uc.UserName ?? string.Empty, rows, Uc.SchemaUserPis, Uc.Conn);
+        if (err is not null) { Notify(err, "warning"); return string.Empty; }
+        await RefreshTrnKeepDates();
+        return " Saved as draft.";
+    }
+
+    private async Task RefreshTrnKeepDates()
+    {
+        var s = _start; var e = _end;
+        await RefreshTrn();
+        _start = s; _end = e;
+    }
+
+    private void OnLockClick()
+    {
+        if (_dtrHdrId is null || _amsStatus != "D") { Notify("Process the attendance first.", "warning"); return; }
+        _lockConfirmOpen = true;
+    }
+
+    private async Task OnLockConfirm()
+    {
+        _lockConfirmOpen = false;
+        if (Uc is null || _dtrHdrId is null) return;
+        try
+        {
+            var err = await _dtrDa._03Lock(_dtrHdrId.Value, Uc.UserName ?? string.Empty, Uc.SchemaUserPis, Uc.Conn);
+            if (err is not null) { Notify(err, "warning"); return; }
+            await RefreshTrnKeepDates();
+            Notify("Attendance locked.", "success");
+        }
+        catch (Exception ex) { Notify($"Lock failed: {ex.Message}", "error"); }
     }
 
     static string Z(double v, string fmt) => v == 0 ? string.Empty : v.ToString(fmt);
@@ -531,7 +614,7 @@
 
         try
         {
-            await RefreshTrn(false);
+            await RefreshPayStatus();
             if (_trnStatus is null or "Lock")
             {
                 Notify($"No open payroll transaction for payroll group {grp?.Name}, payroll period {_start:MMM dd} - {_end:MMM dd, yyyy} (code {PayrollCode}).", "warning");
@@ -612,35 +695,40 @@
         if (key is "RD" or "RN" or "LH" or "SH" or "DH" or "OB" or "LV" or "AB") args.Class = $"att-r-{key}";
     }
 
-    private void SetDefaultDates()
-    {
-        if (!int.TryParse(_year, out var y) || !int.TryParse(_month, out var m)) return;
-        switch (_period)
-        {
-            case "01": _start = new DateTime(y, m, 1);  _end = new DateTime(y, m, 15); break;
-            case "02": _start = new DateTime(y, m, 16); _end = new DateTime(y, m, DateTime.DaysInMonth(y, m)); break;
-        }
-    }
-
-    private async Task OnPeriodChanged(Action set)
-    {
-        set();
-        SetDefaultDates();
-        ResetResults();
-        await RefreshTrn();
-    }
-
-    private async Task RefreshTrn(bool setDates = true)
+    private async Task RefreshPayStatus()
     {
         _trnStatus = null;
         var code = PayrollCode;
         if (Uc is null || string.IsNullOrEmpty(code)) return;
+        var info = await _pushDa._02TrnInfo(code, Uc.OpayDb!, Uc.Conn!);
+        if (info is not null) _trnStatus = info.Status;
+    }
+
+    private async Task RefreshTrn()
+    {
+        _trnStatus = null;
+        _amsStatus = "N";
+        _dtrHdrId  = null;
+        var code = PayrollCode;
+        if (Uc is null || string.IsNullOrEmpty(code) || _payrollGrpId is null) return;
         try
         {
+            var hdr = await _dtrDa._02ByTrn(code, _payrollGrpId.Value, Uc.SchemaUserPis, Uc.Conn);
+            if (hdr is not null)
+            {
+                _amsStatus = hdr.IsLocked ? "L" : "D";
+                _dtrHdrId  = hdr.Id;
+                _start = hdr.AttStart;
+                _end   = hdr.AttEnd;
+            }
+            else if (_attPeriod?.AttStart is not null && _attPeriod.AttEnd is not null)
+            {
+                _start = _attPeriod.AttStart.Value;
+                _end   = _attPeriod.AttEnd.Value;
+            }
+
             var info = await _pushDa._02TrnInfo(code, Uc.OpayDb!, Uc.Conn!);
-            if (info is null) return;
-            _trnStatus = info.Status;
-            if (setDates) { _start = info.AttStart; _end = info.AttEnd; }
+            if (info is not null) _trnStatus = info.Status;
         }
         catch (Exception ex) { Notify($"Unable to check the payroll transaction: {ex.Message}", "error"); }
     }

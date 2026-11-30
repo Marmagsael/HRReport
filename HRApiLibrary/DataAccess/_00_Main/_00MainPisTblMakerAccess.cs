@@ -643,7 +643,8 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         await _sql.ExecuteCmd(sql, new { });
     }
     
-    private async Task _01EmpDtr(string? schema, string? connName)
+
+    public async Task _01EmpDtr(string? schema, string? connName)
     {
         foreach (var t in new[] { "EmpDTR", "TempEmpDTR" })
         {
