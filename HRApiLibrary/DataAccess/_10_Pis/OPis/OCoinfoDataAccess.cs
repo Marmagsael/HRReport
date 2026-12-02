@@ -16,8 +16,8 @@ public class OCoinfoDataAccess : IOCoinfoDataAccess
 
     public async Task<OCompanyInfoModel?> _01(OCompanyInfoModel coinfo, string? schema, string? conn)
     {
-        string? sql = $@"Insert into {schema}.Coinfo (CoName, CoAdd, Add1, Add2, RegNo, TelNo, RegPeriod, shortname, acctno, SSS, PHIC, TIN, PAGIBIG, sssMemType, sssdocno, sssLocCode)
-                         values (@CoName, @CoAdd, @Add1, @Add2, @RegNo, @TelNo, @RegPeriod, @Shortname, @AcctNo, @Sss, @Phic, @Tin, @Pagibig, @SssMemType, @Sssdocno, @SssLocCode)";
+        string? sql = $@"Insert into {schema}.Coinfo (CoName, CoAdd, Add1, Add2, RegNo, TelNo, RegPeriod, shortname, acctno, SSS, PHIC, TIN, PAGIBIG, sssMemType, sssdocno, sssLocCode, EmpnumberAutomation, CanMigrateEmpRecord)
+                         values (@CoName, @CoAdd, @Add1, @Add2, @RegNo, @TelNo, @RegPeriod, @Shortname, @AcctNo, @Sss, @Phic, @Tin, @Pagibig, @SssMemType, @Sssdocno, @SssLocCode, @EmpnumberAutomation, @CanMigrateEmpRecord)";
         await _sql.ExecuteLegacyCmd<dynamic>(sql, coinfo, conn);
 
         return await _02(schema, conn);
@@ -37,12 +37,14 @@ public class OCoinfoDataAccess : IOCoinfoDataAccess
     {
         string? sql = $@"Update {schema}.Coinfo set CoName = @CoName, CoAdd = @CoAdd, Add1 = @Add1, Add2 = @Add2, RegNo = @RegNo, TelNo = @TelNo, RegPeriod = @RegPeriod,
                                 shortname = @Shortname, acctno = @AcctNo, SSS = @Sss, PHIC = @Phic, TIN = @Tin, PAGIBIG = @Pagibig,
-                                sssMemType = @SssMemType, sssdocno = @Sssdocno, sssLocCode = @SssLocCode
+                                sssMemType = @SssMemType, sssdocno = @Sssdocno, sssLocCode = @SssLocCode,
+                                EmpnumberAutomation = @EmpnumberAutomation, CanMigrateEmpRecord = @CanMigrateEmpRecord
                          where CoName = @CurrentCoName;";
         await _sql.ExecuteLegacyCmd<dynamic>(sql, new
         {
             CurrentCoName = currentCoName, coinfo.CoName, coinfo.CoAdd, coinfo.Add1, coinfo.Add2, coinfo.RegNo, coinfo.TelNo, coinfo.RegPeriod,
-            coinfo.Shortname, coinfo.AcctNo, coinfo.Sss, coinfo.Phic, coinfo.Tin, coinfo.Pagibig, coinfo.SssMemType, coinfo.Sssdocno, coinfo.SssLocCode
+            coinfo.Shortname, coinfo.AcctNo, coinfo.Sss, coinfo.Phic, coinfo.Tin, coinfo.Pagibig, coinfo.SssMemType, coinfo.Sssdocno, coinfo.SssLocCode,
+            coinfo.EmpnumberAutomation, coinfo.CanMigrateEmpRecord
         }, conn);
 
         return await _02(schema, conn);

@@ -172,6 +172,14 @@ public static class MigrationExt
         new(3, "Attendance Period : payrollprd Status column",
             (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPay),
             async (sp, c, conn) => await sp.GetRequiredService<IOldPay_TblMakerDataAccess>()._01PayrollprdStatus(c.OldPay!.Trim(), conn))
+        ,
+        new(4, "Payroll group : payrollgrp_client table",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPay),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPay_TblMakerDataAccess>()._01PayrollgrpClient(c.OldPay!.Trim(), conn))
+        ,
+        new(5, "Company information : Coinfo EmpnumberAutomation and CanMigrateEmpRecord columns",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01CoinfoTable(c.OldPis!.Trim(), conn))
     ];
 
     // -- appsettings "MigrationRun" : empty = only the steps not yet stamped; "2" or "2,3" = run these steps again; "all" = step 1 (everything) and all the steps --

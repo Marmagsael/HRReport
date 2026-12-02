@@ -16,6 +16,7 @@
              OnUpdate="@OnGridUpdate"
              OnDelete="@OnGridDelete"
              OnCancel="@OnGridCancel"
+             OnRowClick="@OnRowClick"
              EditMode="@GridEditMode.Inline"
              ConfirmDelete="true"
              SelectionMode="@GridSelectionMode.Single"
@@ -63,35 +64,6 @@
                                 Width="100%" />
 
                 <CFieldError Field="@nameof(PayrollgrpModel.Name)"
-                             Errors="@FieldErrors" />
-            </EditorTemplate>
-
-        </GridColumn>
-
-        <GridColumn Field="@nameof(PayrollgrpModel.Deployment)"
-                    Title="Deployment"
-                    Width="220px">
-
-            <EditorTemplate Context="item">
-                @{
-                    var pg = (PayrollgrpModel)item;
-                }
-
-                <TelerikDropDownList Data="@AvailableDeployments(pg)"
-                                     @bind-Value="pg.ClNumber"
-                                     @bind-Value:after="() => OnDeploymentChanged(pg)"
-                                     ValueField="@nameof(OClientModel.ClNumber)"
-                                     TextField="@nameof(OClientModel.ClName)"
-                                     Filterable="true"
-                                     FilterPlaceholder="Search deployment..."
-                                     Width="100%">
-                    <DropDownListSettings>
-                        <DropDownListPopupSettings Width="450px"
-                                                   Height="600px" />
-                    </DropDownListSettings>
-                </TelerikDropDownList>
-
-                <CFieldError Field="@nameof(PayrollgrpModel.ClNumber)"
                              Errors="@FieldErrors" />
             </EditorTemplate>
 
@@ -357,12 +329,6 @@
         {
             FieldErrors[nameof(PayrollgrpModel.Name)] =
                 "Payroll group name is required.";
-        }
-
-        if (string.IsNullOrWhiteSpace(pg.ClNumber))
-        {
-            FieldErrors[nameof(PayrollgrpModel.ClNumber)] =
-                "Deployment is required.";
         }
 
         if (pg.MinDailyRate < 0)
@@ -715,6 +681,14 @@
     // REFRESH
     // ==============================
 
+    private async Task OnRowClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is not PayrollgrpModel pg || pg.Id is null or 0) return;
+        V.SelectedPayrollGroup = pg.Id.Value;
+        V.Action = "GroupSelected";
+        await ChildAction.InvokeAsync();
+    }
+
     private void RefreshGrid()
     {
         PayrollGrpGrid?.Rebind();
@@ -729,36 +703,6 @@
     {
         if (string.IsNullOrWhiteSpace(pg.Status))
             pg.Status = "A";
-    }
-
-
-    // ==============================
-    // DEPLOYMENTS
-    // ==============================
-
-    private List<OClientModel?> AvailableDeployments(
-        PayrollgrpModel payrollGrp)
-    {
-        return V.Deployments
-            .Where(d =>
-                d.Status == "Active" ||
-                (payrollGrp.Id > 0 &&
-                 d.ClNumber?.Trim() ==
-                 payrollGrp.ClNumber?.Trim()))
-            .ToList();
-    }
-
-
-    private void OnDeploymentChanged(
-        PayrollgrpModel payrollGrp)
-    {
-        var deployment = V.Deployments
-            .FirstOrDefault(x =>
-                x.ClNumber?.Trim() ==
-                payrollGrp.ClNumber?.Trim());
-
-        payrollGrp.Deployment =
-            deployment?.ClName?.Trim() ?? string.Empty;
     }
 
 

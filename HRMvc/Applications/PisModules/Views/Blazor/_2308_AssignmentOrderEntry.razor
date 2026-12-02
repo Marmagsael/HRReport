@@ -6,6 +6,7 @@
 @using HRMvc.Applications._00GeneralComponents
 
 @inject IDA_2308O _da
+@inject HRApiLibrary.Modules._102O.IDA_102O _payGrpClients
 @inject IJSRuntime _js
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 
@@ -330,12 +331,21 @@
                 EmpNumber = empNumber.Trim(), ClNumber = clNumber, ClName = cl.ClName2, DutyDate = dutyDate.Value, DutyEnd = dutyEnd.Value,
                 Desig = desig ?? "", Note = note, SetHired = dateHired == null
             }, Opis, Conn);
+            await FollowPayrollGroup();
             editing = false;
             Ok("New transaction saved successfully.");
         }
         catch (Exception ex) { Console.Error.WriteLine("2308 save: " + ex); Warn("Unable to save the transaction."); }
         finally { busy = false; }
         if (number != "" && await Ask("New transaction saved successfully. Print this record?")) await Print();
+    }
+
+    // -- the employee follows the client's payroll group (13T/102); the order stays saved even if this fails --
+    async Task FollowPayrollGroup()
+    {
+        if (string.IsNullOrWhiteSpace(Uc?.OpayDb)) return;
+        try { await _payGrpClients._03Sync(Opis, Uc.OpayDb, Conn, empNumber.Trim()); }
+        catch (Exception ex) { Console.Error.WriteLine("payroll group follow: " + ex); }
     }
 
     async Task Delete()
