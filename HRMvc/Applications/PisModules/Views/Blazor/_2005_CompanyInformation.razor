@@ -4,6 +4,8 @@
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.OPis
 
+<link rel="stylesheet" href="css/company-information.css" />
+
 @inject IOCoinfoDataAccess _coinfo;
 @inject IRCoInfoDataAccess _rcoinfo;
 
@@ -20,58 +22,94 @@
 
         <Details>
 
-            <EditForm Model="@F" OnValidSubmit="@SaveRecord" class="d-flex flex-column">
+            <EditForm Model="@F" OnValidSubmit="@SaveRecord" class="ci-page d-flex flex-column">
 
-                <div class="p-2 bordered-bottom d-flex bg-lightgray flex-shrink-0">
+                <div class="ci-bar">
                     <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="submit">Save</button>
+                    <span class="ci-bar-title">Company Information</span>
                 </div>
 
-                <div class="px-2 ps-md-3 pt-3 d-flex flex-column flex-lg-row gap-4">
-                <div class="flex-grow-1">
+                <div class="ci-body">
+                    <div class="ci-main">
 
-                    @Field("Company Name", F.CoName, v => F.CoName = v, 150, 8)
-                    @if (!string.IsNullOrWhiteSpace(NameError))
-                    {
-                        <div class="txt-red small mb-2">@NameError</div>
-                    }
-                    @Field("Short Name", F.ShortName, v => F.ShortName = v, 45, 4)
-                    @Field("Address 1", F.Add1, v => F.Add1 = v, 250, 8)
-                    @Field("Address 2", F.Add2, v => F.Add2 = v, 250, 8)
-                    @Field("Tel No.", F.TelNo, v => F.TelNo = v, 100, 4)
-                    @Field("Registration No.", F.RegNo, v => F.RegNo = v, 60, 4)
-
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-180p">Registration Period</label>
-                        <div class="col-12 col-md-2">
-                            <TelerikNumericTextBox @bind-Value="@F.RegPeriod" Format="N0" Decimals="0" Min="0"
-                                                   Rounded="@ThemeConstants.NumericTextBox.Rounded.Large"
-                                                   FillMode="@ThemeConstants.NumericTextBox.FillMode.Solid" Class="text-end" />
+                        <div class="ci-card">
+                            <div class="ci-card-hdr"><i class="fas fa-building"></i>Company Profile</div>
+                            <div class="ci-card-body">
+                                @Field("Company Name", F.CoName, v => F.CoName = v, 150, "ci-s6")
+                                @Field("Short Name", F.ShortName, v => F.ShortName = v, 45, "ci-s3")
+                                @Field("Account No.", F.AcctNo, v => F.AcctNo = v, 45, "ci-s3")
+                                @if (!string.IsNullOrWhiteSpace(NameError))
+                                {
+                                    <div class="ci-error ci-s12">@NameError</div>
+                                }
+                                @Field("Registration No.", F.RegNo, v => F.RegNo = v, 60, "ci-s6")
+                                <div class="ci-field ci-s3">
+                                    <label>Registration Period</label>
+                                    <TelerikNumericTextBox @bind-Value="@F.RegPeriod" Format="N0" Decimals="0" Min="0"
+                                                           Rounded="@ThemeConstants.NumericTextBox.Rounded.Large"
+                                                           FillMode="@ThemeConstants.NumericTextBox.FillMode.Solid" />
+                                </div>
+                            </div>
                         </div>
+
+                        <div class="ci-card">
+                            <div class="ci-card-hdr"><i class="fas fa-location-dot"></i>Address and Contact</div>
+                            <div class="ci-card-body">
+                                @Field("Address 1", F.Add1, v => F.Add1 = v, 250, "ci-s12")
+                                @Field("Address 2", F.Add2, v => F.Add2 = v, 250, "ci-s12")
+                                @Field("Tel No.", F.TelNo, v => F.TelNo = v, 100, "ci-s4")
+                            </div>
+                        </div>
+
+                        <div class="ci-card">
+                            <div class="ci-card-hdr"><i class="fas fa-id-card"></i>Government Registrations</div>
+                            <div class="ci-card-body">
+                                @Field("TIN", F.Tin, v => F.Tin = v, 25, "ci-s3")
+                                @Field("SSS No.", F.Sss, v => F.Sss = v, 25, "ci-s3")
+                                @Field("PHIC No.", F.Phic, v => F.Phic = v, 25, "ci-s3")
+                                @Field("Pag-IBIG No.", F.Pagibig, v => F.Pagibig = v, 25, "ci-s3")
+                                <div class="ci-field ci-s3">
+                                    <label>SSS Member Type</label>
+                                    <TelerikDropDownList Data="@MemTypes" TextField="Text" ValueField="Value" @bind-Value="@F.SssMemType"
+                                                         DefaultText="-- Select --"
+                                                         Rounded="@ThemeConstants.DropDownList.Rounded.Large"
+                                                         FillMode="@ThemeConstants.DropDownList.FillMode.Solid" />
+                                </div>
+                                @Field("SSS Doc No.", F.SssDocNo, v => F.SssDocNo = v, 6, "ci-s3")
+                                @Field("SSS Branch Code", F.SssBrCode, v => F.SssBrCode = v, 3, "ci-s3")
+                            </div>
+                        </div>
+
+                        <div class="ci-card">
+                            <div class="ci-card-hdr"><i class="fas fa-users"></i>Employee Records</div>
+                            <div class="ci-card-body">
+                                <div class="ci-check">
+                                    <TelerikCheckBox @bind-Value="@F.EmpnumberAutomation" Id="ciEmpAuto" />
+                                    <label for="ciEmpAuto" class="ci-check-text">
+                                        <span class="ci-check-title">Employee Number Automation</span>
+                                        <span class="ci-check-note">Employee numbers are generated automatically.</span>
+                                    </label>
+                                </div>
+                                <div class="ci-check">
+                                    <TelerikCheckBox @bind-Value="@F.CanMigrateEmpRecord" Id="ciCanMig" />
+                                    <label for="ciCanMig" class="ci-check-text">
+                                        <span class="ci-check-title">Can Migrate Employee Record</span>
+                                        <span class="ci-check-note">Allows employee records to replicate or copy current details to other company.</span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
                     </div>
 
-                    @Field("Account No.", F.AcctNo, v => F.AcctNo = v, 45, 4)
-                    @Field("TIN", F.Tin, v => F.Tin = v, 25, 4)
-                    @Field("SSS No.", F.Sss, v => F.Sss = v, 25, 4)
-                    @Field("PHIC No.", F.Phic, v => F.Phic = v, 25, 4)
-                    @Field("Pag-IBIG No.", F.Pagibig, v => F.Pagibig = v, 25, 4)
-
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-180p">SSS Member Type</label>
-                        <div class="col-12 col-md-4">
-                            <TelerikDropDownList Data="@MemTypes" TextField="Text" ValueField="Value" @bind-Value="@F.SssMemType"
-                                                 DefaultText="-- Select --"
-                                                 Rounded="@ThemeConstants.DropDownList.Rounded.Large"
-                                                 FillMode="@ThemeConstants.DropDownList.FillMode.Solid" />
+                    <div class="ci-side">
+                        <div class="ci-card">
+                            <div class="ci-card-hdr"><i class="fas fa-image"></i>Company Logo</div>
+                            <div class="p-3 d-flex justify-content-center">
+                                <_00CompanyLogo Uc="@Uc" />
+                            </div>
                         </div>
                     </div>
-
-                    @Field("SSS Doc No.", F.SssDocNo, v => F.SssDocNo = v, 6, 2)
-                    @Field("SSS Branch Code", F.SssBrCode, v => F.SssBrCode = v, 3, 2)
-
-                </div>
-                <div class="flex-shrink-0 mt-2">
-                    <_00CompanyLogo Uc="@Uc" />
-                </div>
                 </div>
 
             </EditForm>
@@ -117,18 +155,18 @@
         public string? SssMemType { get; set; }
         public string? SssDocNo   { get; set; }
         public string? SssBrCode  { get; set; }
+        public bool    EmpnumberAutomation { get; set; }
+        public bool    CanMigrateEmpRecord { get; set; }
     }
 
-    private RenderFragment Field(string label, string? value, Action<string?> set, int max, int cols) => __builder =>
+    private RenderFragment Field(string label, string? value, Action<string?> set, int max, string span) => __builder =>
     {
-        <div class="d-flex flex-column flex-md-row mb-2">
-            <label class="fw-normal w-180p">@label</label>
-            <div class="col-12 col-md-@cols">
-                <TelerikTextBox Value="@value" ValueChanged="@((string? v) => set(v))" ValueExpression="@(() => value)"
-                                Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                                FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                                MaxLength="@max" />
-            </div>
+        <div class="ci-field @span">
+            <label>@label</label>
+            <TelerikTextBox Value="@value" ValueChanged="@((string? v) => set(v))" ValueExpression="@(() => value)"
+                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
+                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                            MaxLength="@max" />
         </div>
     };
 
@@ -164,7 +202,9 @@
                 Pagibig    = Pick(o?.Pagibig, r?.PagibigNo),
                 SssMemType = Pick(o?.SssMemType, r?.SssMemType?.ToString()),
                 SssDocNo   = Pick(o?.Sssdocno, r?.SssDocNo),
-                SssBrCode  = Pick(o?.SssLocCode, r?.SssBrCode)
+                SssBrCode  = Pick(o?.SssLocCode, r?.SssBrCode),
+                EmpnumberAutomation = o?.EmpnumberAutomation == 1,
+                CanMigrateEmpRecord = o?.CanMigrateEmpRecord == 1
             };
         }
         catch (Exception ex)
@@ -214,7 +254,9 @@
                 Pagibig    = Blank(F.Pagibig),
                 SssMemType = memType,
                 Sssdocno   = Blank(F.SssDocNo),
-                SssLocCode = Blank(F.SssBrCode)
+                SssLocCode = Blank(F.SssBrCode),
+                EmpnumberAutomation = F.EmpnumberAutomation ? 1 : 0,
+                CanMigrateEmpRecord = F.CanMigrateEmpRecord ? 1 : 0
             };
 
             var existing = await _coinfo._02(Uc.OpisDb, Uc.Conn);

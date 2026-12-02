@@ -11,6 +11,8 @@ public class OCompanyInfoModel
 	public int?      RegPeriod       { get; set; } 
 	public double   CurrBasicRate   { get; set; } 
 	public double   Min             { get; set; } 
+	public int      EmpnumberAutomation { get; set; }
+	public int      CanMigrateEmpRecord { get; set; }
 	public string?  SDOSource       { get; set; } 
 	public string?  SDOSaveTo       { get; set; } 
 	public string?  Shortname       { get; set; } 

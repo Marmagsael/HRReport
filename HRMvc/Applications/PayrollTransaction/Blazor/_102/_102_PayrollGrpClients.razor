@@ -1,0 +1,268 @@
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Models._20_Pay
+@using HRApiLibrary.Modules._102O
+@using HRMvc.Applications.PayrollTransaction.Vars
+@using HRMvc.Applications._00GeneralComponents.FormComponents
+
+@inject IDA_102O _grp
+
+<link rel="stylesheet" href="css/payroll-group-clients.css" />
+
+<div class="pgc">
+
+    <div class="pgc-top">
+        <div class="pgc-target">
+            @if (V.SelectedPayrollGroup > 0)
+            {
+                <span>Payroll group: <b>@TargetName</b></span>
+            }
+            else
+            {
+                <span class="pgc-muted">Select a payroll group above.</span>
+            }
+        </div>
+        <TelerikTextBox @bind-Value="Search" Placeholder="@($"Search {Caption.ToLower()}...")" Width="260px" />
+        <label class="pgc-check">
+            <TelerikCheckBox @bind-Value="NoGroupOnly" />
+            <span>Not in any group only</span>
+        </label>
+    </div>
+
+    <div class="pgc-body">
+
+        @* -- not assigned to the selected group -- *@
+        <div class="pgc-panel">
+            <div class="pgc-panel-hdr">
+                <TelerikButton OnClick="@Assign"
+                               Enabled="@(!Busy && V.SelectedPayrollGroup > 0 && SelAvail.Any())"
+                               ThemeColor="@ThemeConstants.Button.ThemeColor.Primary"
+                               Icon="@FontIcon.ArrowRight">Assign to group</TelerikButton>
+                <span class="pgc-panel-title">Not assigned (@Available.Count)</span>
+            </div>
+            <TelerikGrid Data="@Available"
+                         TItem="M102_ClientRow"
+                         SelectionMode="@GridSelectionMode.Multiple"
+                         @bind-SelectedItems="@SelAvail"
+                         OnRowClick="@OnRowClick"
+                         Pageable="true"
+                         PageSize="50"
+                         Sortable="true"
+                         Height="100%">
+                <GridColumns>
+                    <GridCheckboxColumn Width="44px" SelectAll="true" />
+                    <GridColumn Field="@nameof(M102_ClientRow.ClNumber)" Title="No." Width="70px" />
+                    <GridColumn Field="@nameof(M102_ClientRow.ClName)" Title="@Caption" Width="220px" />
+                    <GridColumn Field="@nameof(M102_ClientRow.GroupName)" Title="Current Group" Width="150px">
+                        <Template>
+                            @{ var r = (M102_ClientRow)context; }
+                            @if (string.IsNullOrEmpty(r.GroupName))
+                            {
+                                <span class="pgc-muted">None</span>
+                            }
+                            else
+                            {
+                                <span>@r.GroupName</span>
+                            }
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(M102_ClientRow.Members)" Title="Employees" Width="95px" TextAlign="@ColumnTextAlign.Right" />
+                    <GridColumn Field="@nameof(M102_ClientRow.Contact)" Title="Contact" Width="140px" />
+                    <GridColumn Field="@nameof(M102_ClientRow.ContEnd)" Title="Contract End" Width="115px" />
+                </GridColumns>
+            </TelerikGrid>
+        </div>
+
+        @* -- assigned to the selected group -- *@
+        <div class="pgc-panel">
+            <div class="pgc-panel-hdr">
+                <TelerikButton OnClick="@Remove"
+                               Enabled="@(!Busy && SelAssigned.Any())"
+                               FillMode="@ThemeConstants.Button.FillMode.Outline"
+                               Icon="@FontIcon.X">Remove from group</TelerikButton>
+                <span class="pgc-panel-title">Assigned (@Assigned.Count)</span>
+            </div>
+            <TelerikGrid Data="@Assigned"
+                         TItem="M102_ClientRow"
+                         SelectionMode="@GridSelectionMode.Multiple"
+                         @bind-SelectedItems="@SelAssigned"
+                         OnRowClick="@OnRowClick"
+                         Pageable="true"
+                         PageSize="50"
+                         Sortable="true"
+                         Height="100%">
+                <GridColumns>
+                    <GridCheckboxColumn Width="44px" SelectAll="true" />
+                    <GridColumn Field="@nameof(M102_ClientRow.ClNumber)" Title="No." Width="70px" />
+                    <GridColumn Field="@nameof(M102_ClientRow.ClName)" Title="@Caption" Width="220px" />
+                    <GridColumn Field="@nameof(M102_ClientRow.Members)" Title="Employees" Width="95px" TextAlign="@ColumnTextAlign.Right" />
+                    <GridColumn Field="@nameof(M102_ClientRow.Contact)" Title="Contact" Width="140px" />
+                    <GridColumn Field="@nameof(M102_ClientRow.ContEnd)" Title="Contract End" Width="115px" />
+                </GridColumns>
+            </TelerikGrid>
+        </div>
+
+        <div class="pgc-detail">
+            @if (Current == null)
+            {
+                <div class="pgc-muted">Click a @Caption.ToLower() to see its details.</div>
+            }
+            else
+            {
+                <div class="pgc-detail-title">@Current.ClName</div>
+                @DRow("No.", Current.ClNumber)
+                @DRow("Status", Current.Status)
+                @DRow("Payroll Group", string.IsNullOrEmpty(Current.GroupName) ? "Not assigned" : Current.GroupName)
+                @DRow("Employees", Current.Members.ToString("N0"))
+                @DRow("TIN", Current.Tin)
+                @DRow("Address", Current.Address)
+                @DRow("Region", Current.Region)
+                @DRow("Contact", Current.Contact)
+                @DRow("Tel", Current.Tel)
+                @DRow("Payroll Period", Current.PayPrd)
+                @DRow("Contract Start", Date(Current.ContStart))
+                @DRow("Contract End", Date(Current.ContEnd))
+                @DRow("Contract Expiry", Date(Current.ContExp))
+                @DRow("Rate", Current.Rate.ToString("N2"))
+                @DRow("Bill Rate", Current.BillRate.ToString("N2"))
+                @DRow("Min Rate", Current.MinRate.ToString("N2"))
+                @DRow("Meal Allowance", Current.MealAllow.ToString("N2"))
+                @DRow("OT Rate", Current.OtRate.ToString("N2"))
+                @DRow("ND Rate", Current.NdRate.ToString("N3"))
+                @DRow("Remarks", Current.Remarks)
+            }
+        </div>
+
+    </div>
+
+</div>
+
+@code {
+    [CascadingParameter] public V102Model V { get; set; } = new();
+    [CascadingParameter] public UserClaimsModel? Uc { get; set; }
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [CascadingParameter] public DialogFactory? TelerikDialogs { get; set; }
+
+    private List<M102_ClientRow> Rows = new();
+    private IEnumerable<M102_ClientRow> SelAvail = new List<M102_ClientRow>();
+    private IEnumerable<M102_ClientRow> SelAssigned = new List<M102_ClientRow>();
+    private M102_ClientRow? Current;
+    private string Search = string.Empty;
+    private bool NoGroupOnly;
+    private bool Busy;
+
+    private string Caption => Uc?.CoTypeCode == "SEC" ? "Client" : "Deployment";
+
+    private string TargetName => V.PayrollGrps?.FirstOrDefault(g => g?.Id == V.SelectedPayrollGroup)?.Name ?? "";
+
+    private bool Match(M102_ClientRow r)
+        => string.IsNullOrWhiteSpace(Search)
+           || r.ClName.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase)
+           || r.ClNumber.Contains(Search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    private List<M102_ClientRow> Assigned => V.SelectedPayrollGroup > 0
+        ? Rows.Where(r => r.GroupId == V.SelectedPayrollGroup).Where(Match).ToList()
+        : new();
+
+    private List<M102_ClientRow> Available => Rows
+        .Where(r => V.SelectedPayrollGroup <= 0 || r.GroupId != V.SelectedPayrollGroup)
+        .Where(r => !NoGroupOnly || r.GroupId == 0)
+        .Where(Match)
+        .ToList();
+
+    private static string Date(string v) => string.IsNullOrWhiteSpace(v) || v.StartsWith("0000") ? "" : v;
+
+    private RenderFragment DRow(string label, string value) => __builder =>
+    {
+        <div class="pgc-drow">
+            <span class="pgc-dlabel">@label</span>
+            <span class="pgc-dvalue">@(string.IsNullOrWhiteSpace(value) ? "-" : value)</span>
+        </div>
+    };
+
+    private void OnRowClick(GridRowClickEventArgs args) => Current = args.Item as M102_ClientRow;
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    public async Task GroupChanged()
+    {
+        SelAvail = new List<M102_ClientRow>();
+        SelAssigned = new List<M102_ClientRow>();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    public async Task Reload()
+    {
+        try
+        {
+            Rows = await _grp._02AllClients(V.pisdb, V.paydb, V.conn);
+            SelAvail = new List<M102_ClientRow>();
+            SelAssigned = new List<M102_ClientRow>();
+            Current = Current == null ? null : Rows.FirstOrDefault(r => r.ClNumber == Current.ClNumber);
+        }
+        catch (Exception ex)
+        {
+            NotificationRef?.Show($"Unable to load the {Caption.ToLower()} list. {ex.Message}", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task Assign()
+    {
+        var picked = SelAvail.ToList();
+        if (V.SelectedPayrollGroup <= 0 || picked.Count == 0) return;
+
+        var moving = picked.Where(r => r.GroupId > 0).ToList();
+        if (moving.Count > 0 && TelerikDialogs != null)
+        {
+            var ok = await TelerikDialogs.ConfirmAsync(
+                $"{moving.Count} selected {Caption.ToLower()}(s) already belong to another payroll group and will be moved to {TargetName}. Continue?", "Assign");
+            if (!ok) return;
+        }
+
+        Busy = true;
+        try
+        {
+            var employees = 0;
+            foreach (var r in picked)
+            {
+                var moved = await _grp._01TagClient(V.SelectedPayrollGroup, r.ClNumber, V.pisdb, V.paydb, V.conn);
+                employees += moved.Count;
+            }
+            NotificationRef?.Show($"{picked.Count} {Caption.ToLower()}(s) assigned to {TargetName}. {employees} employee(s) moved.", ThemeConstants.Notification.ThemeColor.Success);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            NotificationRef?.Show($"Failed to assign. {ex.Message}", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        Busy = false;
+    }
+
+    private async Task Remove()
+    {
+        var picked = SelAssigned.ToList();
+        if (V.SelectedPayrollGroup <= 0 || picked.Count == 0) return;
+
+        if (TelerikDialogs != null)
+        {
+            var ok = await TelerikDialogs.ConfirmAsync(
+                $"Remove {picked.Count} {Caption.ToLower()}(s) from {TargetName}? Their employees will have no payroll group.", "Remove");
+            if (!ok) return;
+        }
+
+        Busy = true;
+        try
+        {
+            foreach (var r in picked)
+                await _grp._04UntagClient(V.SelectedPayrollGroup, r.ClNumber, V.pisdb, V.paydb, V.conn);
+
+            NotificationRef?.Show($"{picked.Count} {Caption.ToLower()}(s) removed from {TargetName}.", ThemeConstants.Notification.ThemeColor.Success);
+            await Reload();
+        }
+        catch (Exception ex)
+        {
+            NotificationRef?.Show($"Failed to remove. {ex.Message}", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        Busy = false;
+    }
+}
