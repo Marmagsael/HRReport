@@ -29,19 +29,35 @@ window.FacePunch = (function () {
         modelsReady = true;
     }
 
+    function cameraError(e) {
+        const n = e && e.name;
+        if (n === 'Timeout' || n === 'NotReadableError' || n === 'TrackStartError')
+            return 'The camera is not responding. It may be in use by another app (Zoom, Messenger, Teams) or another browser tab. Close it and try again.';
+        if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError')
+            return 'Camera access is blocked. Allow the camera for this site in the browser, and in Windows Settings > Privacy > Camera.';
+        if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError')
+            return 'No camera was found on this device.';
+        return 'Unable to start the camera: ' + (e && e.message ? e.message : e);
+    }
+
     async function init(videoId) {
         try {
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
                 return 'The camera needs a secure (https) page.';
-            await loadModels();
             stop();
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+            let timedOut = false;
+            const media = navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+            media.then(s => { if (timedOut) s.getTracks().forEach(t => t.stop()); }, () => { });
+            const wait = new Promise((_, rej) => setTimeout(() => { timedOut = true; rej({ name: 'Timeout' }); }, 10000));
+            stream = await Promise.race([media, wait]);
             const v = document.getElementById(videoId);
             v.srcObject = stream;
             await v.play();
+            try { await loadModels(); } catch (e) { stop(); return 'Unable to load the face recognition files. ' + (e && e.message ? e.message : e); }
             return '';
         } catch (e) {
-            return 'Unable to start the camera: ' + (e && e.message ? e.message : e);
+            stop();
+            return cameraError(e);
         }
     }
 
@@ -180,6 +196,19 @@ window.FacePunch = (function () {
         }, 300);
     }
 
+    // one face of the camera compared with the samples of the employee : { ok, dist, match } or { ok:false, msg }
+    async function verify(videoId, samples) {
+        await loadModels();
+        const v = document.getElementById(videoId);
+        const r = await faceapi.detectSingleFace(v, opts()).withFaceLandmarks(true).withFaceDescriptor();
+        if (!r) return JSON.stringify({ ok: false, msg: 'No face found. Face the camera.' });
+        if (r.detection.score < 0.6) return JSON.stringify({ ok: false, msg: 'The face is not clear. Improve the light.' });
+        if (brightness(v, r.detection.box) < 85) return JSON.stringify({ ok: false, msg: 'Too dark. Move to a brighter place and face the light.' });
+        let m = 9;
+        for (const s of samples) { const d = dist(r.descriptor, Float32Array.from(s)); if (d < m) m = d; }
+        return JSON.stringify({ ok: true, dist: m, match: m <= cfg.limit });
+    }
+
     function resume() { if (state) { state.id = 0; state.hits = 0; state.done = false; } }
 
     function fullscreen() {
@@ -191,5 +220,5 @@ window.FacePunch = (function () {
         if (document.fullscreenElement) document.exitFullscreen();
     }
 
-    return { guide, fullscreen, leaveFullscreen, init, stop, capture, startMatching, resume, getStrictness, setStrictness };
+    return { verify, guide, fullscreen, leaveFullscreen, init, stop, capture, startMatching, resume, getStrictness, setStrictness };
 })();

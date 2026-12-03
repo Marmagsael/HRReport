@@ -329,8 +329,9 @@
             Status = "Starting the camera...";
             await InvokeAsync(StateHasChanged);
 
-            CameraMsg = await JS.InvokeAsync<string>("FacePunch.init", "punchCam");
-            if (!string.IsNullOrEmpty(CameraMsg)) { await BackToNumber(null); return; }
+            CameraMsg = null;
+            var camErr = await JS.InvokeAsync<string>("FacePunch.init", "punchCam");
+            if (!string.IsNullOrEmpty(camErr)) { await BackToNumber(camErr); return; }
 
             self ??= DotNetObjectReference.Create(this);
             var templates = rows.GroupBy(r => r.EmpmasId)

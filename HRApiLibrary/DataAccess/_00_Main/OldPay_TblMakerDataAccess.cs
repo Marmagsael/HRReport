@@ -1743,6 +1743,22 @@ public class OldPay_TblMakerDataAccess : IOldPay_TblMakerDataAccess
             if (columns.Any(c => string.Equals((string)c.Field, name, StringComparison.OrdinalIgnoreCase))) continue;
             await ExecLegacy($"ALTER TABLE {schema}.`payrollgrp` ADD COLUMN `{name}` {definition}", conn);
         }
+
+        await _01PayrollgrpClient(schema, conn);
+    }
+
+    // -- 13T/102 : a client belongs to one payroll group only --
+    public async Task _01PayrollgrpClient(string? schema, string? conn)
+    {
+        string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`payrollgrp_client` (
+                        `Id` int unsigned NOT NULL AUTO_INCREMENT,
+                        `PayrollgrpId` int unsigned NOT NULL,
+                        `ClNumber` char(5) NOT NULL,
+                        PRIMARY KEY (`Id`),
+                        UNIQUE KEY `uk_payrollgrp_client` (`ClNumber`),
+                        KEY `ix_payrollgrp_client_grp` (`PayrollgrpId`)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await ExecLegacy(sql, conn);
     }
 
     private async Task _01Payrollprd(string? schema, string? conn)

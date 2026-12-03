@@ -476,6 +476,8 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         await ExecLegacy(sql, conn);
     }
 
+    public Task _01CoinfoTable(string? schema, string? connName = "MySqlConn") => _01Coinfo(schema, connName);
+
     private async Task _01Coinfo(string? schema, string? conn)
     {
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`coinfo` (
@@ -505,12 +507,16 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `schematruc`    varchar(45) DEFAULT NULL,
                         `schemaipay`    varchar(45) DEFAULT NULL,
                         `isHeadOffice`  tinyint unsigned DEFAULT '0',
+                        `EmpnumberAutomation` int NOT NULL DEFAULT 0,
+                        `CanMigrateEmpRecord` int NOT NULL DEFAULT 0,
                         PRIMARY KEY (`CoName`)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
         foreach (var (col, def) in new[] {
             ("Add1", "`Add1` varchar(250) DEFAULT NULL AFTER `CoAdd`"),
             ("Add2", "`Add2` varchar(250) DEFAULT NULL AFTER `Add1`"),
-            ("RegNo", "`RegNo` varchar(60) DEFAULT NULL AFTER `Add2`")
+            ("RegNo", "`RegNo` varchar(60) DEFAULT NULL AFTER `Add2`"),
+            ("EmpnumberAutomation", "`EmpnumberAutomation` int NOT NULL DEFAULT 0"),
+            ("CanMigrateEmpRecord", "`CanMigrateEmpRecord` int NOT NULL DEFAULT 0")
         })
         {
             var has = await _sql.FetchData<long, dynamic>(

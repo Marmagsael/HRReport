@@ -5,6 +5,8 @@
 @using HRMvc.Applications.PayrollTransaction.Vars
 @using HRMvc.Applications.PayrollTransaction.Blazor._102
 
+<link rel="stylesheet" href="css/payroll-group-clients.css" />
+
 @inject IOPayrollgrpDataAccess _paygrps
 @inject IOClientDataAccess _clients
 
@@ -26,20 +28,14 @@
                     </CardHeader>
 
                     <CardBody>
-                        <TelerikTabStrip ActiveTabId="@tab"
-                                         ActiveTabIdChanged="@OnTabChanged"
-                                         Height="calc(100vh - 120px)">
-
-                            <TabStripTab Id="grp" Title="Payroll Group">
+                        <div class="pg102">
+                            <div class="pg102-left">
                                 <_102_PayrollGrpEntry ChildAction="ChildAction" />
-                            </TabStripTab>
-
-                            <TabStripTab Id="assign" Title="Payroll Group Assignment">
-                                <_102_PayrollGrpAssignment ChildAction="ChildAction" />
-                            </TabStripTab>
-
-
-                        </TelerikTabStrip>
+                            </div>
+                            <div class="pg102-right">
+                                <_102_PayrollGrpClients @ref="clientsPanel" />
+                            </div>
+                        </div>
                     </CardBody>
                 </TelerikCard>
             </CascadingValue>
@@ -53,7 +49,7 @@
 
     private TelerikNotification? NotificationRef;
     private V102Model v { get; set; } = new();
-    private string tab = "grp";
+    private _102_PayrollGrpClients? clientsPanel;
 
     protected override async Task OnInitializedAsync()
     {
@@ -77,6 +73,7 @@
     private async Task ChildAction()
     {
         if (v.Action == "LoadPayrollGroups")  await LoadPayrollGroups();
+        if (v.Action == "GroupSelected" && clientsPanel != null)  await clientsPanel.GroupChanged();
 
         v.Action = "";
     }
@@ -112,14 +109,6 @@
             NotificationRef?.Show( "Failed to load deployments.", ThemeConstants.Notification.ThemeColor.Error);
             throw;
         }
-    }
-
-    private void OnTabChanged(string id)
-    {
-        tab = id;
-
-      
-     
     }
 }
 
