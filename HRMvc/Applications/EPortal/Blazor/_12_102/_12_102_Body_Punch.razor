@@ -2,6 +2,11 @@
 @using HRApiLibrary.DataAccess._10_Pis.Interface
 @using HRApiLibrary.DataAccess._90_Utils
 @using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Modules._12102O
+@using HRApiLibrary.Modules._12008O
+@using System.Text.Json
+
+<link rel="stylesheet" href="css/punch-photo.css" />
 
 @{ var ac = Attpunches1_Current; }
 
@@ -35,7 +40,7 @@
             <div class="p-2 w-100p"> Punch IN </div>
             <div><RadzenText id="pin" @bind-Value="v.CurrIn" class="w-150p text-center" Disabled /></div>
 
-            <div class="card p-2 mb-cbtn mb-cbtn-blue d-flex w-125p" @onclick="CPunchIn">
+            <div class="card p-2 mb-cbtn mb-cbtn-blue d-flex w-125p" @onclick="@(() => OpenCapture("I"))">
                 <div class="d-flex align-items-center justify-content-center">
                     <i class="p-1 fa-solid fa-right-from-bracket fs-4 "></i>
                     <span class="p-0">Punch In</span>
@@ -57,7 +62,7 @@
             <div class="p-2  w-100p"> Punch OUT </div>
             <div><RadzenTextBox id="pout" @bind-Value="v.CurrOut" class="w-150p text-center" Disabled /></div>
 
-            <div class="card p-2 mb-cbtn mb-cbtn-gray d-flex" @onclick="CPunchOut">
+            <div class="card p-2 mb-cbtn mb-cbtn-gray d-flex" @onclick="@(() => OpenCapture("O"))">
                 <div class="d-flex align-items-center justify-content-center">
                     <i class="p-1 fa-solid fa-right-from-bracket fs-4 text-blue"></i>
                     <span class="p-0">Punch Out</span>
@@ -71,6 +76,61 @@
     
 </div>
 
+@if (CaptureOpen)
+{
+    <div class="pp-backdrop">
+        <div class="pp-dialog">
+            <div class="pp-title">@(CaptureKind == "I" ? "Punch IN" : "Punch OUT") - take your photo</div>
+            <div class="pp-stage">
+                <video id="ppVideo" autoplay muted playsinline class="@(Shot == null ? "" : "pp-hide")"></video>
+                @if (Shot != null)
+                {
+                    <img class="pp-shot" src="@Shot" alt="Captured photo" />
+                }
+                @if (Starting)
+                {
+                    <div class="pp-note">Starting the camera...</div>
+                }
+                else if (Checking)
+                {
+                    <div class="pp-note">Checking your face...</div>
+                }
+            </div>
+            @if (!string.IsNullOrEmpty(CamErr))
+            {
+                <div class="pp-err">@CamErr</div>
+            }
+            @if (!string.IsNullOrEmpty(FaceMsg))
+            {
+                <div class="@(Matched ? "pp-ok" : "pp-err")">@FaceMsg</div>
+            }
+            <div class="pp-actions">
+                @if (!string.IsNullOrEmpty(CamErr))
+                {
+                    <button class="btn btn-primary" @onclick="RetryCamera" disabled="@Saving">Try again</button>
+                    <button class="btn btn-outline-secondary" @onclick="ConfirmNoPhoto" disabled="@Saving">Punch without photo</button>
+                }
+                else if (Invalid)
+                {
+                }
+                else if (Shot == null)
+                {
+                    <button class="btn btn-primary" @onclick="Snap" disabled="@(Starting || Checking || Saving)">Capture</button>
+
+                }
+                else
+                {
+                    <button class="btn btn-primary" @onclick="Confirm" disabled="@Saving">Confirm @(CaptureKind == "I" ? "Punch IN" : "Punch OUT")</button>
+                    <button class="btn btn-outline-secondary" @onclick="Retake" disabled="@Saving">Retake</button>
+                }
+                <button class="btn @(Invalid ? "btn-primary" : "btn-link")" @onclick="CloseCapture" disabled="@Saving">@(Invalid ? "Close" : "Cancel")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@inject IDA_12008O _face
+@inject IDA_12102O _photo
 @inject IAttdailyDataAccess _attdaily 
 @inject IAttpunches1DataAccess _attpunches1  
 @inject HRMvc.StartupConfig.ClientTerminalService _terminal
@@ -98,11 +158,128 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
     }
 }
 
-    async Task CPunchIn()
+    bool CaptureOpen, Starting, Saving;
+    string CaptureKind = "I";
+    string? Shot, CamErr, FaceMsg, LastSnap;
+    bool Checking, Matched, NoTemplate, PunchReview, Invalid;
+    int Fails;
+    double? FaceDist;
+    List<double[]> Samples = new();
+
+    async Task OpenCapture(string kind)
+    {
+        if (uc is null) return;
+        CaptureKind = kind; Shot = null; CamErr = null; FaceMsg = null; LastSnap = null; Matched = false; PunchReview = false; Invalid = false; FaceDist = null; Fails = 0;
+        CaptureOpen = true; Starting = true;
+        StateHasChanged();
+        await Task.Yield();
+        try
+        {
+            var empId = await _face._02EmpmasIdByNumber(uc!.OempNumber ?? "", uc.SchemaUserPis!, uc.Conn!);
+            var rows = await _face._02Templates(uc.SchemaUserPis!, uc.Conn!);
+            Samples = rows.Where(r => r.EmpmasId == empId)
+                          .Select(r => System.Text.Json.JsonSerializer.Deserialize<double[]>(r.Descriptor ?? "[]"))
+                          .Where(x => x is { Length: 128 }).Select(x => x!).ToList();
+        }
+        catch (Exception ex) { Console.Error.WriteLine("12102 face samples failed: " + ex); Samples = new(); }
+        NoTemplate = Samples.Count == 0;
+        await StartCamera();
+    }
+
+    async Task StartCamera()
+    {
+        Starting = true; CamErr = null;
+        StateHasChanged();
+        await Task.Delay(50);
+        CamErr = await JS.InvokeAsync<string>("PunchPhoto.start", "ppVideo");
+        Starting = false;
+        StateHasChanged();
+    }
+
+    async Task RetryCamera() => await StartCamera();
+
+    async Task Snap()
+    {
+        var data = await JS.InvokeAsync<string>("PunchPhoto.snap", "ppVideo");
+        if (string.IsNullOrEmpty(data)) { CamErr = "The camera did not give an image. Try again."; return; }
+        FaceMsg = null;
+        if (NoTemplate)
+        {
+            PunchReview = true; Matched = true;
+            FaceMsg = "No face is enrolled for you yet. Your punch will be marked for review.";
+        }
+        else
+        {
+            Checking = true;
+            StateHasChanged();
+            try
+            {
+                using var d = JsonDocument.Parse(await JS.InvokeAsync<string>("FacePunch.verify", "ppVideo", Samples));
+                var root = d.RootElement;
+                if (!root.GetProperty("ok").GetBoolean()) { FaceMsg = root.GetProperty("msg").GetString(); LastSnap = data; Fails++; Checking = false; return; }
+                FaceDist = root.GetProperty("dist").GetDouble();
+                if (!root.GetProperty("match").GetBoolean())
+                {
+                    Invalid = true; Checking = false;
+                    FaceMsg = "Invalid punch. Face does not match.";
+                    await JS.InvokeVoidAsync("PunchPhoto.stop");
+                    return;
+                }
+                Matched = true; FaceMsg = "Face matched.";
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine("12102 face check failed: " + ex);
+                FaceMsg = "Unable to check the face. Try again."; LastSnap = data; Fails++; Checking = false; return;
+            }
+            Checking = false;
+        }
+        Shot = data;
+        await JS.InvokeVoidAsync("PunchPhoto.stop");
+    }
+
+    async Task Retake()
+    {
+        Shot = null; FaceMsg = null; Matched = false;
+        StateHasChanged();
+        await StartCamera();
+    }
+
+    async Task CloseCapture()
+    {
+        try { await JS.InvokeVoidAsync("PunchPhoto.stop"); } catch { }
+        CaptureOpen = false; Shot = null; CamErr = null;
+    }
+
+    async Task Confirm()
+    {
+        if (Saving || string.IsNullOrEmpty(Shot)) return;
+        Saving = true;
+        try
+        {
+            var photo = Convert.FromBase64String(Shot.Substring(Shot.IndexOf(',') + 1));
+            if (CaptureKind == "I") await CPunchIn(photo); else await CPunchOut(photo);
+        }
+        finally { Saving = false; }
+    }
+
+    async Task ConfirmNoPhoto()
+    {
+        if (Saving) return;
+        Saving = true;
+        try
+        {
+            if (CaptureKind == "I") await CPunchIn(null); else await CPunchOut(null);
+        }
+        finally { Saving = false; }
+    }
+
+    async Task CPunchIn(byte[]? photo)
     {
         if (uc is null) return;
 
-        string?         dayName     = DateTime.Now.DayOfWeek.ToString();
+        var             now         = DateTime.Now;
+        string?         dayName     = now.DayOfWeek.ToString();
         int?             dayNo       = MsdsDataAccess.GetDayNo(dayName);
         
         //--- Attendance Daily --------------
@@ -112,7 +289,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             Empnumber   = uc?.OempNumber ?? "-", 
             Punchdate   = DateTime.Now.Date, 
             Dayno       = dayNo, 
-            Timein      = DateTime.Now,
+            Timein      = now,
             Timeint     = pSchedule.HrsLenght, 
             Dutytypeid  = pSchedule.DutyType == "R" ? 1 : 2, 
             Inbyid = uc?.UserId ?? 0,
@@ -130,7 +307,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         Attpunches1Model? ap1 = new Attpunches1Model(){
             EmpmasId        = uc?.UserId ?? 0,
             DayNo           = dayNo, 
-            PunchInDate     = DateTime.Now,
+            PunchInDate     = now,
             PunchT          = pSchedule.InTime, 
             SchedDuration   = pSchedule.HrsLenght, 
             DutyTypeId      = pSchedule.DutyType == "R" ? 1 : 2,
@@ -142,10 +319,13 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         }; 
 
         var res = await _attpunches1._01(ap1, uc.SchemaUserPis!, uc.Conn!);
+        if (photo != null) await _photo._01Photo(uc.SchemaUserPis, uc?.UserId ?? 0, now, "I", photo, uc.Conn);
+        if (FaceDist != null) await _photo._03FaceDist(uc.SchemaUserPis, uc?.UserId ?? 0, now, "I", FaceDist, uc.Conn);
+        if (photo == null || PunchReview) await _photo._03ForReview(uc.SchemaUserPis, uc?.UserId ?? 0, now, uc.Conn);
         NavigationManager.NavigateTo(NavigationManager.Uri, true);    
     }
 
-    async Task CPunchOut()
+    async Task CPunchOut(byte[]? photo)
     {
         if (uc is null) return;
         if (Attpunches1_Current == null) return;
@@ -204,6 +384,9 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             Status          = "L"
         }; 
         var res = await _attpunches1._03s(ap1, uc.SchemaUserPis??"-", uc.Conn);
+        if (photo != null) await _photo._01Photo(uc.SchemaUserPis, uc?.UserId ?? 0, Attpunches1_Current.PunchInDate, "O", photo, uc.Conn);
+        if (FaceDist != null) await _photo._03FaceDist(uc.SchemaUserPis, uc?.UserId ?? 0, Attpunches1_Current.PunchInDate, "O", FaceDist, uc.Conn);
+        if (photo == null || PunchReview) await _photo._03ForReview(uc.SchemaUserPis, uc?.UserId ?? 0, Attpunches1_Current.PunchInDate, uc.Conn);
 
         NavigationManager.NavigateTo(NavigationManager.Uri, true);
         
