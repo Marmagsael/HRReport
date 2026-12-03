@@ -238,6 +238,13 @@ public static class ApiExt
         builder.Services.AddScoped<IOPisUsrDataAccess, OPisUsrDataAccess>();
         builder.Services.AddScoped<IOInsuranceDataAccess, OInsuranceDataAccess>();
         builder.Services.AddScoped<IOAreaDataAccess, OAreaDataAccess>();
+        builder.Services.AddScoped<IOEquipmentCategoryDataAccess, OEquipmentCategoryDataAccess>();
+        builder.Services.AddScoped<IOEquipmentTypeDataAccess, OEquipmentTypeDataAccess>();
+        builder.Services.AddScoped<IOEquipmentKindDataAccess, OEquipmentKindDataAccess>();
+        builder.Services.AddScoped<IOEquipmentMakeDataAccess, OEquipmentMakeDataAccess>();
+        builder.Services.AddScoped<IOEquipmentModelDataAccess, OEquipmentModelDataAccess>();
+        builder.Services.AddScoped<IOEquipmentConditionDataAccess, OEquipmentConditionDataAccess>();
+        builder.Services.AddScoped<IOEquipmentStatusDataAccess, OEquipmentStatusDataAccess>();
         builder.Services.AddScoped<IOLevtblDataAccess, OLevtblDataAccess>();
         builder.Services.AddScoped<IODevdataDataAccess, ODevdataDataAccess>();
         builder.Services.AddScoped<IOPenaltyDataAccess, OPenaltyDataAccess>();

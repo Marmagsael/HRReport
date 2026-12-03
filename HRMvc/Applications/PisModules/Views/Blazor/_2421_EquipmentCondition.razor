@@ -1,0 +1,169 @@
+@using HRMvc.Applications._00GeneralComponents
+@using HRMvc.Applications.PisModules.Vars
+@using HRMvc.Applications.PisModules.Views.Blazor._2421
+@using HRApiLibrary.DataAccess._10_Pis.OPis
+
+@inject IOEquipmentConditionDataAccess _da
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
+@inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
+
+<TelerikRootComponent>
+
+    <TelerikNotification @ref="@NotificationRef"
+                         HorizontalPosition="@NotificationHorizontalPosition.Right"
+                         VerticalPosition="@NotificationVerticalPosition.Top"
+                         AnimationType="@AnimationType.SlideLeft" />
+
+
+    <CascadingValue Value="@Uc">
+    <CascadingValue Value="@v">
+        <CascadingValue Value="@rv">
+            <CascadingValue Value="@NotificationRef">
+
+                <_00BT_FullW HdrCaption="Equipment Condition">
+
+                    <Details>
+
+
+                        @*--- REPORT ---*@
+                        <_02BTRep Rv="rv" ChildAction="ChildAction" />
+
+
+                        <div class="p-2 flex-grow-1 overflow-hidden position-relative">
+
+                            @*--- TELERIK LOADER (centered on the form, not the screen) ---*@
+                            <TelerikLoaderContainer Visible="@v.IsLoading"
+                                                    LoaderType="@LoaderType.ConvergingSpinner" />
+
+
+                            @*--- ENTRY ---*@
+                            @if (v.ShowEntryModal == true)
+                            {
+                                <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowEntryModal = false" ModalWidth="60vh">
+                                    <Content>
+                                        <_2421_EquipmentConditionEntry ChildAction="ChildAction" />
+                                    </Content>
+                                </_00Modal>
+                            }
+
+
+                            @*---  GRID ---*@
+                            <_2421_EquipmentConditionList ChildAction="ChildAction" />
+
+                        </div>
+                    </Details>
+
+                </_00BT_FullW>
+
+            </CascadingValue>
+        </CascadingValue>
+    </CascadingValue>
+    </CascadingValue>
+
+</TelerikRootComponent>
+
+
+@code {
+    [Parameter]
+    public UserClaimsModel Uc { get; set; } = new();
+
+    private V2421Model v = new();
+
+    V00_RepVars rv = new();
+
+    private TelerikNotification? NotificationRef;
+
+
+    // load after the first interactive render (does not run during prerender), so the loader shows first
+    // (V2421Model starts with IsLoading = true)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            if (Uc?.Conn == null || Uc.OpisDb == null)
+            {
+                v.UcLoaded = false;
+                NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+            v.UcLoaded = true;
+
+            v.OPisdb = Uc.OpisDb;
+            v.Conn   = Uc.Conn;
+
+            await _02LoadItems();
+
+            // Report ---------
+            InitializeReport();
+            await _02LoadCompanyInfo();
+        }
+        finally
+        {
+            v.IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+
+    private async Task _02LoadItems()
+    {
+        try
+        {
+            v.Items = await _da._02(v.OPisdb, v.Conn);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load equipment condition records.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+
+    private void InitializeReport()
+    {
+        rv.MCaption = "Equipment Condition Listing";
+        rv.RefreshToken = 24210000;
+        rv.ReportParams = new()
+        {
+            ["CoName"] = "-",
+            ["CoAddress"] = "-",
+            ["ReportTitle"] = "",
+            ["RunDate"] = DateTime.Now
+        };
+    }
+
+    // same source as the PIS reports : company info (Coinfo), then RCoInfo
+    private async Task _02LoadCompanyInfo()
+    {
+        try
+        {
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
+
+            rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load company information.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    static string? Pick(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
+
+
+    public async Task ChildAction()
+    {
+        if (v.Action == "LoadItems") await _02LoadItems();
+
+        v.Action = string.Empty;
+        StateHasChanged();
+    }
+}

@@ -1,209 +1,67 @@
-﻿<div class="p-0">
-    <div class="card-header d-flex gap-2">
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray"
+﻿@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
+
+<div class="p-0">
+    <div class="card-header d-flex gap-2 align-items-center">
+        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                 type="button" tabindex="6" @onclick="NewEntry">
             New
         </button>
+
+        <div class="d-flex align-items-center gap-2 ms-auto">
+            <small class="text-muted pe-2 border-end">Report Format</small>
+            <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="GenerateReport">Generate</button>
+        </div>
     </div>
 
 
     <div class="p-2">
-        <div class="card p-0 mb-2">
-            <div class="card-header txt-fcolor">
-                SEARCH OPTION
-            </div>
-
-            <div class="py-2 px-3 d-flex flex-column flex-md-row gap-2">
-                <div class="col-12 col-md-4">
-
-                    @* --- Type --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Type</label>
-
-                        <div class="col-12 col-md-7 ">
-                            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                                 TextField="Code"
-                                                 ValueField="Name"
-                                                 @bind-Value="@V.OEmpStatus.Code"
-                                                 DefaultText="Select an item..."
-                                                 Filterable="true"
-                                                 TabIndex="1">
-                                <DropDownListSettings>
-                                    <DropDownListPopupSettings Height="auto" />
-                                </DropDownListSettings>
-                            </TelerikDropDownList>
-                        </div>
-                    </div>
-
-                    @* --- Make --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Make</label>
-
-                        <div class="col-12 col-md-7">
-                            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                                 TextField="Code"
-                                                 ValueField="Name"
-                                                 @bind-Value="@V.OEmpStatus.Code"
-                                                 DefaultText="Select an item..."
-                                                 Filterable="true"
-                                                 TabIndex="1">
-                                <DropDownListSettings>
-                                    <DropDownListPopupSettings Height="auto" />
-                                </DropDownListSettings>
-                            </TelerikDropDownList>
-                        </div>
-                    </div>
-
-                    @* --- Model --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Model</label>
-
-                        <div class="col-12 col-md-7 ">
-                            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                                 TextField="Code"
-                                                 ValueField="Name"
-                                                 @bind-Value="@V.OEmpStatus.Code"
-                                                 DefaultText="Select an item..."
-                                                 Filterable="true"
-                                                 TabIndex="1">
-                                <DropDownListSettings>
-                                    <DropDownListPopupSettings Height="auto" />
-                                </DropDownListSettings>
-                            </TelerikDropDownList>
-                        </div>
-                    </div>
-
-                    @* --- Caliber --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Caliber</label>
-
-                        <div class="col-12 col-md-7">
-                            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                                 TextField="Code"
-                                                 ValueField="Name"
-                                                 @bind-Value="@V.OEmpStatus.Code"
-                                                 DefaultText="Select an item..."
-                                                 Filterable="true"
-                                                 TabIndex="1">
-                                <DropDownListSettings>
-                                    <DropDownListPopupSettings Height="auto" />
-                                </DropDownListSettings>
-                            </TelerikDropDownList>
-                        </div>
-                    </div>
-
-                </div>
-           
-                <div class="col-12 col-md-8">
-                    @* --- SERIAL NUMBER --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Serial No.</label>
-
-                        <div class="col-12 col-md-4">
-                            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                                            TabIndex="2"
->
-                            </TelerikTextBox>
-                        </div>
-                    </div>
-
-                    @* --- DESCRIPTION --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Description</label>
-
-                        <div class="col-12 col-md-7">
-                            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                                            TabIndex="2"
->
-                            </TelerikTextBox>
-                        </div>
-                    </div>
-
-                    @* --- LICENSE NUMBER --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Lic. No.</label>
-
-                        <div class="col-12 col-md-4">
-                            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                                            TabIndex="2"
->
-                            </TelerikTextBox>
-                        </div>
-                    </div>
-
-                    @* --- TMP LICENSE NUMBER --- *@
-                    <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-100p">Tmp. Lic. No.</label>
-
-                        <div class="col-12 col-md-4">
-                            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                                            TabIndex="2"
->
-                            </TelerikTextBox>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        @* --- SEARCH : Type --- *@
+        <div class="card py-2 px-3 mb-2 d-flex flex-row align-items-center gap-2">
+            <small class="txt-fcolor pe-2 border-end">SEARCH</small>
+            <label class="fw-normal">Type</label>
+            <TelerikDropDownList Data="@V.Types"
+                                 TextField="Name"
+                                 ValueField="Code"
+                                 @bind-Value="@V.SrchType"
+                                 DefaultText="All types"
+                                 Filterable="true"
+                                 Width="250px"
+                                 TabIndex="1">
+                <DropDownListSettings>
+                    <DropDownListPopupSettings Height="auto" />
+                </DropDownListSettings>
+            </TelerikDropDownList>
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="Search">Search</button>
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" @onclick="ClearSearch">Clear</button>
         </div>
 
-        <TelerikGrid TItem="OClientModel"
+        <TelerikGrid TItem="E2403Row"
+                     Data="@Shown"
                      SelectionMode="@GridSelectionMode.Single"
                      Navigable="true"
                      Pageable="true"
                      @bind-PageSize="@PageSize"
                      Sortable="true"
                      FilterMode="@GridFilterMode.FilterMenu"
-                     Height="calc(100vh - 45vh)">
+                     Height="calc(100vh - 260px)">
 
             <GridSettings>
                 <GridPagerSettings PageSizes="@PageSizes" />
             </GridSettings>
 
             <GridColumns>
-                @* --- MODEL --- *@
-                <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                            Title="Model"
-                            Width="80px" />
-
-                @* --- MAKE --- *@
-                <GridColumn Field="@nameof(OClientModel.Status)"
-                            Title="Make"
-                            Width="80px"
-                            HeaderClass="text-center" />
-
-                @* --- CALIBER --- *@
-                <GridColumn Field="@nameof(OClientModel.Status)"
-                            Title="Caliber"
-                            Width="80px"
-                            HeaderClass="text-center" />
-
-                @* --- DESCRIPTION --- *@
-                <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                            Title="Description"
-                            Width="200px" />
-
-                @* --- SERIAL --- *@
-                <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                            Title="Serial No."
-                            Width="80px" />
-
-                @* --- STATUS --- *@
-                <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                            Title="Status"
-                            Width="80px" />
-
-                @* --- DEPLOYMENT --- *@
-                <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                            Title="Deployment"
-                            Width="80px" />
+                <GridColumn Field="@nameof(E2403Row.EquipCode)"   Title="Code"        Width="90px" />
+                <GridColumn Field="@nameof(E2403Row.Description)" Title="Description" Width="200px" />
+                <GridColumn Field="@nameof(E2403Row.Category)"    Title="Category"    Width="100px" />
+                <GridColumn Field="@nameof(E2403Row.Type)"        Title="Type"        Width="100px" />
+                <GridColumn Field="@nameof(E2403Row.Kind)"        Title="Kind"        Width="90px" />
+                <GridColumn Field="@nameof(E2403Row.Make)"        Title="Make"        Width="90px" />
+                <GridColumn Field="@nameof(E2403Row.Model)"       Title="Model"       Width="90px" />
+                <GridColumn Field="@nameof(E2403Row.Condition)"   Title="Condition"   Width="90px" />
+                <GridColumn Field="@nameof(E2403Row.Status)"      Title="Status"      Width="90px" />
             </GridColumns>
 
             <NoDataTemplate>
@@ -254,8 +112,68 @@
 
     private async Task NewEntry()
     {
-        V.ModalCaption = "Inventory Entry";
+        V.ModalCaption = "Add Equipment";
+        V.Entry = new();
         V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+
+    // -- Search : Type ------------------------------------------------------------------------
+    string? appliedType;
+
+    // the grid and the report show the records of the searched type
+    List<E2403Row> Shown => string.IsNullOrEmpty(appliedType)
+        ? V.Equipments
+        : V.Equipments.Where(x => x.Type == appliedType).ToList();
+
+    void Search() => appliedType = V.SrchType;
+
+    void ClearSearch() => appliedType = V.SrchType = null;
+
+    // -- Report : J_2403_EQ.trdp --------------------------------------------------------------
+    byte[]? companyLogo;
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+
+    private async Task GenerateReport()
+    {
+        if (!Shown.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+
+        V.IsLoading = true;
+        V.Action    = "";
+        await ChildAction.InvokeAsync();
+        await Task.Yield();
+
+        try
+        {
+            companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
+            var rows = Shown;
+            foreach (var r in rows) r.Logo = companyLogo;
+
+            Rv.ReportData = rows.OrderBy(x => x.Type).ThenBy(x => x.Model).ToList();
+            Rv.ReportParams["ReportTitle"] = "Inventory Listing";
+            Rv.ReportParams["RunDate"]     = DateTime.Now;
+            Rv.RelativePath   = "Reports/_01Pis/J_2403_EQ.trdp";
+            Rv.SelectedFormat = "PDF";
+            Rv.RefreshToken   = (Rv.RefreshToken ?? 0) + 1;
+
+            // Excel downloads the file; PDF opens the report window
+            if (outputFormat == "Excel")
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX",
+                    $"Inventory_Listing_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+            else
+                Rv.ShowModal = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to generate the report.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            V.IsLoading = false;
+        }
+
         await ChildAction.InvokeAsync();
     }
 

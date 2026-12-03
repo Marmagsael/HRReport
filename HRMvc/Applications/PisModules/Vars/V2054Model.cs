@@ -14,6 +14,13 @@ namespace HRMvc.Applications.PisModules.Vars
 
         public string?      Action                          { get; set; } = string.Empty;
         public bool         IsLoading                       { get; set; } = true;
+
+        // Report Format on the insurance list toolbar (PDF opens the viewer, Excel downloads)
+        public string       OutputFormat                    { get; set; } = "PDF";
+        public List<string> OutputFormats                   { get; set; } = ["PDF", "Excel"];
+
+        // Report Format in the Insurance Assignment window
+        public string       AssignOutputFormat              { get; set; } = "PDF";
         public bool?        UcLoaded                        { get; set; } = false;
 
 

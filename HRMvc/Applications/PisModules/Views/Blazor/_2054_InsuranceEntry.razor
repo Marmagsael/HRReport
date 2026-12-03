@@ -7,6 +7,8 @@
 @inject IOCoinfoDataAccess _coinfo
 @inject IRCoInfoDataAccess _rcoinfo
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
 
 
 @* Cascading values must wrap TelerikRootComponent: TelerikWindow content is rendered
@@ -87,10 +89,7 @@
     private _2054_InsuranceList InsuranceGridRef;
 
 
-    // Data is loaded in OnAfterRenderAsync (not OnInitializedAsync) because OnAfterRenderAsync
-    // does not run during prerendering. The prerendered HTML is sent right away with the loader
-    // visible (v.IsLoading defaults to true), and the data is fetched only once, after the
-    // interactive circuit connects. NotificationRef is also available by then.
+   
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
@@ -209,7 +208,17 @@
         // Print buttons (Insurance list toolbar / Insurance Assignment modal)
         if (action == "PrintInsuranceList")       await PrintInsuranceList();
         if (action == "PrintInsuranceAssignment") await PrintInsuranceAssignment();
+
+        // the PDF preview of the assignment report was closed : bring the Insurance Assignment window back
+        if (reopenAssignment && !rv.ShowModal)
+        {
+            reopenAssignment               = false;
+            v.ShowInsuranceAssignmentModal = true;
+        }
     }
+
+    // the preview sits under the Telerik window, so the window is hidden while the PDF is shown
+    bool reopenAssignment;
 
 
     // Insurance Listing report: all insurances grouped by type
@@ -239,7 +248,7 @@
             v.IsLoading = true;
             foreach (var r in rows) r.Logo = CompanyLogo;
 
-            ShowReport("Reports/_01Pis/J_2054_IL.trdp", "Insurance Listing", rows);
+            await ShowReport("Reports/_01Pis/J_2054_IL.trdp", "Insurance Listing", rows, v.OutputFormat);
         }
         catch (Exception ex)
         {
@@ -286,9 +295,15 @@
             }
 
             foreach (var r in rows) r.Logo = CompanyLogo;
-            v.ShowInsuranceAssignmentModal = false;
 
-            ShowReport("Reports/_01Pis/J_2054_IA.trdp", "Insurance Assignment", rows);
+            // Excel downloads and keeps the window open; PDF hides it until the preview is closed
+            if (v.AssignOutputFormat != "Excel")
+            {
+                v.ShowInsuranceAssignmentModal = false;
+                reopenAssignment               = true;
+            }
+
+            await ShowReport("Reports/_01Pis/J_2054_IA.trdp", "Insurance Assignment", rows, v.AssignOutputFormat);
         }
         catch (Exception ex)
         {
@@ -302,7 +317,8 @@
     }
 
 
-    private void ShowReport(string relativePath, string title, IEnumerable<object> rows)
+    // format "Excel" downloads the file; anything else opens the report viewer (PDF)
+    private async Task ShowReport(string relativePath, string title, IEnumerable<object> rows, string format = "PDF")
     {
         rv.RelativePath               = relativePath;
         rv.ReportData                 = rows;
@@ -310,6 +326,14 @@
         rv.ReportParams["ReportTitle"] = title;
         rv.ReportParams["RunDate"]     = DateTime.Now;
         rv.SelectedFormat             = "PDF";
+
+        if (format == "Excel")
+        {
+            await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, relativePath, rows, rv.ReportParams, "XLSX",
+                $"{title.Replace(' ', '_')}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+            return;
+        }
+
         rv.RefreshToken               = (rv.RefreshToken ?? 0) + 1;   // both reports share the viewer, so force a refresh
         rv.ShowModal                  = true;
     }

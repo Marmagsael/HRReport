@@ -1,21 +1,38 @@
 @using HRMvc.Applications.PisReport.Vars
 
-<div class="card p-0 h-100">
-    <div class="card-header txt-fcolor py-1">Assignment History</div>
-    <TelerikGrid TItem="R2209Assignment"
-                 Data="@V.Assignments"
+@* one grid like the FoxPro screen : the assignment on the left, the recall / RTU beside it *@
+<div class="card p-0 mb-2">
+    <TelerikGrid TItem="R2209History"
+                 Data="@V.Histories"
                  Resizable="true"
                  Sortable="true"
                  Navigable="true"
                  Size="@ThemeConstants.Grid.Size.Small"
                  Height="280px">
         <GridColumns>
-            <GridColumn Field="@nameof(R2209Assignment.ClName)"    Title="Client Name" />
-            <GridColumn Field="@nameof(R2209Assignment.ControlNo)" Title="Control No." Width="110px" />
-            <GridColumn Field="@nameof(R2209Assignment.Date)"      Title="Date"        Width="100px" DisplayFormat="{0:MM/dd/yyyy}" />
+
+            @* --- ASSIGNMENT HISTORY --- *@
+            <GridColumn Title="Assignment History" HeaderClass="txt-fcolor">
+                <Columns>
+                    <GridColumn Field="@nameof(R2209History.ClName)"       Title="Client Name" Width="220px" />
+                    <GridColumn Field="@nameof(R2209History.AsgControlNo)" Title="Control No." Width="110px" />
+                    <GridColumn Field="@nameof(R2209History.AsgDate)"      Title="Date"        Width="100px" DisplayFormat="{0:MM/dd/yyyy}" />
+                </Columns>
+            </GridColumn>
+
+            @* --- RECALL / RTU HISTORY --- *@
+            <GridColumn Title="Recall / RTU History" HeaderClass="txt-fcolor">
+                <Columns>
+                    <GridColumn Field="@nameof(R2209History.RecControlNo)" Title="Control No."    Width="110px" />
+                    <GridColumn Field="@nameof(R2209History.RecDate)"      Title="Date"           Width="100px" DisplayFormat="{0:MM/dd/yyyy}" />
+                    <GridColumn Field="@nameof(R2209History.ReportOn)"     Title="Report on Date" Width="120px" DisplayFormat="{0:MM/dd/yyyy}" />
+                    <GridColumn Field="@nameof(R2209History.Reason)"       Title="Reason"         Width="220px" />
+                </Columns>
+            </GridColumn>
+
         </GridColumns>
         <NoDataTemplate>
-            <div class="text-center text-secondary p-3">No assignment history.</div>
+            <div class="text-center text-secondary p-3">No assignment or recall / RTU history.</div>
         </NoDataTemplate>
     </TelerikGrid>
 </div>
