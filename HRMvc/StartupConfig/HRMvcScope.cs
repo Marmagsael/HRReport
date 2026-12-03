@@ -99,6 +99,7 @@ public static class HRMvcScope
         services.AddScoped<IDA_2307O, DA_2307O>();
         services.AddScoped<HRApiLibrary.Modules._102O.IDA_102O, HRApiLibrary.Modules._102O.DA_102O>();
         services.AddScoped<HRApiLibrary.Modules._2052O.IDA_2052O, HRApiLibrary.Modules._2052O.DA_2052O>();
+        services.AddScoped<HRApiLibrary.Modules._12102O.IDA_12102O, HRApiLibrary.Modules._12102O.DA_12102O>();
         services.AddScoped<HRApiLibrary.Modules._12111O.IDA_12111O, HRApiLibrary.Modules._12111O.DA_12111O>();
         services.AddScoped<HRApiLibrary.Modules._2213O.IDA_2213O, HRApiLibrary.Modules._2213O.DA_2213O>();
         services.AddScoped<IDA_2303O, DA_2303O>();

@@ -155,6 +155,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         await _01AttenanceDaily(schema, connName);
         await _01AttenanceMonthly(schema, connName);
         await _01EmpDtr(schema, connName);
+        await _01AttPunchPhotos(schema, connName);
         await _01EmpMovement(schema, connName);
         await _01Companies(schema, connName);
         await _01Deviation(schema, connName);
@@ -643,6 +644,17 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         await _sql.ExecuteCmd(sql, new { });
     }
     
+
+    public async Task _01AttPunchPhotos(string? schema, string? connName)
+    {
+        await _sql.ExecuteCmd(@$"CREATE TABLE if not exists {schema}.AttPunchPhotos (
+                            EmpmasId        INTEGER     UNSIGNED NOT NULL,
+                            PunchInDate     DATETIME    NOT NULL,
+                            Kind            CHAR(1)     NOT NULL,
+                            Photo           MEDIUMBLOB  NULL,
+                            CapturedAt      DATETIME    NULL,
+                        PRIMARY KEY (EmpmasId, PunchInDate, Kind)) ENGINE=InnoDB DEFAULT CHARSET=latin1;", new { }, connName);
+    }
 
     public async Task _01EmpDtr(string? schema, string? connName)
     {
