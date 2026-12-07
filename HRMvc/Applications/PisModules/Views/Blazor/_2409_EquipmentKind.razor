@@ -1,9 +1,10 @@
-@using HRMvc.Applications._00GeneralComponents
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.OPis
 @using HRMvc.Applications.PisModules.Vars
 @using HRMvc.Applications.PisModules.Views.Blazor._2409
-@using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRMvc.Applications._00GeneralComponents
 
-@inject IOEquipmentKindDataAccess _da
+@inject IEquipkindDataAccess _da
 @inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
 @inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 
@@ -82,7 +83,7 @@
 
         try
         {
-            if (Uc?.Conn == null || Uc.OpisDb == null)
+            if (Uc?.Conn == null || Uc.SchemaUserPis == null)
             {
                 v.UcLoaded = false;
                 NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
@@ -90,7 +91,7 @@
             }
             v.UcLoaded = true;
 
-            v.OPisdb = Uc.OpisDb;
+            v.Pisdb = Uc.SchemaUserPis;
             v.Conn   = Uc.Conn;
 
             await _02LoadItems();
@@ -111,7 +112,7 @@
     {
         try
         {
-            v.Items = await _da._02(v.OPisdb, v.Conn);
+            v.EquipKinds = await _da._02(v.Pisdb, v.Conn);
         }
         catch (Exception ex)
         {

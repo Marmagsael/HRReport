@@ -1,17 +1,18 @@
-﻿@using HRMvc.Applications.PisModules.Vars
-@using HRMvc.Applications.PisModules.Views.Blazor._2403
+﻿@using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._20_Pay.Interface
+@using HRMvc.Applications.PisModules.Vars
+@using HRMvc.Applications.PisModules.Views.Blazor._2403
 
 @inject ISettingsDataAccess _settings;
 @inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
 @inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
-@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEquipmentCategoryDataAccess _category
-@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEquipmentTypeDataAccess _type
-@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEquipmentKindDataAccess _kind
-@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEquipmentMakeDataAccess _make
-@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEquipmentModelDataAccess _model
-@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEquipmentConditionDataAccess _condition
-@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEquipmentStatusDataAccess _status
+@inject IEquipcategoryDataAccess _category
+@inject IEquiptypeDataAccess _type
+@inject IEquipkindDataAccess _kind
+@inject IEquipmakeDataAccess _make
+@inject IEquipmodelDataAccess _model
+@inject IEquipconditionDataAccess _condition
+@inject IEquipstatusDataAccess _status
 
 <TelerikRootComponent>
 
@@ -101,7 +102,7 @@
     {
         try
         {
-            string? s = Uc.OpisDb, c = Uc.Conn;
+            string? s = Uc.SchemaUserPis, c = Uc.Conn;
             v.Categories = WithNA((await _category._02(s, c)).Select(x => (x.Code, x.Name)));
             v.Types      = WithNA((await _type._02(s, c)).Select(x => (x.Code, x.Name)));
             v.Kinds      = (await _kind._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();

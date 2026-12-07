@@ -1,10 +1,10 @@
-using HRApiLibrary.Models._10_Pis.OPis;
+using HRApiLibrary.Models._10_Pis;
 
 namespace HRMvc.Applications.PisModules.Vars
 {
     public class V2410Model
     {
-        public string?      OPisdb          { get; set; } = string.Empty;
+        public string?      Pisdb          { get; set; } = string.Empty;
         public string?      Conn            { get; set; } = string.Empty;
 
         public string?      Action          { get; set; } = string.Empty;
@@ -18,7 +18,7 @@ namespace HRMvc.Applications.PisModules.Vars
         public string?      CodeErrorMsg        { get; set; } = string.Empty;
         public string?      DescriptionErrorMsg { get; set; } = string.Empty;
 
-        public OEquipmentMakeModel          Entry   { get; set; } = new();
-        public List<OEquipmentMakeModel>    Items   { get; set; } = new();
+        public EquipmakeModel          EquipMake   { get; set; } = new();
+        public List<EquipmakeModel>    EquipMakes   { get; set; } = new();
     }
 }

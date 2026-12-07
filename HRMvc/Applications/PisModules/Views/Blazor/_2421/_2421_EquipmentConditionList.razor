@@ -1,13 +1,15 @@
-@using HRApiLibrary.Models._10_Pis.OPis
+@using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IOEquipmentConditionDataAccess _da
+@inject IEquipconditionDataAccess _da
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IJSRuntime _js
 @inject IWebHostEnvironment _env
 
-<TelerikGrid TItem="OEquipmentConditionModel"
-             Data="@V.Items"
+<TelerikGrid TItem="EquipconditionModel"
+             Data="@V.EquipConditions"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
              Pageable="true"
@@ -22,12 +24,12 @@
 
     @* --- ADD BUTTON --- *@
     <GridToolBarTemplate>
-        <div class="d-flex justify-content-between align-items-center w-100">
+        <div class="d-flex justify-content-between align-EquipConditions-center w-100">
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
                 Add Equipment Condition
             </button>
 
-            <div class="d-flex align-items-center gap-2 ms-auto">
+            <div class="d-flex align-EquipConditions-center gap-2 ms-auto">
                 <small class="text-muted pe-2 border-end">Report Format</small>
                 <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
                 <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="GenerateReport">Generate</button>
@@ -38,12 +40,12 @@
     <GridColumns>
 
         @* --- Code --- *@
-        <GridColumn Field="@nameof(OEquipmentConditionModel.Code)"
+        <GridColumn Field="@nameof(EquipconditionModel.Code)"
                     Title="Code"
                     Width="80px" />
 
         @* --- Name --- *@
-        <GridColumn Field="@nameof(OEquipmentConditionModel.Name)"
+        <GridColumn Field="@nameof(EquipconditionModel.Name)"
                     Title="Description"
                     Width="200px" />
 
@@ -55,7 +57,7 @@
             <Template Context="item">
 
                 @{
-                    var rec = (OEquipmentConditionModel)item;
+                    var rec = (EquipconditionModel)item;
                 }
 
                 <div class="d-flex justify-content-center gap-2">
@@ -115,30 +117,30 @@
     {
         V.ModalCaption   = "Add Equipment Condition";
         V.IsEdit         = false;
-        V.Entry          = new();
+        V.EquipCondition          = new();
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task EditEntry(OEquipmentConditionModel item)
+    private async Task EditEntry(EquipconditionModel item)
     {
         V.ModalCaption   = "Edit Equipment Condition";
         V.IsEdit         = true;
-        V.Entry          = new OEquipmentConditionModel { Code = item.Code, Name = item.Name };
+        V.EquipCondition          = new EquipconditionModel { Id = item.Id, Code = item.Code, Name = item.Name };
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task DeleteEntry(OEquipmentConditionModel item)
+    private async Task DeleteEntry(EquipconditionModel item)
     {
         if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Equipment Condition Deletion")) return;
 
         try
         {
-            await _da._04(item.Code, Uc.OpisDb, Uc.Conn);
-            V.Items = V.Items.Where(x => x.Code != item.Code).ToList();
+            await _da._04(item.Id, V.Pisdb, V.Conn);
+           V.EquipConditions =V.EquipConditions.Where(x => x.Id != item.Id).ToList();
             NotificationRef?.Show("Equipment condition deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)
@@ -156,11 +158,11 @@
     List<string> outputFormats = ["PDF", "Excel"];
 
     // a report row : the record plus the company logo (=Fields.Logo)
-    public class ReportRow : OEquipmentConditionModel { public byte[]? Logo { get; set; } }
+    public class ReportRow : EquipconditionModel { public byte[]? Logo { get; set; } }
 
     private async Task GenerateReport()
     {
-        if (!V.Items.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+        if (!V.EquipConditions.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
 
         V.IsLoading = true;
         V.Action    = "";
@@ -172,7 +174,7 @@
             Rv.RelativePath = "";
             // the report reads the company logo from each row (=Fields.Logo), loaded once
             companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
-            Rv.ReportData = V.Items.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
+            Rv.ReportData =V.EquipConditions.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
 
             Rv.ReportParams["ReportTitle"] = "Equipment Condition Listing";
             Rv.ReportParams["RunDate"]     = DateTime.Now;

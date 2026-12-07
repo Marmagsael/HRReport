@@ -1,12 +1,14 @@
-@using HRApiLibrary.Models._10_Pis.OPis
+@using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IOEquipmentCategoryDataAccess _da
+@inject IEquipcategoryDataAccess _da
 
 
 <div style="max-height:60vh">
 
-    <EditForm Model="@V.Entry"
+    <EditForm Model="@V.EquipCategory"
               OnValidSubmit="@SaveRecord"
               class="h-100 d-flex flex-column">
 
@@ -33,7 +35,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.Entry.Code"
+                    <TelerikTextBox @bind-Value="@V.EquipCategory.Code"
                                     Enabled="@(!V.IsEdit)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -60,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.Entry.Name"
+                    <TelerikTextBox @bind-Value="@V.EquipCategory.Name"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -102,13 +104,13 @@
         ResetErrorMessage();
         if (!IsFormValid()) return;
 
-        var code = V.Entry.Code!.Trim().ToUpper();
-        var name = V.Entry.Name!.Trim();
+        var code = V.EquipCategory.Code!.Trim().ToUpper();
+        var name = V.EquipCategory.Name!.Trim();
 
         try
         {
             // Validate if code and description already exist (the record being edited does not count)
-            var existingRecord = await _da._02ByCodeOrName(code, name, V.OPisdb, V.Conn);
+            var existingRecord = await _da._02ByCodeOrName(code, name, V.Pisdb, V.Conn);
 
             if (existingRecord.Any())
             {
@@ -127,23 +129,23 @@
             return;
         }
 
-        var rec = new OEquipmentCategoryModel { Code = code, Name = name };
+        var rec = new EquipcategoryModel { Id = V.EquipCategory.Id, Code = code, Name = name };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(OEquipmentCategoryModel rec)
+    private async Task _01InsertRecord(EquipcategoryModel rec)
     {
         saving = true;
         try
         {
-            await _da._01(rec, V.OPisdb, V.Conn);
+            rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
 
             // the form stays open and clears, ready for the next record
-            V.Items.Insert(0, rec);
-            V.Items = V.Items.ToList();
-            V.Entry = new OEquipmentCategoryModel();
+            V.EquipCategories.Insert(0, rec);
+            V.EquipCategories = V.EquipCategories.ToList();
+            V.EquipCategory = new EquipcategoryModel();
 
             NotificationRef?.Show("Equipment category saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
@@ -159,12 +161,12 @@
         }
     }
 
-    private async Task _03UpdateRecord(OEquipmentCategoryModel rec)
+    private async Task _03UpdateRecord(EquipcategoryModel rec)
     {
         saving = true;
         try
         {
-            await _da._03(rec, V.OPisdb, V.Conn);
+            await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
 
             V.Action = "LoadItems";
             NotificationRef?.Show("Equipment category updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
@@ -183,8 +185,8 @@
 
     private bool IsFormValid()
     {
-        if (string.IsNullOrWhiteSpace(V.Entry.Code)) V.CodeErrorMsg        = "Code is required.";
-        if (string.IsNullOrWhiteSpace(V.Entry.Name)) V.DescriptionErrorMsg = "Description is required.";
+        if (string.IsNullOrWhiteSpace(V.EquipCategory.Code)) V.CodeErrorMsg        = "Code is required.";
+        if (string.IsNullOrWhiteSpace(V.EquipCategory.Name)) V.DescriptionErrorMsg = "Description is required.";
 
         return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
     }

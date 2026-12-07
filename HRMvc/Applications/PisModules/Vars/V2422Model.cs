@@ -1,12 +1,9 @@
-using HRApiLibrary.Models._10_Pis.OPis;
+using HRApiLibrary.Models._10_Pis;
 
 namespace HRMvc.Applications.PisModules.Vars
 {
     public class V2422Model
     {
-        public string?      OPisdb          { get; set; } = string.Empty;
-        public string?      Conn            { get; set; } = string.Empty;
-
         public string?      Action          { get; set; } = string.Empty;
         public bool         IsLoading       { get; set; } = true;
         public bool?        UcLoaded        { get; set; } = false;
@@ -18,7 +15,7 @@ namespace HRMvc.Applications.PisModules.Vars
         public string?      CodeErrorMsg        { get; set; } = string.Empty;
         public string?      DescriptionErrorMsg { get; set; } = string.Empty;
 
-        public OEquipmentStatusModel          Entry   { get; set; } = new();
-        public List<OEquipmentStatusModel>    Items   { get; set; } = new();
+        public EquipstatusModel             EquipStatus   { get; set; } = new();
+        public List<EquipstatusModel>       EquipStatuses { get; set; } = new();
     }
 }

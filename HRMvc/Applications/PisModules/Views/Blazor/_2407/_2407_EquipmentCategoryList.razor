@@ -1,13 +1,15 @@
-@using HRApiLibrary.Models._10_Pis.OPis
+@using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IOEquipmentCategoryDataAccess _da
+@inject IEquipcategoryDataAccess _da
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IJSRuntime _js
 @inject IWebHostEnvironment _env
 
-<TelerikGrid TItem="OEquipmentCategoryModel"
-             Data="@V.Items"
+<TelerikGrid TItem="EquipcategoryModel"
+             Data="@V.EquipCategories"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
              Pageable="true"
@@ -38,12 +40,12 @@
     <GridColumns>
 
         @* --- Code --- *@
-        <GridColumn Field="@nameof(OEquipmentCategoryModel.Code)"
+        <GridColumn Field="@nameof(EquipcategoryModel.Code)"
                     Title="Code"
                     Width="80px" />
 
         @* --- Name --- *@
-        <GridColumn Field="@nameof(OEquipmentCategoryModel.Name)"
+        <GridColumn Field="@nameof(EquipcategoryModel.Name)"
                     Title="Description"
                     Width="200px" />
 
@@ -55,7 +57,7 @@
             <Template Context="item">
 
                 @{
-                    var rec = (OEquipmentCategoryModel)item;
+                    var rec = (EquipcategoryModel)item;
                 }
 
                 <div class="d-flex justify-content-center gap-2">
@@ -115,30 +117,30 @@
     {
         V.ModalCaption   = "Add Equipment Category";
         V.IsEdit         = false;
-        V.Entry          = new();
+        V.EquipCategory          = new();
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task EditEntry(OEquipmentCategoryModel item)
+    private async Task EditEntry(EquipcategoryModel item)
     {
         V.ModalCaption   = "Edit Equipment Category";
         V.IsEdit         = true;
-        V.Entry          = new OEquipmentCategoryModel { Code = item.Code, Name = item.Name };
+        V.EquipCategory          = new EquipcategoryModel { Id = item.Id, Code = item.Code, Name = item.Name };
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task DeleteEntry(OEquipmentCategoryModel item)
+    private async Task DeleteEntry(EquipcategoryModel item)
     {
         if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Equipment Category Deletion")) return;
 
         try
         {
-            await _da._04(item.Code, Uc.OpisDb, Uc.Conn);
-            V.Items = V.Items.Where(x => x.Code != item.Code).ToList();
+            await _da._04(item.Id, V.Pisdb, V.Conn);
+            V.EquipCategories = V.EquipCategories.Where(x => x.Id != item.Id).ToList();
             NotificationRef?.Show("Equipment category deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)
@@ -156,11 +158,11 @@
     List<string> outputFormats = ["PDF", "Excel"];
 
     // a report row : the record plus the company logo (=Fields.Logo)
-    public class ReportRow : OEquipmentCategoryModel { public byte[]? Logo { get; set; } }
+    public class ReportRow : EquipcategoryModel { public byte[]? Logo { get; set; } }
 
     private async Task GenerateReport()
     {
-        if (!V.Items.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+        if (!V.EquipCategories.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
 
         V.IsLoading = true;
         V.Action    = "";
@@ -172,7 +174,7 @@
             Rv.RelativePath = "";
             // the report reads the company logo from each row (=Fields.Logo), loaded once
             companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
-            Rv.ReportData = V.Items.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
+            Rv.ReportData = V.EquipCategories.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
 
             Rv.ReportParams["ReportTitle"] = "Equipment Category Listing";
             Rv.ReportParams["RunDate"]     = DateTime.Now;
