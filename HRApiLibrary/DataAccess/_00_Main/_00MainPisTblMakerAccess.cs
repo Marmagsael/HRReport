@@ -89,9 +89,9 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         await _payTblMaker._00_004_SystemUserOtherAccess(schema, connName);
 
         //--- Accountability Table ------------------------------------
-        await _01Inv(schema, connName);
-        await _01Inv_MasterTbl(schema, connName);
-        await _01Inv_MasterTblCreateData(schema, connName);
+        //await _01Inv(schema, connName);
+        //await _01Inv_MasterTbl(schema, connName);
+        //await _01Inv_MasterTblCreateData(schema, connName);
         //=============================================================
 
 
@@ -223,7 +223,130 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
 
         await _03ForApprovalStatusF(schema, connName);
 
+
+
+
+        // -- Equipment Tables 
+        await _01EquipCategory(schema, connName);
+        await _01EquipType(schema, connName);
+        await _01EquipKind(schema, connName);
+        await _01EquipMake(schema, connName);
+        await _01EquipModel(schema, connName);
+        await _01EquipCondition(schema, connName);
+        await _01EquipStatus(schema, connName);
     }
+
+    private async Task _01EquipCategory(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.EquipCategory (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        sql = @$"select * from {schema}.EquipCategory limit 1 ";
+        var res = await _sql.FetchData<EquipcategoryModel, dynamic>(sql, new { }, connName);
+        if (res == null || res.Count == 0)
+        {
+            sql = $@"insert into {schema}.EquipCategory
+                            (Code,                   Name) values 
+                            ('FXDAS',  'Fixed Asset'),
+                            ('OPREQ',  'Operating Equipment'),
+                            ('NOPEQ',  'Non-Operating Equipment'),
+                            ('OFCEQ',  'Office Equipment'),
+                            ('ITCEQ',  'IT Equipment'),
+                            ('SUPPL',  'Supplies'),
+                            ('UNFPA',  'Uniforms and Paraphernalia');";
+            await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+
+    }
+
+
+    private async Task _01EquipStatus(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.EquipStatus (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        sql = @$"select * from {schema}.EquipStatus limit 1 ";
+        var res = await _sql.FetchData<EquipstatusModel, dynamic>(sql, new { }, connName);
+        if (res == null || res.Count == 0)
+        {
+            sql = $@"insert into {schema}.EquipStatus
+                            (Code,                   Name) values 
+                            ('BNDNW', 'Brand New'),
+                            ('GOODI',  'Good'),
+                            ('DEFTV', 'Defective');";
+            await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+
+    }
+
+
+    private async Task _01EquipType(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.EquipType (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+    }
+
+    private async Task _01EquipKind(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.EquipKind (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+    }
+
+    private async Task _01EquipCondition(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.EquipCondition (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+    }
+
+
+    private async Task _01EquipMake(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.EquipMake (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+    }
+
+
+    private async Task _01EquipModel(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.EquipModel (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY uq_trn_grp (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+    }
+
+
+
 
     // -- "For Approval" is F everywhere : leave, OB, time-off and schedule requests used FA or F; old FA rows become F --
     private async Task _03ForApprovalStatusF(string? schema, string? conn)

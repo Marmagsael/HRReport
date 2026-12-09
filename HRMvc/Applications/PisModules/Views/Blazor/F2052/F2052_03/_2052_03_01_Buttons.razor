@@ -1,86 +1,33 @@
-﻿<!-- ROW 1 -->
-<div class="w-100 d-flex gap-1 px-1 py-1">
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active1" @onclick="(() => SetActive(1))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Personal Data</small></span>
+@* -- rows of buttons (wrap when tight); small: one row that scrolls sideways (follows the record box width) -- *@
+<div class="emp-tabs">
+
+    <div class="emp-tabs-rows">
+        <div class="w-100 d-flex flex-wrap gap-1 px-1 py-1">
+            @foreach (var t in Row1) { @TabButton(t) }
+        </div>
+        <div class="w-100 d-flex flex-wrap gap-2 px-2 py-1">
+            @foreach (var t in Row2) { @TabButton(t) }
         </div>
     </div>
 
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active2" @onclick="(() => SetActive(2))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Addresses</small></span>
-        </div>
+    <div class="emp-tabs-strip px-1 py-1">
+        @foreach (var t in Tabs) { @TabButton(t) }
     </div>
 
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active3" @onclick="(() => SetActive(3))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Deployment</small></span>
-        </div>
-    </div>
-
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active4" @onclick="(() => SetActive(4))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Employment History</small></span>
-        </div>
-    </div>
-
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active5" @onclick="(() => SetActive(5))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Education</small></span>
-        </div>
-    </div>
-
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active6" @onclick="(() => SetActive(6))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Family</small></span>
-        </div>
-    </div>
 </div>
 
-<!-- ROW 2 -->
-<div class="w-100 d-flex gap-2 px-2 py-1" style="border-bottom:1px solid #d9dde2;">
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active7" @onclick="(() => SetActive(7))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Trainings / Seminars</small></span>
-        </div>
-    </div>
+<style>
+    .emp-tabs { container-type: inline-size; border-bottom: 1px solid #d9dde2; }
+    .emp-tabs-strip { display: none; }
 
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active8" @onclick="(() => SetActive(8))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>References</small></span>
-        </div>
-    </div>
+    .emp-tabs-strip { gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+    .emp-tabs-strip > .card { flex: 0 0 auto !important; padding: 0 14px; white-space: nowrap; }
 
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active9" @onclick="(() => SetActive(9))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Insurance</small></span>
-        </div>
-    </div>
-
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active11" @onclick="(() => SetActive(11))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Government</small></span>
-        </div>
-    </div>
-
-    @* -- Security : only for security agencies (appsettings CompanyInfo:IsSecurityAgency = "true") -- *@
-    @if (IsSecurityAgency)
-    {
-        <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active12" @onclick="(() => SetActive(12))">
-            <div class="d-flex gap-1 align-items-center justify-content-center">
-                <span class="fw-semibold"><small>Security</small></span>
-            </div>
-        </div>
-
-      
+    @@container (max-width: 600px) {
+        .emp-tabs-rows  { display: none; }
+        .emp-tabs-strip { display: flex; }
     }
-
-    <div class="card  flex-fill text-center h-40p mb-btn mb-btn-gray @active13" @onclick="(() => SetActive(13))">
-        <div class="d-flex gap-1 align-items-center justify-content-center">
-            <span class="fw-semibold"><small>Clearance</small></span>
-        </div>
-    </div>
-</div>
+</style>
 
 
 @inject IConfiguration _config
@@ -88,6 +35,25 @@
 @code {
 
     bool IsSecurityAgency => string.Equals(_config["CompanyInfo:IsSecurityAgency"], "true", StringComparison.OrdinalIgnoreCase);
+
+    record TabItem(int No, string Title);
+
+    List<TabItem> Tabs => new List<TabItem>
+    {
+        new(1, "Personal Data"), new(2, "Addresses"), new(3, "Deployment"), new(4, "Employment History"),
+        new(5, "Education"), new(6, "Family"), new(7, "Trainings / Seminars"), new(8, "References"),
+        new(9, "Insurance"), new(11, "Government"), new(12, "Security"), new(13, "Clearance"),
+    }.Where(t => t.No != 12 || IsSecurityAgency).ToList();
+
+    IEnumerable<TabItem> Row1 => Tabs.Take(6);
+    IEnumerable<TabItem> Row2 => Tabs.Skip(6);
+
+    RenderFragment TabButton(TabItem t) =>
+        @<div class="card flex-fill text-center h-40p mb-btn mb-btn-gray @(V.TabNo == t.No ? "mb-btn-active" : "")" @onclick="(() => SetActive(t.No))">
+            <div class="d-flex gap-1 align-items-center justify-content-center">
+                <span class="fw-semibold"><small>@t.Title</small></span>
+            </div>
+        </div>;
 
     string active1 = "mb-btn-active";
     string active2 = "";
@@ -108,6 +74,9 @@
 
     [Parameter]
     public EventCallback ChildAction { get; set; }
+
+    // re-renders only the record area (not the whole page with the employee list)
+    [Parameter] public EventCallback OnTabChanged { get; set; }
 
 
     public async void SetActive(int no)
@@ -146,6 +115,7 @@
             default: break;
         }
 
-        await ChildAction.InvokeAsync();
+        if (OnTabChanged.HasDelegate) await OnTabChanged.InvokeAsync();
+        else                          await ChildAction.InvokeAsync();
     }
 }

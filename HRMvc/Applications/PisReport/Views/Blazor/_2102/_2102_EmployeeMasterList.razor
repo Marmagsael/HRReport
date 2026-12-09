@@ -1,9 +1,16 @@
 ﻿@using HRMvc.Applications.PisReport.Vars
 
-
+<style>
+    /* Group panel hint: only Client can be grouped */
+    .eml-grid .k-grouping-drop-container:not(:empty) { font-size: 0; }
+    .eml-grid .k-grouping-drop-container:not(:empty)::before {
+        content: "Drag the Client column header here to group the list and the printed report by client";
+        font-size: 0.875rem;
+    }
+</style>
 
     <div class="p-2">
-        <TelerikGrid TItem="R2102Model"
+        <TelerikGrid TItem="R2102Model" Resizable="true"
                                  Data="@V.RepDtls"
                                  SelectionMode="@GridSelectionMode.Single"
                                  Navigable="true"
@@ -12,24 +19,29 @@
                                  Sortable="true"
                                  FilterMode="@GridFilterMode.FilterMenu"
                                  Height="max(400px, calc(100vh - 180px))"
-                                 Groupable="true">
+                                 Groupable="true"
+                                 Class="eml-grid"
+                                 OnStateChanged="@((GridStateEventArgs<R2102Model> args) => OnGridStateChanged(args))">
 
                         <GridSettings>
                             <GridPagerSettings PageSizes="@PageSizes" />
                         </GridSettings>
 
                         <GridColumns>
-                            <GridColumn Field="@nameof(R2102Model.EmpNumber)"
+                            <GridColumn Field="@nameof(R2102Model.EmpNumber)" Locked="true"
                                         Title="Emp. No."
-                                        Width="80px" />
+                                        Width="80px"
+                                        Groupable="false" />
 
-                            <GridColumn Field="@nameof(R2102Model.EmpName)"
+                            <GridColumn Field="@nameof(R2102Model.EmpName)" Locked="true"
                                         Title="Name"
-                                        Width="150px" />
+                                        Width="150px"
+                                        Groupable="false" />
 
                             <GridColumn Field="@nameof(R2102Model.EmpStatus)"
                                         Title="Status"
-                                        Width="80px" />
+                                        Width="80px"
+                                        Groupable="false" />
 
                             <GridColumn Field="@nameof(R2102Model.ClName)"
                                         Title="Client"
@@ -69,6 +81,12 @@
     public EventCallback ChildAction { get; set; }
 
 
+
+    // Report groups by client only while the grid is grouped by client
+    private void OnGridStateChanged(GridStateEventArgs<R2102Model> args)
+    {
+        V.GroupByClient = args.GridState.GroupDescriptors?.Any(g => g.Member == nameof(R2102Model.ClName)) == true;
+    }
 
     private int PageSize { get; set; } = 25;
 

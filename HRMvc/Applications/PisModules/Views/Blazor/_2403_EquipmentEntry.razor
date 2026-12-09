@@ -1,20 +1,26 @@
-﻿@using HRMvc.Applications.PisModules.Vars
-@using HRMvc.Applications.PisModules.Views.Blazor._2403
+﻿@using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._20_Pay.Interface
+@using HRMvc.Applications.PisModules.Vars
+@using HRMvc.Applications.PisModules.Views.Blazor._2403
 
 @inject ISettingsDataAccess _settings;
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
+@inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
+@inject IEquipcategoryDataAccess _category
+@inject IEquiptypeDataAccess _type
+@inject IEquipkindDataAccess _kind
+@inject IEquipmakeDataAccess _make
+@inject IEquipmodelDataAccess _model
+@inject IEquipconditionDataAccess _condition
+@inject IEquipstatusDataAccess _status
+
 <TelerikRootComponent>
-    <div class="position-relative">
 
         @*--- TELERIK NOTIFICATION ---*@
         <TelerikNotification @ref="@NotificationRef"
                              HorizontalPosition="@NotificationHorizontalPosition.Right"
                              VerticalPosition="@NotificationVerticalPosition.Top"
                              AnimationType="@AnimationType.SlideLeft" />
-
-        @*--- TELERIK LOADER ---*@
-        <TelerikLoaderContainer Visible="@v.IsLoading"
-                                LoaderType="@LoaderType.ConvergingSpinner" />
 
         @*--- PARAMETERS ---*@
         <CascadingValue Value="@Uc">
@@ -38,7 +44,12 @@
                                 }
 
 
-                                <_2403_EquipmentList ChildAction="ChildAction" />
+                                <div class="position-relative">
+                                    <TelerikLoaderContainer Visible="@v.IsLoading"
+                                                            LoaderType="@LoaderType.ConvergingSpinner" />
+
+                                    <_2403_EquipmentList ChildAction="ChildAction" />
+                                </div>
 
 
                             </Details>
@@ -47,7 +58,6 @@
                 </CascadingValue>
             </CascadingValue>
         </CascadingValue>
-    </div>
 
 </TelerikRootComponent>
 
@@ -61,10 +71,81 @@
     private TelerikNotification? NotificationRef;
 
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        v.IsLoading = false;
+        if (!firstRender) return;
+
+        try
+        {
+            rv.MCaption     = "Inventory Listing";
+            rv.ReportParams = new()
+            {
+                ["CoName"]      = "-",
+                ["CoAddress"]   = "-",
+                ["ReportTitle"] = "Inventory Listing",
+                ["RunDate"]     = DateTime.Now
+            };
+
+            if (Uc?.Conn == null || Uc.OpisDb == null) return;
+            await _02LoadCompanyInfo();
+            await _02LoadDropdowns();
+        }
+        finally
+        {
+            v.IsLoading = false;
+            StateHasChanged();
+        }
     }
+
+    // N/A is not a table row : only Category, Type, Condition and Status show it as the first choice
+    private async Task _02LoadDropdowns()
+    {
+        try
+        {
+            string? s = Uc.SchemaUserPis, c = Uc.Conn;
+            v.Categories = WithNA((await _category._02(s, c)).Select(x => (x.Code, x.Name)));
+            v.Types      = WithNA((await _type._02(s, c)).Select(x => (x.Code, x.Name)));
+            v.Kinds      = (await _kind._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();
+            v.Makes      = (await _make._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();
+            v.Models     = (await _model._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();
+            v.Conditions = WithNA((await _condition._02(s, c)).Select(x => (x.Code, x.Name)));
+            v.Statuses   = WithNA((await _status._02(s, c)).Select(x => (x.Code, x.Name)));
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load the equipment settings.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    static List<E2403Lookup> WithNA(IEnumerable<(string? Code, string? Name)> rows)
+        => new[] { new E2403Lookup { Code = "NA", Name = "N/A" } }
+           .Concat(rows.Select(r => new E2403Lookup { Code = r.Code, Name = r.Name }))
+           .ToList();
+
+    // same source as the PIS reports : company info (Coinfo), then RCoInfo
+    private async Task _02LoadCompanyInfo()
+    {
+        try
+        {
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
+
+            rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load company information.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    static string? Pick(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
 
 
 

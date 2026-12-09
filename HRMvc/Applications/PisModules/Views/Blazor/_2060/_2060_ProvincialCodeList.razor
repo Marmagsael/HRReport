@@ -2,6 +2,9 @@
 @using HRApiLibrary.DataAccess._10_Pis.OPis
 
 @inject IOProcodeDataAccess _prov
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
 @inject IOPisReportDataAccess _pisRep;
 
 
@@ -30,10 +33,11 @@
             </button>
 
 
-            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" 
-            @onclick="@(() => GenerateReport())">
-                Print Listing
-            </button>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <small class="text-muted pe-2 border-end">Report Format</small>
+                <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="@(() => GenerateReport())">Generate</button>
+            </div>
         </div>
 
     </GridToolBarTemplate>
@@ -97,6 +101,9 @@
 @code {
     [CascadingParameter]
     public V2060Model V { get; set; } = new();
+
+    [CascadingParameter]
+    public UserClaimsModel Uc { get; set; } = new();
 
 
     [CascadingParameter]
@@ -198,21 +205,56 @@
     {
         if (!V.ProvincialCodes.Any()) { return; }
 
+        // the loader lives on the parent page : re-render it before the logo and report work
+        V.IsLoading = true;
+        V.Action    = "";
+        await ChildAction.InvokeAsync();
+        await Task.Yield();
 
-        V.RepDtls = V.ProvincialCodes!;
+        try
+        {
+            V.RepDtls = V.ProvincialCodes!;
 
-        Rv.RelativePath = "";
-        Rv.ReportData = [];
-        Rv.ReportData = V.RepDtls;
+            Rv.RelativePath = "";
+            // the report reads the company logo from each row (=Fields.Logo), loaded once
+            companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
+            Rv.ReportData = V.RepDtls.Select(x =>
+            {
+                var r  = System.Text.Json.JsonSerializer.Deserialize<R2060Row>(System.Text.Json.JsonSerializer.Serialize(x))!;
+                r.Logo = companyLogo;
+                return r;
+            }).ToList();
 
-        Rv.ReportParams["ReportTitle"] = "State / Province Listing";
-        Rv.RelativePath = "Reports/_01Pis/J_2060_PC.trdp";
-        Rv.SelectedFormat = "PDF";
+            Rv.ReportParams["ReportTitle"] = "State / Province Listing";
+            Rv.RelativePath = "Reports/_01Pis/J_2060_PC.trdp";
+            Rv.SelectedFormat = "PDF";
 
-        Rv.ShowModal = true;
+            // Excel downloads the file; PDF opens the report window
+            if (outputFormat == "Excel")
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX",
+                    $"{(Rv.ReportParams["ReportTitle"]?.ToString() ?? "Listing").Replace(' ', '_').Replace('/', '_')}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+            else
+                Rv.ShowModal = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to generate the report.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            V.IsLoading = false;
+        }
 
         await ChildAction.InvokeAsync();
     }
+
+    byte[]? companyLogo;
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+
+    // a report row : the record plus the company logo
+    public class R2060Row : OProcodeModel { public byte[]? Logo { get; set; } }
 
     public void RebindGrid()
     {

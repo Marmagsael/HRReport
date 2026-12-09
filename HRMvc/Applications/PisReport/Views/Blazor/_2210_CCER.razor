@@ -1,63 +1,52 @@
 ﻿@using HRMvc.Applications.PisReport.Vars
 @using HRMvc.Applications.PisReport.Views.Blazor._2210
 
+@* Mockup: month/year and layout only, no contract data or report yet *@
 <TelerikRootComponent>
     <div class="position-relative">
+        <TelerikNotification @ref="@NotificationRef" HorizontalPosition="@NotificationHorizontalPosition.Right" VerticalPosition="@NotificationVerticalPosition.Top" AnimationType="@AnimationType.SlideLeft" />
+        <TelerikLoaderContainer Visible="@v.IsLoading" LoaderType="@LoaderType.ConvergingSpinner" />
 
-        @*--- TELERIK NOTIFICATION ---*@
-        <TelerikNotification @ref="@NotificationRef"
-                             HorizontalPosition="@NotificationHorizontalPosition.Right"
-                             VerticalPosition="@NotificationVerticalPosition.Top"
-                             AnimationType="@AnimationType.SlideLeft" />
+        <CascadingValue Value="@v">
+            <_00BT_FullW HdrCaption="Contract Expiration Report">
+                <Details>
+                    <_02BTRep Rv="rv" ChildAction="ChildAction" />
 
-        @*--- TELERIK LOADER ---*@
-        <TelerikLoaderContainer Visible="@v.IsLoading"
-                                LoaderType="@LoaderType.ConvergingSpinner" />
+                    <div class="p-0">
+                        <div class="card-header d-flex gap-2 align-items-center">
+                            <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                                <small class="text-muted pe-3 border-end">Date Covered</small>
+                                <TelerikDropDownList Data="@v.Months" TextField="Name" ValueField="Number" @bind-Value="@v.Month" Width="130px" />
+                                <TelerikDropDownList Data="@v.Years" @bind-Value="@v.Year" Width="100px" />
+                            </div>
+                            <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                                <small class="text-muted pe-3 border-end">Report Format</small>
+                                <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="Generate">Generate</button>
+                            </div>
+                        </div>
 
-        @*--- PARAMETERS ---*@
-        <CascadingValue Value="@Uc">
-            <CascadingValue Value="@v">
-                <CascadingValue Value="@rv">
-                    <CascadingValue Value="@NotificationRef">
-                        <_00BT_FullW HdrCaption="Contract Expiration Report">
-                            <Details>
-
-                                @*--- REPORT ---*@
-                                <_02BTRep Rv="rv" ChildAction="ChildAction" />
-
-                                 <_2210_ContractExpirationList ChildAction="ChildAction" /> 
-
-                            </Details>
-                        </_00BT_FullW>
-                    </CascadingValue>
-                </CascadingValue>
-            </CascadingValue>
+                        <_2210_ContractExpirationList />
+                    </div>
+                </Details>
+            </_00BT_FullW>
         </CascadingValue>
     </div>
-
 </TelerikRootComponent>
 
 @code {
-    [Parameter]
-    public UserClaimsModel Uc { get; set; } = new();
+    [Parameter] public UserClaimsModel Uc { get; set; } = new();
 
-    V2102Model v = new();
+    V2210Model  v  = new();
     V00_RepVars rv = new();
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+    TelerikNotification? NotificationRef;
 
-    private TelerikNotification? NotificationRef;
+    protected override void OnInitialized() => v.IsLoading = false;
 
+    Task ChildAction() => Task.CompletedTask;
 
-    protected override async Task OnInitializedAsync()
-    {
-        v.IsLoading = false;
-    }
-
-
-
-    private async Task ChildAction()
-    {
-        if (v == null) return;
-
-        v.Action = "";
-    }
+    void Generate() =>
+        NotificationRef?.Show("Contract Expiration report is not available yet.", ThemeConstants.Notification.ThemeColor.Info);
 }

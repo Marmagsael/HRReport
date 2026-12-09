@@ -8,6 +8,8 @@
 @inject IOAreaDataAccess _area;
 @inject IORegionsDataAccess _regions;
 @inject IOPisReportDataAccess _pisRep;
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
+@inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 
 <TelerikRootComponent>
     <TelerikNotification @ref="@NotificationRef" HorizontalPosition="@NotificationHorizontalPosition.Right" VerticalPosition="@NotificationVerticalPosition.Top" AnimationType="@AnimationType.SlideLeft" />
@@ -66,7 +68,8 @@
 @code {
     [Parameter] public UserClaimsModel Uc { get; set; } = new();
 
-    private V2053Model v = new();
+    // loader shows on the prerendered page
+    private V2053Model v = new() { IsLoading = true };
 
     V00_RepVars rv = new();
 
@@ -76,36 +79,46 @@
     private _2053_DeploymentList DeploymentGridRef;
     string ModuleCaption => Uc?.CoTypeCode == "SEC" ? "Client Entry" : "Deployment Entry";
 
-    protected override async Task OnInitializedAsync()
+    // load after the first interactive render (does not run during prerender), so the loader shows first
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
 
-        if (Uc?.Conn == null || Uc.OpisDb == null)
+        try
         {
-            v.UcLoaded = false;
-            NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
-            return;
+            if (Uc?.Conn == null || Uc.OpisDb == null)
+            {
+                v.UcLoaded = false;
+                NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            v.UcLoaded = true;
+
+            if (Uc == null || string.IsNullOrWhiteSpace(Uc.OpisDb) || string.IsNullOrWhiteSpace(Uc.Conn))
+            {
+                NotificationRef?.Show("Something went wrong.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            await _02LoadClients();
+            await _02LoadClientStatus();
+            await _02LoadAreas();
+            await _02LoadRegions();
+
+
+            // Report ---------
+            _00InitializeReport();
+            await _02LoadCompanyInfo();
+
+            // the grid (OnRead) already read before the data came in
+            DeploymentGridRef?.RebindGrid();
         }
-
-        v.UcLoaded  = true;
-        v.IsLoading = true;
-
-        if (Uc == null || string.IsNullOrWhiteSpace(Uc.OpisDb) || string.IsNullOrWhiteSpace(Uc.Conn))
+        finally
         {
-            NotificationRef.Show("Something went wrong.", ThemeConstants.Notification.ThemeColor.Error);
-            return;
+            v.IsLoading = false;
+            StateHasChanged();
         }
-
-        await _02LoadClients();
-        await _02LoadClientStatus();
-        await _02LoadAreas();
-        await _02LoadRegions();
-
-
-        // Report ---------
-        _00InitializeReport();
-        await _02LoadCompanyInfo();
-
-        v.IsLoading = false;
     }
 
 
@@ -204,15 +217,30 @@
         };
     }
 
+    // same source as the PIS reports : company info (Coinfo), then RCoInfo
     private async Task _02LoadCompanyInfo()
     {
-        var res = await _pisRep._02CoInfo(Uc.OpisDb!, Uc.Conn!);
-        if (!(res ?? []).Any()) return;
+        try
+        {
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
 
-        var r = res!.First();
-        rv.ReportParams["CoName"] = r.CoName ?? "";
-        rv.ReportParams["CoAddress"] = r.CoAdd ?? "";
+            rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load company information.", ThemeConstants.Notification.ThemeColor.Error);
+        }
     }
+
+    static string? Pick(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
+
 
 
 

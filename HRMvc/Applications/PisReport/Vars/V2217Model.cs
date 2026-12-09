@@ -18,6 +18,7 @@ public class R2217Model
     public DateTime?    LicExpire       { get; set; } 
     public string?      SecLicense      { get; set; } ="";
     public string?      ClName          { get; set; } ="";
+    public byte[]?      Logo            { get; set; } = null;
 
     //------------------------------------------------------
     public string?      EmpLastNm       { get; set; } = "";

@@ -6,8 +6,11 @@
 
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IOPisReportDataAccess _pisRep
+@inject IOClientDataAccess _client
 @inject IOCoinfoDataAccess _coinfo
 @inject IRCoInfoDataAccess _rcoinfo
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
 
 
 <style>
@@ -28,10 +31,19 @@
                                 <_02BTRep Rv="rv" ChildAction="ChildAction" />
 
                                 <div class="p-0">
-                                    <div class="card-header d-flex gap-2">
-                                        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" tabindex="1" @onclick="ShowFilterModal">Filter List</button>
-                                        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="2" @onclick="GenerateReport">Print</button>
+                                    <div class="card-header d-flex gap-2 align-items-center">
+                                        <div class="d-flex flex-row align-items-center card py-2 px-3">
+                                            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="2" title="Filter Status and Client" @onclick="ShowFilterModal">
+                                                <span><i class="fa-solid fa-filter me-1"></i> Filter Status and Client</span>
+                                            </button>
+                                        </div>
+                                        <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                                            <small class="text-muted pe-3 border-end">Report Format</small>
+                                            <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                                            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="@(() => GenerateReport(outputFormat == "Excel" ? "XLSX" : "PDF"))">Generate</button>
+                                        </div>
                                     </div>
+                                    <div class="px-3 pt-2 small text-muted">@FilterSummary</div>
 
 
 
@@ -39,13 +51,18 @@
 
 
 
-                                    <TelerikWindow Modal="true" @bind-Visible="@showStatus" Width="420px" Height="560px">
-                                        <WindowTitle>Employee Status Settings</WindowTitle>
+                                    <TelerikWindow Modal="true" @bind-Visible="@showStatus" Width="460px" Height="600px">
+                                        <WindowTitle>Filter Status and Client</WindowTitle>
                                         <WindowContent>
-                                            <div class="ao-note mb-2">Check the statuses of the employees you want to display in the list.</div>
-                                            <TelerikGrid Data="@v.OEmpStatuses" Height="420px" Size="@ThemeConstants.Grid.Size.Small">
+                                          <TelerikTabStrip>
+                                           <TabStripTab Title="Status">
+                                            <div class="d-flex gap-2 align-items-center mb-2">
+                                                <span class="ao-note flex-fill">Check the statuses of the employees you want to display in the list.</span>
+                                            </div>
+                                            <TelerikGrid Data="@v.OEmpStatuses" Height="370px" Size="@ThemeConstants.Grid.Size.Small">
                                                 <GridColumns>
                                                     <GridColumn Field="@nameof(OEmpstatModel.IsMarked)" Title="" Width="50px">
+                                                        <HeaderTemplate><TelerikCheckBox Value="@AllStatusesMarked" Indeterminate="@SomeStatusesMarked" ValueChanged="@((bool value) => MarkAllStatuses(value))" /></HeaderTemplate>
                                                         <Template>
                                                             @{
                                                                 var s = (OEmpstatModel)context;
@@ -56,6 +73,29 @@
                                                     <GridColumn Field="@nameof(OEmpstatModel.Name)" Title="Employee Status" />
                                                 </GridColumns>
                                             </TelerikGrid>
+                                           </TabStripTab>
+
+                                           <TabStripTab Title="Client">
+                                            <div class="d-flex gap-2 align-items-center mb-2">
+                                                <span class="ao-note flex-fill">Check the clients to include.</span>
+                                            </div>
+                                            <TelerikTextBox @bind-Value="@clientSearch" Placeholder="Search client" DebounceDelay="200" Class="mb-2" />
+                                            <TelerikGrid Data="@FilteredClients" Height="320px" Size="@ThemeConstants.Grid.Size.Small">
+                                                <GridColumns>
+                                                    <GridColumn Field="@nameof(OClientModel.IsSelectedB)" Title="" Width="50px">
+                                                        <HeaderTemplate><TelerikCheckBox Value="@AllClientsMarked" Indeterminate="@SomeClientsMarked" ValueChanged="@((bool value) => MarkAllClients(value))" /></HeaderTemplate>
+                                                        <Template>
+                                                            @{
+                                                                var c = (OClientModel)context;
+                                                            }
+                                                            <TelerikCheckBox Value="@c.IsSelectedB" ValueChanged="@((bool value) => ToggleClient(c, value))" />
+                                                        </Template>
+                                                    </GridColumn>
+                                                    <GridColumn Field="@nameof(OClientModel.ClName)" Title="Client" />
+                                                </GridColumns>
+                                            </TelerikGrid>
+                                           </TabStripTab>
+                                          </TelerikTabStrip>
                                         </WindowContent>
                                         <WindowActions>
                                             <WindowAction Name="Close" />
@@ -73,6 +113,19 @@
 </TelerikRootComponent>
 
 @code {
+    string FilterSummary =>
+        $"Status: {Summarize(v.OEmpStatuses.Where(s => s.IsMarked).Select(s => s.Name).ToList(), v.OEmpStatuses.Count)}"
+        + $"  ·  Clients: {Summarize(clients.Where(c => c.IsSelectedB).Select(c => c.ClName).ToList(), clients.Count)}";
+
+    static string Summarize(List<string?> picked, int total) =>
+        picked.Count == 0 ? "None"
+        : picked.Count == total ? "All"
+        : picked.Count <= 3 ? string.Join(", ", picked)
+        : $"{picked.Count} of {total} selected";
+
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+
     [Parameter]
     public UserClaimsModel Uc { get; set; } = new();
 
@@ -94,6 +147,7 @@
             }
 
             await LoadEmployeeStatuses();
+            await LoadClients();
 
 
             await _02LoadMasterEmployeeList();
@@ -122,15 +176,17 @@
     {
         try
         {
-            List<string> statuses = v.OEmpStatuses.Where(s => s.IsMarked && !string.IsNullOrEmpty(s.Name)).Select(s => s.Code!).ToList();
+            List<string?> statuses = v.OEmpStatuses.Where(s => s.IsMarked && !string.IsNullOrEmpty(s.Name)).Select(s => s.Code).ToList();
+            List<string?> clnos = clients.Where(c => c.IsSelectedB).Select(c => c.ClNumber).ToList();
 
-            var result = await _pisRep._02EmpmasByStatusByClient(statuses, Uc.OpisDb, Uc.Conn);
+            var result = await _pisRep._02ByClNumbersByStatus(clnos, statuses, Uc.OpisDb, Uc.Conn);
             v.OEmpmass = result ?? [];
 
             v.RepDtls = v.OEmpmass.Select(x => new R2102Model
             {
                 EmpNumber = x.EmpNumber,
                 EmpName = x.EmpName,
+                ClNumber = string.IsNullOrWhiteSpace(x.Client_) ? "-" : x.Client_.Trim(),
                 ClName = x.ClName,
                 EmpStatus = x.EmpStatus
             }).ToList();
@@ -181,13 +237,58 @@
         }
     }
 
+    private List<OClientModel> clients = [];
+    private string clientSearch = "";
+
+    private List<OClientModel> FilteredClients => string.IsNullOrWhiteSpace(clientSearch)
+        ? clients
+        : clients.Where(c => (c.ClName ?? "").Contains(clientSearch.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    private async Task LoadClients()
+    {
+        try
+        {
+            var res = await _client._02ByStatuss("Active", Uc.OpisDb!, Uc.Conn!) ?? [];
+            clients = [new OClientModel { ClNumber = "-", ClName = "- (No Client)" }, .. res];
+            foreach (var c in clients) c.IsSelectedB = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load clients.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private bool AllStatusesMarked => v.OEmpStatuses.Count > 0 && v.OEmpStatuses.All(s => s.IsMarked);
+    private bool SomeStatusesMarked => v.OEmpStatuses.Any(s => s.IsMarked) && !AllStatusesMarked;
+    private bool AllClientsMarked => FilteredClients.Count > 0 && FilteredClients.All(c => c.IsSelectedB);
+    private bool SomeClientsMarked => FilteredClients.Any(c => c.IsSelectedB) && !AllClientsMarked;
+
+    private async Task MarkAllStatuses(bool value)
+    {
+        foreach (var s in v.OEmpStatuses) s.IsMarked = value;
+        await _02LoadMasterEmployeeList();
+    }
+
+    private async Task ToggleClient(OClientModel c, bool value)
+    {
+        c.IsSelectedB = value;
+        await _02LoadMasterEmployeeList();
+    }
+
+    private async Task MarkAllClients(bool value)
+    {
+        foreach (var c in FilteredClients) c.IsSelectedB = value;
+        await _02LoadMasterEmployeeList();
+    }
+
     private Task ShowFilterModal()
     {
         showStatus = true;
         return Task.CompletedTask;
     }
 
-    private async Task GenerateReport()
+    private async Task GenerateReport(string format = "PDF")
     {
         if (v.RepDtls == null || !v.RepDtls.Any())
         {
@@ -199,13 +300,19 @@
         {
             v.IsLoading = true;
 
-            // Logo loaded once in _02LoadCompanyInfo. The report groups/sorts rows by status,
+            // Logo loaded once in _02LoadCompanyInfo. The report groups/sorts rows by deployment,
             // so put it on every row, not just the first (same byte[], no copy)
             foreach (var r in v.RepDtls) r.Logo = CompanyLogo;
 
             rv.RelativePath = "Reports/_01Pis/J_2102_EML1.trdp";
             rv.ReportData = v.RepDtls;
             rv.ReportParams["ReportTitle"] = "Employee Master List";
+            rv.ReportParams["GroupByClient"] = v.GroupByClient;
+            if (format == "XLSX")
+            {
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, rv.RelativePath!, rv.ReportData, rv.ReportParams, "XLSX", $"Employee_Master_List_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+                return;
+            }
             rv.SelectedFormat = "PDF";
             rv.ShowModal = true;
         }

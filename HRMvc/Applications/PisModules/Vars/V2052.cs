@@ -23,6 +23,8 @@ public class V2052
     public string?  Action              { get; set; } = string.Empty;
     public bool     IsLoading           { get; set; } = false;
     public bool     IsViewOnly          { get; set; } = false;        // -- 12/103 : the employee's own record, nothing editable --
+    public bool     IsSelf              { get; set; } = false;        // -- 12/103 : opened for one employee, no employee list --
+    public int      EmpListTab          { get; set; } = 1;            // -- employee list : 1-4 letter ranges, 5 search (kept when the search window closes) --
     public string?  ModalCaption        { get; set; } = string.Empty;
     public bool?    IsNewEntry          { get; set; } = false;
 
@@ -116,6 +118,7 @@ public class V2052
     public List<PayrollgrpModel?>?          Payrollgprs         { get; set; } = new();
     public List<OPositionModel?>?           OPositions          { get; set; } = new();
     public List<EmploymenttypeModel?>?      Employmenttypes     { get; set; } = new();
+    public bool                             DeploymentListsLoaded { get; set; } = false;
 
     public List<EmpmovementModel?>?         EmpmovementList     { get; set; } = new();
 

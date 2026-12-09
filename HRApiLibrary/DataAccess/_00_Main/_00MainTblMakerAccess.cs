@@ -46,6 +46,7 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         await _01MenuCoTypeId("MainPay", connName);
         await _01MenuSecurityOnly(connName);
         await _01MenuSystemApplication(schema, connName);
+        await _01MenuInventorySettings(connName);
 
 
     }
@@ -923,6 +924,24 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         // -- Deviation Penalty (2309) was once saved as the literal header row (Type, DispText ...) --
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Type = 'Dtl-Report', IdParent = 2301, Indent = 1, Icon = 'report_problem', DispText = 'Deviation Penalty', Action = '14/2309', Odr = 2310, CoTypeCode = 'SEC' WHERE Id = 2309 AND Type = 'Type'", new { }, connName);
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2303, 2304, 2305, 2307, 2308, 2309, 2392, 2393, 2202, 2204, 2205, 2206, 2207, 2208, 2209, 2210, 2211, 2212, 2214, 2215, 2216, 2217) AND CoTypeCode = 'ALL'", new { }, connName);
+    }
+
+    // -- Inventory Management (2401): the equipment dropdown settings, above Equipment Entry --
+    private async Task _01MenuInventorySettings(string? connName)
+    {
+        var tbl = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.tables where lower(table_schema) = 'mainpis' and lower(table_name) = 'menu'", new { }, connName);
+        if (tbl.FirstOrDefault() == 0) return;
+
+        await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (2407, 'Dtl-Report', 2401, 1, 'category',     'Equipment Category',  '14/2407', 2390),
+                            (2408, 'Dtl-Report', 2401, 1, 'label',        'Equipment Type',      '14/2408', 2391),
+                            (2409, 'Dtl-Report', 2401, 1, 'style',        'Equipment Kind',      '14/2409', 2392),
+                            (2410, 'Dtl-Report', 2401, 1, 'factory',      'Equipment Make',      '14/2410', 2393),
+                            (2420, 'Dtl-Report', 2401, 1, 'devices',      'Equipment Model',     '14/2420', 2394),
+                            (2421, 'Dtl-Report', 2401, 1, 'build_circle', 'Equipment Condition', '14/2421', 2395),
+                            (2422, 'Dtl-Report', 2401, 1, 'toggle_on',    'Equipment Status',    '14/2422', 2396),
+                            (2423, 'Separator',  2401, 1, NULL,           '-',                   NULL,      2397);", new { }, connName);
     }
 
     // -- System Application (15/502) in the left menu; main.Menu itself is not made here --

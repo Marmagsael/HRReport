@@ -328,13 +328,22 @@
     {
         try
         {
+            // lists live on V, so they load once per page visit, not on every tab click
+            if (!listsLoaded && V.DeploymentListsLoaded) listsLoaded = true;
+
             if (!listsLoaded && !string.IsNullOrWhiteSpace(Uc.SchemaUserPis))
             {
-                V.Rdivisions        = await _rdivision._02(Uc.SchemaUserPis, Uc.Conn)       ?? new();
-                V.Rdepartments      = await _rdepartment._02(Uc.SchemaUserPis, Uc.Conn)     ?? new();
-                V.Rsections         = await _rsection._02(Uc.SchemaUserPis, Uc.Conn)        ?? new();
-                V.Employmenttypes   = await _employmenttype._02(Uc.SchemaUserPis, Uc.Conn)  ?? new();
-                listsLoaded = true;
+                var divs  = _rdivision._02(Uc.SchemaUserPis, Uc.Conn);
+                var deps  = _rdepartment._02(Uc.SchemaUserPis, Uc.Conn);
+                var secs  = _rsection._02(Uc.SchemaUserPis, Uc.Conn);
+                var types = _employmenttype._02(Uc.SchemaUserPis, Uc.Conn);
+                await Task.WhenAll(divs, deps, secs, types);
+
+                V.Rdivisions        = divs.Result   ?? new();
+                V.Rdepartments      = deps.Result   ?? new();
+                V.Rsections         = secs.Result   ?? new();
+                V.Employmenttypes   = types.Result  ?? new();
+                listsLoaded = V.DeploymentListsLoaded = true;
             }
 
             var emp = V.Empmas?.EmpNumber?.Trim();
