@@ -1743,6 +1743,22 @@ public class OldPay_TblMakerDataAccess : IOldPay_TblMakerDataAccess
             if (columns.Any(c => string.Equals((string)c.Field, name, StringComparison.OrdinalIgnoreCase))) continue;
             await ExecLegacy($"ALTER TABLE {schema}.`payrollgrp` ADD COLUMN `{name}` {definition}", conn);
         }
+
+        await _01PayrollgrpClient(schema, conn);
+    }
+
+    // -- 13T/102 : a client belongs to one payroll group only --
+    public async Task _01PayrollgrpClient(string? schema, string? conn)
+    {
+        string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`payrollgrp_client` (
+                        `Id` int unsigned NOT NULL AUTO_INCREMENT,
+                        `PayrollgrpId` int unsigned NOT NULL,
+                        `ClNumber` char(5) NOT NULL,
+                        PRIMARY KEY (`Id`),
+                        UNIQUE KEY `uk_payrollgrp_client` (`ClNumber`),
+                        KEY `ix_payrollgrp_client_grp` (`PayrollgrpId`)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await ExecLegacy(sql, conn);
     }
 
     private async Task _01Payrollprd(string? schema, string? conn)
@@ -1753,9 +1769,18 @@ public class OldPay_TblMakerDataAccess : IOldPay_TblMakerDataAccess
                         `prd` char(2) NOT NULL,
                         `attStart` date DEFAULT NULL,
                         `attEnd` date DEFAULT NULL,
+                        `Status` char(1) NOT NULL DEFAULT 'O',
                         PRIMARY KEY (`pyear`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
+        await _01PayrollprdStatus(schema, conn);
+    }
+
+    public async Task _01PayrollprdStatus(string? schema, string? conn)
+    {
+        var cols = await _sql.FetchData<dynamic, dynamic>($"DESC {schema}.payrollprd", new { }, conn);
+        if (!cols.Any(c => string.Equals((string)c.Field, "Status", StringComparison.OrdinalIgnoreCase)))
+            await ExecLegacy($"ALTER TABLE {schema}.payrollprd ADD COLUMN `Status` char(1) NOT NULL DEFAULT 'O'", conn);
     }
 
     private async Task _01Pepsiemplyee(string? schema, string? conn)

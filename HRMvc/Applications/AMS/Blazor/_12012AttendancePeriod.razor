@@ -1,0 +1,217 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.DataAccess._20_Pay.OPay
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Models._20_Pay.OPay
+@using HRMvc.Applications._00GeneralComponents.BodyComponents
+@using Telerik.Blazor.Components
+@using Telerik.SvgIcons
+
+<TelerikRootComponent>
+<TelerikNotification @ref="@NotificationRef"
+                     HorizontalPosition="NotificationHorizontalPosition.Center"
+                     VerticalPosition="NotificationVerticalPosition.Top" />
+
+<TelerikDialog @bind-Visible="@_confirmOpen" Title="Lock Period" Width="480px">
+    <DialogContent><p>@_confirmText</p></DialogContent>
+    <DialogButtons>
+        <TelerikButton OnClick="DoLock" ThemeColor="primary">Proceed</TelerikButton>
+        <TelerikButton OnClick="@(() => _confirmOpen = false)">Cancel</TelerikButton>
+    </DialogButtons>
+</TelerikDialog>
+
+<div class="card w-100 p-1">
+    <BodyHdr pageTitle="Attendance Period Management" />
+    <div class="card-body p-2 w-100">
+
+        <div class="d-flex flex-wrap align-items-end gap-3 mb-3 p-3 border rounded bg-light">
+            <div>
+                <TelerikButton OnClick="OpenPeriod" ThemeColor="primary" Icon="@SvgIcon.FolderOpen" Class="btn-open" Enabled="@(!_busy)">Open Period</TelerikButton>
+            </div>
+            <div>
+                <TelerikButton OnClick="LockPeriod" Icon="@SvgIcon.Lock" Class="btn-open" Enabled="@(!_busy && _current is not null && _current.Status != "L")">Lock Period</TelerikButton>
+            </div>
+            <div>
+                <label class="form-label fw-bold mb-1">Year</label>
+                <div><TelerikNumericTextBox Class="num-right" @bind-Value="_year" Min="2000" Max="2100" Decimals="0" Format="0" Width="90px" OnChange="@ApplyDates" /></div>
+            </div>
+            <div>
+                <label class="form-label fw-bold mb-1">Month</label>
+                <div>
+                    <TelerikDropDownList Data="@_months" Value="@_month" ValueChanged="@((int v) => { _month = v; ApplyDates(); })"
+                                         TextField="Text" ValueField="Value" Width="140px" />
+                </div>
+            </div>
+            <div>
+                <label class="form-label fw-bold mb-1">Period</label>
+                <div>
+                    <TelerikDropDownList Data="@_periods" Value="@_period" ValueChanged="@((string v) => { _period = v; ApplyDates(); })"
+                                         TextField="PdName" ValueField="PdNumber" Width="140px" />
+                </div>
+            </div>
+            <div>
+                <label class="form-label fw-bold mb-1">Attendance Coverage</label>
+                <div class="d-flex align-items-center gap-2">
+                    <TelerikDatePicker @bind-Value="_start" Format="MMM dd, yyyy" Width="150px" />
+                    <span>to</span>
+                    <TelerikDatePicker @bind-Value="_end" Format="MMM dd, yyyy" Width="150px" />
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+            <div class="fw-bold">Current Period</div>
+            @if (_current is null)
+            {
+                <span class="text-secondary">No period yet.</span>
+            }
+            else
+            {
+                <span class="badge bg-primary">@_current.TrnPrefix.TrimEnd('-')</span>
+                <span>@(_current.AttStart?.ToString("MMM dd, yyyy")) - @(_current.AttEnd?.ToString("MMM dd, yyyy"))</span>
+                @if (_current.Status == "L") { <span class="badge bg-danger">Locked</span> }
+                else { <span class="badge bg-success">Open</span> }
+            }
+            <TelerikButton Icon="@SvgIcon.ArrowRotateCw" FillMode="outline" OnClick="LoadAsync">Refresh</TelerikButton>
+            <span class="ms-auto small text-secondary">
+                AMS locked @Active.Count(r => r.AmsStatus == "L") of @Active.Count
+                &nbsp;|&nbsp; Payroll locked @Active.Count(r => r.PayStatus == "L") of @Active.Count
+            </span>
+        </div>
+
+        <div class="small text-secondary mb-1">Locking is done in Attendance Processing (AMS) and in Payroll Entry (Payroll).</div>
+
+        <TelerikGrid Data="@_rows" Pageable="true" PageSize="20" Sortable="true" Height="calc(100vh - 430px)" Size="@ThemeConstants.Grid.Size.Small">
+            <GridColumns>
+                <GridColumn Field="@nameof(AttPeriodGroupRow.Code)" Title="Code" Width="110px" />
+                <GridColumn Field="@nameof(AttPeriodGroupRow.Name)" Title="Payroll Group" />
+                <GridColumn Title="Status" Width="110px">
+                    <Template>
+                        @{ var gs = ((AttPeriodGroupRow)context).GroupStatus; }
+                        <span class="badge @(gs == "A" ? "bg-success" : "bg-secondary")">@(gs == "A" ? "Active" : "Inactive")</span>
+                    </Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(AttPeriodGroupRow.Trn)" Title="TRN" Width="150px" />
+                <GridColumn Title="AMS (PIS)" Width="150px">
+                    <Template>@StatusBadge(((AttPeriodGroupRow)context).AmsStatus)</Template>
+                </GridColumn>
+                <GridColumn Title="Payroll (Pay)" Width="150px">
+                    <Template>@StatusBadge(((AttPeriodGroupRow)context).PayStatus)</Template>
+                </GridColumn>
+            </GridColumns>
+        </TelerikGrid>
+    </div>
+</div>
+</TelerikRootComponent>
+
+<link rel="stylesheet" href="css/attendance-period.css" />
+
+@inject IAttPeriodDataAccess _periodDa
+@inject IOPayrollDataAccess _payDa
+
+@code {
+    [Parameter] public UserClaimsModel? Uc { get; set; }
+
+    TelerikNotification NotificationRef { get; set; } = new();
+    AttPeriodModel?          _current;
+    List<AttPeriodGroupRow>  Active => _rows.Where(r => r.GroupStatus == "A").ToList();
+    List<AttPeriodGroupRow>  _rows    = [];
+    List<OPayPeriod>         _periods = [];
+    record MonthItem(int Value, string Text);
+    readonly List<MonthItem> _months = Enumerable.Range(1, 12).Select(m => new MonthItem(m, System.Globalization.CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m))).ToList();
+
+    int      _year   = DateTime.Today.Year;
+    int      _month  = DateTime.Today.Month;
+    string   _period = "01";
+    DateTime _start  = DateTime.Today;
+    DateTime _end    = DateTime.Today;
+    bool     _busy;
+
+    RenderFragment StatusBadge(string s) => s switch
+    {
+        "L" => @<span class="badge bg-danger">Locked</span>,
+        "D" => @<span class="badge bg-warning text-dark">Not locked</span>,
+        _   => @<span class="badge bg-secondary">Not started</span>
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Uc is null) return;
+        try
+        {
+            _periods = (await _payDa._02Periods(Uc.OpayDb!, Uc.Conn!)).ToList();
+            if (_periods.Count > 0) _period = _periods[0].PdNumber!.Trim();
+            ApplyDates();
+            await LoadAsync();
+        }
+        catch (Exception ex) { Show("error", $"Load failed: {ex.Message}"); }
+    }
+
+    void ApplyDates()
+    {
+        var last = DateTime.DaysInMonth(_year, _month);
+        switch (_period)
+        {
+            case "01": _start = new DateTime(_year, _month, 1);  _end = new DateTime(_year, _month, 15); break;
+            case "02": _start = new DateTime(_year, _month, 16); _end = new DateTime(_year, _month, last); break;
+            default:   _start = new DateTime(_year, _month, 1);  _end = new DateTime(_year, _month, last); break;
+        }
+    }
+
+    async Task LoadAsync()
+    {
+        if (Uc is null) return;
+        try
+        {
+            _current = await _periodDa._02Current(Uc.OpayDb, Uc.Conn);
+            _rows    = _current is null ? [] : await _periodDa._02Groups(_current, Uc.OpayDb, Uc.SchemaUserPis, Uc.Conn);
+        }
+        catch (Exception ex) { Show("error", $"Load failed: {ex.Message}"); }
+    }
+
+    bool   _confirmOpen;
+    string _confirmText = string.Empty;
+
+    async Task LockPeriod()
+    {
+        var notLocked = Active.Where(r => !r.AllLocked).ToList();
+        if (notLocked.Count > 0)
+        {
+            _confirmText = $"{notLocked.Count} active payroll group(s) are not yet locked in AMS and/or Payroll ({Active.Count(r => r.AmsStatus != "L")} in AMS, {Active.Count(r => r.PayStatus != "L")} in Payroll). Lock the period anyway?";
+            _confirmOpen = true;
+            return;
+        }
+        await DoLock();
+    }
+
+    async Task DoLock()
+    {
+        _confirmOpen = false;
+        _busy = true;
+        try
+        {
+            var err = await _periodDa._03Lock(Uc!.OpayDb, Uc.SchemaUserPis, Uc.Conn);
+            if (err is not null) { Show("warning", err); return; }
+            Show("success", "Period locked.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { Show("error", $"Lock failed: {ex.Message}"); }
+        finally { _busy = false; }
+    }
+
+    async Task OpenPeriod()
+    {
+        _busy = true;
+        try
+        {
+            var err = await _periodDa._03Open(_year, _month, _period, _start, _end, Uc!.OpayDb, Uc.SchemaUserPis, Uc.Conn);
+            if (err is not null) { Show("warning", err); return; }
+            Show("success", "Period opened.");
+            await LoadAsync();
+        }
+        catch (Exception ex) { Show("error", $"Open failed: {ex.Message}"); }
+        finally { _busy = false; }
+    }
+
+    void Show(string type, string text) =>
+        NotificationRef.Show(new NotificationModel { Text = text, ThemeColor = type, CloseAfter = 5000 });
+}

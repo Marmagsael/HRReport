@@ -38,7 +38,7 @@ public class LeaveapplicationDataAccess : ILeaveapplicationDataAccess
     
     public async Task<List<LeaveapplicationModel?>?> _02ByRequest(int? empmasId, string? schema, string? conn)
     {
-        string? sql  = $@"select  * from {schema}.Leaveapplication where EmpmasId = @EmpmasId and Status in ('S','F') ";
+        string? sql  = $@"select  * from {schema}.Leaveapplication where EmpmasId = @EmpmasId and Status in ('S','F','R') order by LvStart desc ";
         var data    = await _sql.FetchData<LeaveapplicationModel?, dynamic>(sql, new { EmpmasId = empmasId }, conn);
         return data;
     }
@@ -130,6 +130,18 @@ public class LeaveapplicationDataAccess : ILeaveapplicationDataAccess
     }
 
 
+    // -- only a saved (not yet sent) application can be cancelled by the requestor; false : it was no longer Saved --
+    public async Task<bool> _03Cancel(int? id, int? empmasId, string? schema, string? conn)
+    {
+        string? sql = $@"Insert into {schema}.LeaveApplicationHist (LvaId, EmpasId, Date, Action)
+                         select Id, @EmpmasId, now(), 'Cancelled' from {schema}.Leaveapplication where Id = @Id and EmpmasId = @EmpmasId and Status = 'S';
+                         Update {schema}.Leaveapplication set Status = 'C' where Id = @Id and EmpmasId = @EmpmasId and Status = 'S';";
+        await _sql.ExecuteCmd<dynamic>(sql, new { Id = id, EmpmasId = empmasId }, conn);
+
+        var current = await _02(id, schema, conn);
+        return current?.Status == "C";
+    }
+
     public async Task _03Return(LeaveapplicationModel lva, int? approverId, string? schema, string? conn)
     {
         string? sql = $@"Update {schema}.LeaveApplication set ApprRemarks = @AppRemarks, Status = 'R' where Id = @Id;
@@ -171,12 +183,12 @@ public class LeaveapplicationDataAccess : ILeaveapplicationDataAccess
     //    NO_DAYS keeps the half days (two decimals). LVNUMBER = yy-MM + running number of the month; a leave already posted (same employee, code and dates) is not posted twice. --
     public async Task _01PostToOPis(int? lvaId, int? approverEmpmasId, string? pisdb, string? opisdb, string? conn)
     {
-        string? sql = $@"insert into {opisdb}.leave1 (LVNUMBER, LVDATE, EMPNUMBER, LVCODE, `START`, `END`, NO_DAYS, WITHPAY, DAYS_WITHPAY, ENCODEBY, ENCODEDT, `mode`)
+        string? sql = $@"insert into {opisdb}.leave1 (LVNUMBER, LVDATE, EMPNUMBER, LVCODE, `START`, `END`, NO_DAYS, WITHPAY, DAYS_WITHPAY, ENCODEBY, ENCODEDT, `mode`, REASON)
                          select concat(date_format(now(), '%y-%m'),
                                        lpad(ifnull((select max(cast(right(l.LVNUMBER, 3) as unsigned)) from {opisdb}.leave1 l
                                                     where l.LVNUMBER like concat(date_format(now(), '%y-%m'), '%')), 0) + 1, 3, '0')),
                                 a.DateApplied, trim(e.EmpNumber), left(trim(t.Code), 2), a.LvStart, a.LvEnd,
-                                a.DaysCnt, if(a.DaysWithPay > 0, 'Y', 'N'), a.DaysWithPay, left(trim(ap.EmpNumber), 10), date_format(now(), '%Y-%m-%d'), 'L'
+                                a.DaysCnt, if(a.DaysWithPay > 0, 'Y', 'N'), a.DaysWithPay, left(trim(ap.EmpNumber), 10), date_format(now(), '%Y-%m-%d'), 'L', left(trim(a.Reason), 254)
                          from   {pisdb}.Leaveapplication a
                                 join {pisdb}.Empmas     e  on e.Id = a.EmpmasId
                                 join {pisdb}.Leavetype  t  on t.Id = a.LeaveTypeId

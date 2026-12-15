@@ -6,6 +6,7 @@
 @using HRMvc.Applications._00GeneralComponents
 
 @inject IDA_2308O _da
+@inject HRApiLibrary.Modules._102O.IDA_102O _payGrpClients
 @inject IJSRuntime _js
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 
@@ -186,6 +187,13 @@
     </WindowContent>
     <WindowActions><WindowAction Name="Close" /></WindowActions>
 </TelerikWindow>
+<TelerikDialog Visible="@showAsk" Title="Personnel Information System" ShowCloseButton="false" Width="420px">
+    <DialogContent><p class="mb-0">@askMsg</p></DialogContent>
+    <DialogButtons>
+        <TelerikButton ThemeColor="primary" OnClick="@(() => AskAnswer(true))">Yes</TelerikButton>
+        <TelerikButton OnClick="@(() => AskAnswer(false))">No</TelerikButton>
+    </DialogButtons>
+</TelerikDialog>
 </TelerikRootComponent>
 
 @code {
@@ -245,7 +253,16 @@
 
     void Warn(string msg) => NotificationRef?.Show(msg, ThemeConstants.Notification.ThemeColor.Warning);
     void Ok(string msg) => NotificationRef?.Show(msg, ThemeConstants.Notification.ThemeColor.Success);
-    async Task<bool> Ask(string msg) => await _js.InvokeAsync<bool>("confirm", msg);
+    TaskCompletionSource<bool>? askTcs;
+    bool showAsk;
+    string askMsg = "";
+    Task<bool> Ask(string msg)
+    {
+        askMsg = msg; showAsk = true; askTcs = new TaskCompletionSource<bool>();
+        StateHasChanged();
+        return askTcs.Task;
+    }
+    void AskAnswer(bool yes) { showAsk = false; askTcs?.TrySetResult(yes); }
 
     static DateTime EndOfMonth(DateTime d) => new DateTime(d.Year, d.Month, DateTime.DaysInMonth(d.Year, d.Month));
 
@@ -314,12 +331,21 @@
                 EmpNumber = empNumber.Trim(), ClNumber = clNumber, ClName = cl.ClName2, DutyDate = dutyDate.Value, DutyEnd = dutyEnd.Value,
                 Desig = desig ?? "", Note = note, SetHired = dateHired == null
             }, Opis, Conn);
+            await FollowPayrollGroup();
             editing = false;
             Ok("New transaction saved successfully.");
         }
         catch (Exception ex) { Console.Error.WriteLine("2308 save: " + ex); Warn("Unable to save the transaction."); }
         finally { busy = false; }
         if (number != "" && await Ask("New transaction saved successfully. Print this record?")) await Print();
+    }
+
+    // -- the employee follows the client's payroll group (13T/102); the order stays saved even if this fails --
+    async Task FollowPayrollGroup()
+    {
+        if (string.IsNullOrWhiteSpace(Uc?.OpayDb)) return;
+        try { await _payGrpClients._03Sync(Opis, Uc.OpayDb, Conn, empNumber.Trim()); }
+        catch (Exception ex) { Console.Error.WriteLine("payroll group follow: " + ex); }
     }
 
     async Task Delete()

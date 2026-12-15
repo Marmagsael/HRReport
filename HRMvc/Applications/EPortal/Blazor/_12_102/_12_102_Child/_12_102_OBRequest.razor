@@ -1,6 +1,7 @@
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.Interface
 @using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Modules._LeaveObConflict
 @using HRApiLibrary.DataAccess._20_Pay.Interface
 @using HRMvc.Applications._00GeneralComponents
 @using HRMvc.Applications.PayrollReport.Views.Blazor.Components
@@ -153,7 +154,7 @@
                         <div class="w-50p p-2 d-flex align-items-center">Start<span class="txt-red">*</span></div>
                         <div class="w-150p">
                             <RadzenDatePicker @bind-Value="ob.ObStart"
-                                Change="PopulateDtls"
+                                Change="DatesChanged"
                                 DateFormat="MM/dd/yyyy"
                                 AllowInput="false"
                                 class="mb-date-accent w-150p" />
@@ -163,12 +164,16 @@
                         <div class="w-50p p-2 d-flex align-items-center">End<span class="txt-red">*</span></div>
                         <div class="w-150p">
                             <RadzenDatePicker @bind-Value="ob.ObEnd"
-                                Change="PopulateDtls"
+                                Change="DatesChanged"
                                 DateFormat="MM/dd/yyyy"
                                 AllowInput="false"
                                 class="mb-date-accent w-150p" />
                         </div>
                     </div>
+                    @if (conflictMsg != "")
+                    {
+                        <div class="alert alert-danger small py-1 px-2 mt-2 mb-0">@conflictMsg</div>
+                    }
                 </td>
             </tr>
 
@@ -329,6 +334,7 @@
     bool                                showMyRequest   = false;
     bool                                isLoading       = false;
     bool                                showPrint       = false;
+    string                              conflictMsg     = string.Empty;      // a leave or OB already on the chosen dates
     V00_RepVars                         rv              = new();
 
     protected override async Task OnInitializedAsync()
@@ -339,7 +345,7 @@
         @* --- Day Type dropdown : ObDuration ( 1 Whole day, 2 First-Half, 3 Second-Half ) --- *@
         obDurations = await _obDuration._02s(Uc?.SchemaUserPis, Uc?.Conn) ?? [];
 
-        PopulateDtls();
+        await DatesChanged();
 
         @* --- Approvers ( same as Leave: LeaveGrpApprover, level 1 = first, level 2 = final ) --- *@
         var resApprovers = await _lvgrpApprover._02ByEmpmasId(Uc?.EmpmasId, Uc?.SchemaUserPis, Uc?.Conn) ?? [];
@@ -351,7 +357,24 @@
         finalApprovers.Insert(0, new() { ApproverId = 0, ApproverName = "No Assigned Approver" });
     }
 
-    void New() { ob = new(); dtls = []; msg = string.Empty; showMyRequest = false; PopulateDtls(); }
+    async Task New() { ob = new(); dtls = []; msg = string.Empty; showMyRequest = false; await DatesChanged(); }
+
+    async Task DatesChanged()
+    {
+        PopulateDtls();
+        await CheckConflict();
+    }
+
+    async Task CheckConflict()
+    {
+        conflictMsg = string.Empty;
+        if (!IsLocked || ob.ObStart.Date > ob.ObEnd.Date || (Uc?.EmpmasId ?? 0) <= 0) return;
+
+        var hits = await _conflict._02(new M_LeaveObCheck { EmpmasId = Uc!.EmpmasId ?? 0, Start = ob.ObStart, End = ob.ObEnd, ExceptObaId = ob.Id ?? 0 },
+                                       Uc.SchemaUserPis!, Uc.OpisDb!, Uc.Conn!);
+        if (hits.Count > 0)
+            conflictMsg = $"You cannot file OB on these dates. Already filed : {DA_LeaveObConflict.Describe(hits)}.";
+    }
 
     void PopulateDtls()
     {
@@ -398,13 +421,10 @@
 
     async Task<bool> Save()
     {
-        @* --- Check for Overlapping OB ( For Approval / Approved ) --- *@
-        var resOverlapping = await _obApplication._02Overlapping(Uc?.EmpmasId, ob.Id, ob.ObStart, ob.ObEnd, Uc?.SchemaUserPis, Uc?.Conn);
-        if (resOverlapping != null && resOverlapping.Any()) {
-            await _DialogService.Alert(
-                @"The OB request could not be saved because the selected dates overlap with an existing OB request.
-                  Please review your current OB requests and modify the dates to avoid any overlap.",
-                "Overlapping OB Request", new AlertOptions() { OkButtonText = "OK" });
+        @* --- checked again : a leave or OB may have been filed while the form was open --- *@
+        await CheckConflict();
+        if (conflictMsg != string.Empty) {
+            await _DialogService.Alert(conflictMsg, "Dates Already Filed", new AlertOptions() { OkButtonText = "OK" });
             return false;
         }
 
@@ -494,6 +514,7 @@
                     .Where(d => d != null).Select(d => d!).ToList();
         showMyRequest = false;
         msg = string.Empty;
+        await CheckConflict();
     }
 
     @* --- Print : header values go as report parameters, the OB details as the data source --- *@
@@ -570,12 +591,13 @@
                     && !string.IsNullOrWhiteSpace(ob.Purpose)
                     && !string.IsNullOrWhiteSpace(ob.ContactPerson)
                     && !string.IsNullOrWhiteSpace(ob.TelNo);
-    bool CanSave => IsLocked && IsHdrValid;
+    bool CanSave => IsLocked && IsHdrValid && conflictMsg == string.Empty;
     bool CanPrint => (ob.Id ?? 0) > 0 && dtls.Any();
-    bool CanSend => ob.Status is "S" && IsHdrValid && ob.Approver2Id > 0;
+    bool CanSend => ob.Status is "S" && IsHdrValid && ob.Approver2Id > 0 && conflictMsg == string.Empty;
 }
 
 @inject IAtttemplateDataAccess          _attTemplate
+@inject IDA_LeaveObConflict             _conflict
 @inject ILeavegrpapproverDataAccess     _lvgrpApprover
 @inject IObapplicationDataAccess        _obApplication
 @inject IObapplicationdtlDataAccess     _obApplicationDtl

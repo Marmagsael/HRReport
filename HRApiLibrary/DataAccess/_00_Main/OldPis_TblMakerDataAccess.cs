@@ -476,6 +476,8 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         await ExecLegacy(sql, conn);
     }
 
+    public Task _01CoinfoTable(string? schema, string? connName = "MySqlConn") => _01Coinfo(schema, connName);
+
     private async Task _01Coinfo(string? schema, string? conn)
     {
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`coinfo` (
@@ -505,12 +507,16 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `schematruc`    varchar(45) DEFAULT NULL,
                         `schemaipay`    varchar(45) DEFAULT NULL,
                         `isHeadOffice`  tinyint unsigned DEFAULT '0',
+                        `EmpnumberAutomation` int NOT NULL DEFAULT 0,
+                        `CanMigrateEmpRecord` int NOT NULL DEFAULT 0,
                         PRIMARY KEY (`CoName`)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
         foreach (var (col, def) in new[] {
             ("Add1", "`Add1` varchar(250) DEFAULT NULL AFTER `CoAdd`"),
             ("Add2", "`Add2` varchar(250) DEFAULT NULL AFTER `Add1`"),
-            ("RegNo", "`RegNo` varchar(60) DEFAULT NULL AFTER `Add2`")
+            ("RegNo", "`RegNo` varchar(60) DEFAULT NULL AFTER `Add2`"),
+            ("EmpnumberAutomation", "`EmpnumberAutomation` int NOT NULL DEFAULT 0"),
+            ("CanMigrateEmpRecord", "`CanMigrateEmpRecord` int NOT NULL DEFAULT 0")
         })
         {
             var has = await _sql.FetchData<long, dynamic>(
@@ -1512,7 +1518,8 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `CHANGEBY` varchar(10) DEFAULT NULL,
                         `CHANGEDT` varchar(10) DEFAULT NULL,
                         `POSTED` varchar(1) DEFAULT NULL,
-                        `mode` varchar(1) NOT NULL DEFAULT 'L'
+                        `mode` varchar(1) NOT NULL DEFAULT 'L',
+                        `REASON` varchar(254) DEFAULT NULL
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
 
@@ -1529,6 +1536,13 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
             new { Schema = schema }, conn);
         if (hasPay.FirstOrDefault() == 0)
             await ExecLegacy($"ALTER TABLE {schema}.`leave1` ADD COLUMN `DAYS_WITHPAY` double(5,2) DEFAULT NULL AFTER `WITHPAY`", conn);
+
+        // -- reason of the leave (from the employee portal application or the HR entry) --
+        var hasReason = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.columns where table_schema = @Schema and table_name = 'leave1' and column_name = 'REASON'",
+            new { Schema = schema }, conn);
+        if (hasReason.FirstOrDefault() == 0)
+            await ExecLegacy($"ALTER TABLE {schema}.`leave1` ADD COLUMN `REASON` varchar(254) DEFAULT NULL", conn);
     }
 
     // -- Official business (OB Entry) : one row per OB, like leave1 for the leave --

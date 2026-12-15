@@ -2,16 +2,29 @@
 @using HRApiLibrary.DataAccess._10_Pis.Interface
 @using HRApiLibrary.DataAccess._10_Pis.OPis
 @using System.Text.RegularExpressions;
+@using HRApiLibrary.Modules._2052O
+
+<link rel="stylesheet" href="css/employee-migrate.css" />
 
 
 <div style="width:100%; overflow:auto;">
-    <EditForm Model="@V.EmpmasToEdit" OnSubmit="@OnSubmit" class="h-100 d-flex flex-column">
+    <EditForm Model="@V.EmpmasToEdit" OnSubmit="@OnSubmit" class="h-100 d-flex flex-column" hidden="@MigrateOpen">
 
          <div class="p-0">
             <div class="card-header d-flex gap-3">
                 <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="submit" tabindex="9">
                     Save
                 </button>
+
+                @if (CanMigrate && V.IsNewEntry != true)
+                {
+                    <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray @(HasTargets ? "" : "disabled")" type="button" tabindex="10" disabled="@(!HasTargets)" title="@(HasTargets ? "" : "There is no other company associated with this company.")" @onclick="OpenMigrate">
+                        <div class="d-flex gap-2 align-items-center">
+                            <TelerikFontIcon Icon="@FontIcon.Copy" Size="@ThemeConstants.FontIcon.Size.Medium" />
+                            <small>Migrate Employee Record</small>
+                        </div>
+                    </button>
+                }
             </div>
           </div>
 
@@ -33,6 +46,8 @@
                                     OnBlur="OnEmpNumberLostFocus">
 
                         <TextBoxSuffixTemplate>
+                          @if (AutoNo)
+                          {
                             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray @((EnableAutoGenrateEmpNo && V.IsNewEntry == true) ? "" : "disabled")"
                                     type="button"
                                     tabindex="2"
@@ -44,6 +59,7 @@
                                     <small>Automate No. </small> &nbsp;
                                 </div>
                             </button>
+                          }
                         </TextBoxSuffixTemplate>
                     </TelerikTextBox>
 
@@ -217,6 +233,56 @@
         </div>
     </EditForm>
 
+    @if (MigrateOpen)
+    {
+        <div class="em-body">
+            <div class="em-title">Migrate Employee Record</div>
+                <div class="em-row">
+                    <label>Employee</label>
+                    <b>@V.EmpmasToEdit.EmpNumber - @V.EmpmasToEdit.EmpLastNm, @V.EmpmasToEdit.EmpFirstNm</b>
+                </div>
+                <div class="em-row">
+                    <label>Migrate to</label>
+                    <TelerikDropDownList Data="@Companies" TextField="CompanyName" ValueField="Id"
+                                         @bind-Value="TargetId" DefaultText="Select company..." Width="100%" />
+                </div>
+                @if (Companies.Count == 0)
+                {
+                    <div class="em-muted">There is no other company associated with this company.</div>
+                }
+                <div class="em-hdr">
+                    <span>Records to copy</span>
+                    <a href="javascript:void(0)" @onclick="@(() => SelTables = Tables.Select(t => t.Name).ToList())">All</a>
+                    <a href="javascript:void(0)" @onclick="@(() => SelTables = new())">None</a>
+                </div>
+                <div class="em-list">
+                    <label class="em-item"><input type="checkbox" checked disabled /> <span>Employee master (empmas)</span></label>
+                    @foreach (var t in Tables)
+                    {
+                        var name = t.Name;
+                        <label class="em-item">
+                            <input type="checkbox" checked="@SelTables.Contains(name)" @onchange="@(e => ToggleTable(name, (bool)(e.Value ?? false)))" />
+                            <span>@name</span><span class="em-muted">@t.Rows row(s)</span>
+                        </label>
+                    }
+                </div>
+                <div class="em-muted">Matched by Emp. No. If the employee is not yet in the target company the record is inserted, otherwise it is updated.</div>
+                <div class="em-actions">
+                    <TelerikButton OnClick="@RunMigrate" Enabled="@(!MigrateBusy && TargetId > 0)" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary">Migrate</TelerikButton>
+                    <TelerikButton OnClick="@(() => MigrateOpen = false)" FillMode="@ThemeConstants.Button.FillMode.Outline">Close</TelerikButton>
+                </div>
+                @if (MigrateLog.Count > 0)
+                {
+                    <div class="em-log">
+                        @foreach (var r in MigrateLog)
+                        {
+                            <div>@r.Action: <b>@r.Table</b> (@r.Rows)</div>
+                        }
+                    </div>
+                }
+            </div>
+    }
+
 
     @if (V.IsNewEntry == true && !string.IsNullOrEmpty(V.LastEmpNumber))
     {
@@ -243,6 +309,8 @@
 
 @inject I_00UsersAccess         _user
 @inject IOEmpmasDataAccess      _oempmas
+@inject IDA_2052O               _mig
+@inject IOCoinfoDataAccess      _coinfo
 @inject I_10_EmpmasDataAccess   _empmas
 
 
@@ -259,6 +327,76 @@
 
     [Parameter] public EventCallback ChildAction { get; set; }
 
+
+    private bool AutoNo;
+    private bool CanMigrate;
+    private bool HasTargets;
+    private bool MigrateOpen;
+    private bool MigrateBusy;
+    private int TargetId;
+    private List<M2052_Company> Companies = new();
+    private List<M2052_Table> Tables = new();
+    private List<string> SelTables = new();
+    private List<M2052_MigrateResult> MigrateLog = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var co = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            AutoNo     = co?.EmpnumberAutomation == 1;
+            CanMigrate = co?.CanMigrateEmpRecord == 1;
+            if (CanMigrate)
+            {
+                Companies = await _mig._02TargetCompanies(Uc.SchemaMain, Uc.OpisDb, Uc.Conn);
+                HasTargets = Companies.Count > 0;
+            }
+        }
+        catch (Exception ex) { Console.WriteLine(ex); }
+    }
+
+    private async Task OpenMigrate()
+    {
+        try
+        {
+            MigrateLog = new();
+            TargetId = 0;
+            var emp = V.EmpmasToEdit.EmpNumber?.Trim() ?? "";
+            Companies = await _mig._02TargetCompanies(Uc.SchemaMain, Uc.OpisDb, Uc.Conn);
+            Tables = await _mig._02EmployeeTables(Uc.OpisDb!, emp, Uc.Conn);
+            SelTables = Tables.Select(t => t.Name).ToList();
+            MigrateOpen = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show($"Unable to open migrate. {ex.Message}", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private void ToggleTable(string name, bool on)
+    {
+        if (on && !SelTables.Contains(name)) SelTables.Add(name);
+        if (!on) SelTables.Remove(name);
+    }
+
+    private async Task RunMigrate()
+    {
+        var target = Companies.FirstOrDefault(c => c.Id == TargetId);
+        if (target == null) return;
+        MigrateBusy = true;
+        try
+        {
+            MigrateLog = await _mig._01Migrate(Uc.OpisDb!, target.OldPis, V.EmpmasToEdit.EmpNumber!.Trim(), SelTables.ToList(), Uc.Conn);
+            NotificationRef?.Show($"Employee record migrated to {target.CompanyName}.", ThemeConstants.Notification.ThemeColor.Success);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show($"Unable to migrate. {ex.Message}", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        MigrateBusy = false;
+    }
 
     private int?  userId            = 0;
     private bool isBusy             = false;

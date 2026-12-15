@@ -1,64 +1,167 @@
-﻿@using HRMvc.Applications.PisReport.Vars
-@using HRMvc.Applications.PisReport.Views.Blazor._2213
+﻿@using HRApiLibrary.Modules._2213O
+@using HRApiLibrary.Modules._2308O
+@using Telerik.SvgIcons
+
+@inject IDA_2213O _da
+@inject IDA_2308O _company
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+
+<link rel="stylesheet" href="css/on-leave-report.css" />
 
 <TelerikRootComponent>
-    <div class="position-relative">
+    <div class="olr">
+        <h5 class="olr-title">On-Leave Report</h5>
 
-        @*--- TELERIK NOTIFICATION ---*@
-        <TelerikNotification @ref="@NotificationRef"
-                             HorizontalPosition="@NotificationHorizontalPosition.Right"
-                             VerticalPosition="@NotificationVerticalPosition.Top"
-                             AnimationType="@AnimationType.SlideLeft" />
+        <div class="olr-bar">
+            <div class="olr-field">
+                <label>From</label>
+                <TelerikDatePicker @bind-Value="@DateFrom" Format="MM/dd/yyyy" Width="160px" />
+            </div>
+            <div class="olr-field">
+                <label>To</label>
+                <TelerikDatePicker @bind-Value="@DateTo" Format="MM/dd/yyyy" Width="160px" />
+            </div>
+            <TelerikButton OnClick="@Load" ThemeColor="primary" Icon="@SvgIcon.Search" Enabled="@(!busy)">Show</TelerikButton>
+            <div class="olr-field">
+                <label>Leave Type</label>
+                <TelerikDropDownList Data="@leaveTypes" Value="@leaveCode" ValueChanged="@((string v) => { leaveCode = v; Filter(); })" TextField="Name" ValueField="Code" Width="200px" />
+            </div>
+            <div class="olr-field">
+                <label>Search</label>
+                <TelerikTextBox Value="@search" ValueChanged="@((string v) => { search = v; Filter(); })" DebounceDelay="250" Placeholder="Emp No., name or control no." Width="240px" />
+            </div>
+            <TelerikButton OnClick="@Print" Icon="@SvgIcon.FilePdf" Enabled="@(!busy && shown.Count > 0)">Print (PDF)</TelerikButton>
+            <div class="olr-summary">@summary</div>
+        </div>
 
-        @*--- TELERIK LOADER ---*@
-        <TelerikLoaderContainer Visible="@v.IsLoading"
-                                LoaderType="@LoaderType.ConvergingSpinner" />
+        @if (error != null)
+        {
+            <div class="alert alert-danger py-2">@error</div>
+        }
 
-        @*--- PARAMETERS ---*@
-        <CascadingValue Value="@Uc">
-            <CascadingValue Value="@v">
-                <CascadingValue Value="@rv">
-                    <CascadingValue Value="@NotificationRef">
-                        <_00BT_FullW HdrCaption="On-Leave Report">
-                            <Details>
+        <TelerikLoaderContainer Visible="@busy" />
 
-                                @*--- REPORT ---*@
-                                <_02BTRep Rv="rv" ChildAction="ChildAction" />
-
-                                <_2213_DatePicker ChildAction="ChildAction" />
-                                <_2213_OnLeaveList ChildAction="ChildAction" />
-
-                            </Details>
-                        </_00BT_FullW>
-                    </CascadingValue>
-                </CascadingValue>
-            </CascadingValue>
-        </CascadingValue>
+        <TelerikGrid Data="@shown" TItem="M2213_Leave" Pageable="true" PageSize="50" Sortable="true" Resizable="true" Height="65vh" Size="@ThemeConstants.Grid.Size.Small">
+            <GridToolBarTemplate>
+                <GridCommandButton Command="ExcelExport" Icon="@SvgIcon.FileExcel" Enabled="@(shown.Count > 0)">Export to Excel</GridCommandButton>
+            </GridToolBarTemplate>
+            <GridExport>
+                <GridExcelExport FileName="@ExcelName" AllPages="true" />
+            </GridExport>
+            <GridSettings>
+                <GridPagerSettings PageSizes="@pageSizes" />
+            </GridSettings>
+            <GridColumns>
+                <GridColumn Field="@nameof(M2213_Leave.EmpNumber)" Title="Emp No." Width="90px" />
+                <GridColumn Field="@nameof(M2213_Leave.EmpName)" Title="Emp Name" Width="230px" />
+                <GridColumn Field="@nameof(M2213_Leave.ControlNo)" Title="Control No." Width="110px" />
+                <GridColumn Field="@nameof(M2213_Leave.DateFiled)" Title="Date Filed" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+                <GridColumn Field="@nameof(M2213_Leave.LeaveType)" Title="Leave Type" Width="150px" />
+                <GridColumn Field="@nameof(M2213_Leave.DateStart)" Title="Date Start" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+                <GridColumn Field="@nameof(M2213_Leave.DateEnd)" Title="Date End" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+                <GridColumn Field="@nameof(M2213_Leave.NoDays)" Title="No. of Days" Width="100px" DisplayFormat="{0:0.##}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(M2213_Leave.WithPay)" Title="With Pay" Width="90px" />
+                <GridColumn Field="@nameof(M2213_Leave.Reason)" Title="Reason" Width="260px" />
+            </GridColumns>
+            <NoDataTemplate>
+                <div class="text-center text-secondary p-4">No records found.</div>
+            </NoDataTemplate>
+        </TelerikGrid>
     </div>
 
+    @if (pdf != null)
+    {
+        <TelerikWindow Modal="true" Visible="true" VisibleChanged="@((bool v) => { if (!v) pdf = null; })" Width="90vw" Height="92vh">
+            <WindowTitle>On-Leave Report</WindowTitle>
+            <WindowActions><WindowAction Name="Close" /></WindowActions>
+            <WindowContent>
+                <iframe src="data:application/pdf;base64,@pdf" class="olr-pdf"></iframe>
+            </WindowContent>
+        </TelerikWindow>
+    }
 </TelerikRootComponent>
 
 @code {
-    [Parameter]
-    public UserClaimsModel Uc { get; set; } = new();
+    [Parameter] public UserClaimsModel Uc { get; set; } = new();
 
-    V2102Model v = new();
-    V00_RepVars rv = new();
+    DateTime? DateFrom = DateTime.Today;
+    DateTime? DateTo = DateTime.Today;
+    DateTime shownFrom, shownTo;
 
-    private TelerikNotification? NotificationRef;
+    List<M2213_Leave> rows = [], shown = [];
+    List<M2213_LeaveType> leaveTypes = [];
+    List<int?> pageSizes = [25, 50, 100, 500, null];
+    string leaveCode = "", search = "", summary = "";
+    string? error, pdf;
+    bool busy;
 
+    string Opis => (Uc.OpisDb ?? "").Trim();
+    string Conn => Uc.Conn ?? "";
+    string ExcelName => $"OnLeave_{shownFrom:yyyyMMdd}_{shownTo:yyyyMMdd}";
 
     protected override async Task OnInitializedAsync()
     {
-        v.IsLoading = false;
+        try
+        {
+            leaveTypes = [new() { Code = "", Name = "All leave types" }, .. await _da._02LeaveTypes(Opis, Conn)];
+        }
+        catch (Exception ex) { Log("leave types", ex); error = "Unable to load the leave types."; return; }
+
+        await Load();
     }
 
-
-
-    private async Task ChildAction()
+    async Task Load()
     {
-        if (v == null) return;
+        error = null;
+        if (DateFrom == null || DateTo == null) { error = "Enter both dates."; return; }
+        if (DateTo < DateFrom) { error = "The To date is earlier than the From date."; return; }
 
-        v.Action = "";
+        busy = true;
+        try
+        {
+            rows = await _da._02OnLeave(DateFrom.Value, DateTo.Value, Opis, Conn);
+            shownFrom = DateFrom.Value;
+            shownTo = DateTo.Value;
+        }
+        catch (Exception ex)
+        {
+            Log("list", ex);
+            rows = [];
+            error = "Unable to load the on-leave list.";
+        }
+        finally { busy = false; }
+        Filter();
     }
+
+    void Filter()
+    {
+        var text = (search ?? "").Trim();
+        shown = rows.Where(r => (string.IsNullOrEmpty(leaveCode) || r.LeaveCode.Equals(leaveCode, StringComparison.OrdinalIgnoreCase))
+                             && (text == "" || r.EmpNumber.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || r.EmpName.Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || r.ControlNo.Contains(text, StringComparison.OrdinalIgnoreCase)))
+                    .ToList();
+        summary = $"Records: {shown.Count}    Employees: {shown.Select(r => r.EmpNumber).Distinct().Count()}";
+    }
+
+    async Task Print()
+    {
+        busy = true;
+        try
+        {
+            var company = await _company._02Company(Opis, Conn);
+            var logo = (await _logo.GetAsync(Uc))?.Data;
+            var period = shownFrom == shownTo ? $"On leave on {shownFrom:MM/dd/yyyy}" : $"On leave from {shownFrom:MM/dd/yyyy} to {shownTo:MM/dd/yyyy}";
+            pdf = Convert.ToBase64String(OnLeavePdf.Build(new OnLeavePdfData
+            {
+                Logo = logo, CompName = company.Name, CompAdd = company.Address, Period = period,
+                LeaveType = leaveTypes.FirstOrDefault(t => t.Code == leaveCode)?.Name ?? "All leave types",
+                Rows = shown
+            }));
+        }
+        catch (Exception ex) { Log("pdf", ex); error = "Unable to create the PDF."; }
+        finally { busy = false; }
+    }
+
+    void Log(string what, Exception ex) => Console.Error.WriteLine($"14/2213 {what} failed (OpisDb={Opis}): {ex}");
 }
