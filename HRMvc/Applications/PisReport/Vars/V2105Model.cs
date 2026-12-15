@@ -18,6 +18,7 @@
         public DateTime?    DateHired       { get; set; } 
         public string?      EmpStatus       { get; set; } = "";
         public string?      ClName          { get; set; } = "";
+        public byte[]?      Logo            { get; set; } = null;
 
 
         // Added --------------------------------------------------

@@ -3,6 +3,8 @@
 
 @inject Microsoft.Extensions.Configuration.IConfiguration _cfgT;
 @inject IOClientDataAccess _client;
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
 
 
 <div style="height:calc(100vh - 200px); position:relative; min-height:0;">
@@ -323,42 +325,32 @@
     }
 
 
+    // downloads the selected clients straight to Excel (no preview, no wait);
+    // V.RepDtls is left alone : it is the Deployment Listing data
     private async Task GenerateDOLEDeploymentReport()
     {
-      
+        var selected = V.SelectedDeployments?.Where(d => d != null).ToList() ?? new();
 
-        if (!V.RepDtls.Any()) { return; }
-
-        V.RepDtls = new List<OClientModel>();
-
-
-        if (!V.SelectedDeployments.Any())
+        if (!selected.Any())
         {
-            NotificationRef.Show("Select a record to export to Excel.", ThemeConstants.Notification.ThemeColor.Warning);
+            NotificationRef?.Show("Select a record to export to Excel.", ThemeConstants.Notification.ThemeColor.Warning);
             return;
         }
 
-        V.RepDtls = V.SelectedDeployments!;
-
-        Rv.MCaption = "Personnel Reporting";
-        Rv.RelativePath = "";
-        Rv.ReportData = [];
-        Rv.ReportData = V.RepDtls;
-
-        Rv.ReportParams["ReportTitle"] = "Personnel Reporting";
-        Rv.RelativePath = "Reports/_01Pis/J_2053_DE_DOLE.trdp";
-        Rv.SelectedFormat = "XLSX";
-
-        Rv.ShowReport = true;
-        if (Rv.SelectedFormat == "XLSX")
+        try
         {
-            await Task.Delay(2000);
-            Rv.ShowReport = false;
-            NotificationRef.Show("The Excel file has been generated successfully. Please check your browser's downloads.", ThemeConstants.Notification.ThemeColor.Success);
+            Rv.ReportParams["ReportTitle"] = "Personnel Reporting";
 
+            await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, "Reports/_01Pis/J_2053_DE_DOLE.trdp",
+                selected, Rv.ReportParams, "XLSX", $"Personnel_Reporting_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+
+            NotificationRef?.Show("The Excel file has been downloaded.", ThemeConstants.Notification.ThemeColor.Success);
         }
-
-        V.SelectedDeployments = new List<OClientModel>();
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to export to Excel. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
+        }
     }
 
     private async Task CloseReportModal()

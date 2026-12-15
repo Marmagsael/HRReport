@@ -1,64 +1,155 @@
-﻿@using HRMvc.Applications.PisReport.Vars
+﻿@using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRMvc.Applications.PisReport.Vars
 @using HRMvc.Applications.PisReport.Views.Blazor._2109
 
+@inject IOClientDataAccess  _client
+@inject IOEmpstatDataAccess _empstat
+
+<style>
+    .ao-note { color:#6c757d; font-size:12px; }
+</style>
+
+@* Mockup: filters and layout only, no movement data or report yet *@
 <TelerikRootComponent>
     <div class="position-relative">
+        <TelerikNotification @ref="@NotificationRef" HorizontalPosition="@NotificationHorizontalPosition.Right" VerticalPosition="@NotificationVerticalPosition.Top" AnimationType="@AnimationType.SlideLeft" />
+        <TelerikLoaderContainer Visible="@v.IsLoading" LoaderType="@LoaderType.ConvergingSpinner" />
 
-        @*--- TELERIK NOTIFICATION ---*@
-        <TelerikNotification @ref="@NotificationRef"
-                             HorizontalPosition="@NotificationHorizontalPosition.Right"
-                             VerticalPosition="@NotificationVerticalPosition.Top"
-                             AnimationType="@AnimationType.SlideLeft" />
+        <CascadingValue Value="@v">
+            <_00BT_FullW HdrCaption="Manpower Movement">
+                <Details>
+                    <_02BTRep Rv="rv" ChildAction="ChildAction" />
 
-        @*--- TELERIK LOADER ---*@
-        <TelerikLoaderContainer Visible="@v.IsLoading"
-                                LoaderType="@LoaderType.ConvergingSpinner" />
+                    <div class="p-0">
+                        <div class="card-header d-flex gap-2 align-items-center">
+                            <div class="d-flex flex-row align-items-center card py-2 px-3">
+                                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" title="Filter Status and Client" @onclick="() => showSettings = true">
+                                    <span><i class="fa-solid fa-filter me-1"></i> Filter Status and Client</span>
+                                </button>
+                            </div>
+                            <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                                <small class="text-muted pe-3 border-end">Date Covered</small>
+                                <TelerikDatePicker @bind-Value="@v.StartDate" Width="140px" />
+                                <span class="text-muted">to</span>
+                                <TelerikDatePicker @bind-Value="@v.EndDate" Width="140px" />
+                            </div>
+                            <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                                <small class="text-muted pe-3 border-end">Report Format</small>
+                                <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="Generate">Generate</button>
+                            </div>
+                        </div>
+                        <div class="px-3 pt-2 small text-muted">@FilterSummary</div>
 
-        @*--- PARAMETERS ---*@
-        <CascadingValue Value="@Uc">
-            <CascadingValue Value="@v">
-                <CascadingValue Value="@rv">
-                    <CascadingValue Value="@NotificationRef">
-                        <_00BT_FullW HdrCaption="Manpower Movement">
-                            <Details>
+                        <_2109_ManpowerMovementList />
 
-                                @*--- REPORT ---*@
-                                <_02BTRep Rv="rv" ChildAction="ChildAction" />
+                        <TelerikWindow Modal="true" @bind-Visible="@showSettings" Width="460px" Height="600px">
+                            <WindowTitle>Filter Status and Client</WindowTitle>
+                            <WindowContent>
+                                <TelerikTabStrip>
+                                    <TabStripTab Title="Status">
+                                        <div class="ao-note mb-2">Check the statuses of the employees you want to display in the list.</div>
+                                        <TelerikGrid Data="@statuses" Height="370px" Size="@ThemeConstants.Grid.Size.Small">
+                                            <GridColumns>
+                                                <GridColumn Field="@nameof(OEmpstatModel.IsMarked)" Title="" Width="50px">
+                                                    <HeaderTemplate><TelerikCheckBox Value="@AllStatusesMarked" Indeterminate="@SomeStatusesMarked" ValueChanged="@((bool value) => MarkAllStatuses(value))" /></HeaderTemplate>
+                                                    <Template>
+                                                        @{
+                                                            var s = (OEmpstatModel)context;
+                                                        }
+                                                        <TelerikCheckBox @bind-Value="@s.IsMarked" />
+                                                    </Template>
+                                                </GridColumn>
+                                                <GridColumn Field="@nameof(OEmpstatModel.Name)" Title="Employee Status" />
+                                            </GridColumns>
+                                        </TelerikGrid>
+                                    </TabStripTab>
 
-                                <_2109_FilterOption ChildAction="ChildAction" />
-                                <_2109_ManpowerMovementList ChildAction="ChildAction" />
-
-                            </Details>
-                        </_00BT_FullW>
-                    </CascadingValue>
-                </CascadingValue>
-            </CascadingValue>
+                                    <TabStripTab Title="Client">
+                                        <div class="ao-note mb-2">Check the clients to include.</div>
+                                        <TelerikTextBox @bind-Value="@clientSearch" Placeholder="Search client" DebounceDelay="200" Class="mb-2" />
+                                        <TelerikGrid Data="@FilteredClients" Height="320px" Size="@ThemeConstants.Grid.Size.Small">
+                                            <GridColumns>
+                                                <GridColumn Field="@nameof(OClientModel.IsSelectedB)" Title="" Width="50px">
+                                                    <HeaderTemplate><TelerikCheckBox Value="@AllClientsMarked" Indeterminate="@SomeClientsMarked" ValueChanged="@((bool value) => MarkAllClients(value))" /></HeaderTemplate>
+                                                    <Template>
+                                                        @{
+                                                            var c = (OClientModel)context;
+                                                        }
+                                                        <TelerikCheckBox Value="@c.IsSelectedB" ValueChanged="@((bool value) => c.IsSelectedB = value)" />
+                                                    </Template>
+                                                </GridColumn>
+                                                <GridColumn Field="@nameof(OClientModel.ClName)" Title="Client" />
+                                            </GridColumns>
+                                        </TelerikGrid>
+                                    </TabStripTab>
+                                </TelerikTabStrip>
+                            </WindowContent>
+                            <WindowActions>
+                                <WindowAction Name="Close" />
+                            </WindowActions>
+                        </TelerikWindow>
+                    </div>
+                </Details>
+            </_00BT_FullW>
         </CascadingValue>
     </div>
-
 </TelerikRootComponent>
 
 @code {
-    [Parameter]
-    public UserClaimsModel Uc { get; set; } = new();
+    [Parameter] public UserClaimsModel Uc { get; set; } = new();
 
-    V2102Model v = new();
+    V2109Model  v  = new();
     V00_RepVars rv = new();
+    List<OClientModel> clients = [];
+    List<OEmpstatModel> statuses = [];
+    string clientSearch = "";
+    bool showSettings;
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+    TelerikNotification? NotificationRef;
 
-    private TelerikNotification? NotificationRef;
+    List<OClientModel> FilteredClients => string.IsNullOrWhiteSpace(clientSearch)
+        ? clients
+        : clients.Where(c => (c.ClName ?? "").Contains(clientSearch.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
 
+    bool AllStatusesMarked => statuses.Count > 0 && statuses.All(s => s.IsMarked);
+    bool SomeStatusesMarked => statuses.Any(s => s.IsMarked) && !AllStatusesMarked;
+    bool AllClientsMarked => FilteredClients.Count > 0 && FilteredClients.All(c => c.IsSelectedB);
+    bool SomeClientsMarked => FilteredClients.Any(c => c.IsSelectedB) && !AllClientsMarked;
+
+    string FilterSummary =>
+        $"Status: {Summarize(statuses.Where(s => s.IsMarked).Select(s => s.Name).ToList(), statuses.Count)}"
+        + $"  ·  Clients: {Summarize(clients.Where(c => c.IsSelectedB).Select(c => c.ClName).ToList(), clients.Count)}";
+
+    static string Summarize(List<string?> picked, int total) =>
+        picked.Count == 0 ? "None"
+        : picked.Count == total ? "All"
+        : picked.Count <= 3 ? string.Join(", ", picked)
+        : $"{picked.Count} of {total} selected";
 
     protected override async Task OnInitializedAsync()
     {
-        v.IsLoading = false;
+        try
+        {
+            var res = await _client._02ByStatuss("Active", Uc.OpisDb!, Uc.Conn!) ?? [];
+            clients = [new OClientModel { ClNumber = "-", ClName = "- (No Client)" }, .. res!];
+            foreach (var c in clients) c.IsSelectedB = true;
+
+            statuses = (await _empstat._02s(Uc.OpisDb, Uc.Conn) ?? []).Where(s => !string.IsNullOrWhiteSpace(s?.Name)).ToList()!;
+            foreach (var s in statuses) s.IsMarked = s.IsResigned == "0";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+        }
     }
 
+    Task ChildAction() => Task.CompletedTask;
 
+    void MarkAllStatuses(bool value) { foreach (var s in statuses) s.IsMarked = value; }
+    void MarkAllClients(bool value)  { foreach (var c in FilteredClients) c.IsSelectedB = value; }
 
-    private async Task ChildAction()
-    {
-        if (v == null) return;
-
-        v.Action = "";
-    }
+    void Generate() =>
+        NotificationRef?.Show("Manpower Movement report is not available yet.", ThemeConstants.Notification.ThemeColor.Info);
 }

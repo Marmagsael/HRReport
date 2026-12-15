@@ -1,14 +1,16 @@
 ﻿@using HRMvc.Applications.PisReport.Vars
     
 <div class="p-0">
-    <div class="card-header d-flex gap-2">
+    <div class="card-header d-flex gap-2 align-items-center">
         <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="1">
             Search
         </button>
 
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="6">
-            Print
-        </button>
+        <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+            <small class="text-muted pe-3 border-end">Report Format</small>
+            <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="Generate">Generate</button>
+        </div>
 
     </div>
 </div>
@@ -29,7 +31,7 @@
                 <label class="fw-normal w-180p">Emp. No.</label>
 
                 <div class="col-12 col-md-7 col-lg-3">
-                    <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
+                    <TelerikTextBox @bind-Value="@V.EmpNumber"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2">
@@ -44,7 +46,7 @@
                 <label class="fw-normal w-180p">Name</label>
 
                 <div class="col-12 col-md-7 col-lg-5">
-                    <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
+                    <TelerikTextBox @bind-Value="@V.EmpName"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -60,7 +62,7 @@
                 <label class="fw-normal w-180p">Status</label>
 
                 <div class="col-12 col-md-7 col-lg-3">
-                    <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
+                    <TelerikTextBox @bind-Value="@V.EmpStatus"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -77,7 +79,7 @@
                 <label class="fw-normal w-180p">Client</label>
 
                 <div class="col-12 col-md-7 col-lg-5">
-                    <TelerikTextArea @bind-Value="@V.OEmpmas.Reason"
+                    <TelerikTextArea @bind-Value="@V.ClName"
                                      Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                      FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                      MaxLength="150"
@@ -101,11 +103,18 @@
     public UserClaimsModel Uc { get; set; } = new();
 
     [CascadingParameter]
-    public V2102Model V { get; set; } = new();
+    public V2214Model V { get; set; } = new();
 
     [Parameter]
     public EventCallback ChildAction { get; set; }
 
+    [CascadingParameter]
+    public TelerikNotification? NotificationRef { get; set; }
 
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
 
+    // Mockup: no report yet
+    void Generate() =>
+        NotificationRef?.Show("Detailed Deviation report is not available yet.", ThemeConstants.Notification.ThemeColor.Info);
 }

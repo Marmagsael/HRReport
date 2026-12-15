@@ -10,6 +10,14 @@
     <style>
         /* loader cover 70% lighter than the Telerik default (.5 -> .15) */
         .k-loader-container-overlay { opacity: .15 !important; }
+
+        /* small screens: the record takes the full width; the list opens from Search Employee */
+        @@media (max-width: 767.98px) {
+            .ee-area   { overflow: visible !important; }
+            .ee-split  { flex-direction: column; height: auto !important; }
+            .ee-list   { display: none !important; }   /* replaced by the Search Employee window */
+            .ee-record { width: 100% !important; height: auto !important; padding: 0 !important; }
+        }
     </style>
     <div class="position-relative">
 
@@ -34,11 +42,7 @@
                                 @*--- EMPLOYEE STATUS SETTINGS MODAL ---*@
                                 @if (v.ShowStatusModal == true)
                                 {
-                                    <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowStatusModal = false" ModalWidth="50%">
-                                        <Content>
-                                            <_2052_02_Modal_StatusSettings ChildAction="ChildAction" />
-                                        </Content>
-                                    </_00Modal>
+                                    <_2052_02_Modal_StatusSettings V="@v" Uc="@Uc" NotificationRef="@NotificationRef" ChildAction="ChildAction" />
                                 }
 
 
@@ -57,7 +61,7 @@
                                 @*--- EMPLOYEE DATA ENTRY MODAL ---*@
                                 @if (v.ShowDataEntry)
                                 {
-                                    <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowDataEntry = false" ModalWidth="50%">
+                                    <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowDataEntry = false" ModalWidth="min(800px, 80vw)">
                                         <Content>
                                             <_2052_01_Modal_DataEntry ChildAction="ChildAction" @ref="DataEntryRef" />
                                         </Content>
@@ -65,23 +69,23 @@
                                 }
 
                                 @*--- EMPLOYEE LIST AND EMPLOYEE RECORDS ---*@
-                                <div class="p-2 flex-grow-1 overflow-hidden position-relative">
+                                <div class="p-2 flex-grow-1 overflow-hidden position-relative ee-area">
 
                                     @*--- TELERIK LOADER (centered on the form, not the screen) ---*@
                                     <TelerikLoaderContainer 
                                         Visible="@v.IsLoading" 
                                         LoaderType="@LoaderType.ConvergingSpinner" />
 
-                                    <div class="d-flex gap-2 w-100 h-100">
+                                    <div class="d-flex gap-2 w-100 h-100 ee-split">
                                         @if (string.IsNullOrWhiteSpace(SelfEmpNumber))
                                         {
-                                        <div class="pe-1  h-100 overflow-hidden" style="width:28%; min-width:0;">
+                                        <div class="pe-1  h-100 overflow-hidden ee-list" style="width:28%; min-width:0;">
                                              <_2052_02_EmpList ChildAction="ChildAction" /> 
                                         </div>
 
                                         }
 
-                                        <div class="ps-1 pe-2 hide-scroll h-100 @(string.IsNullOrWhiteSpace(SelfEmpNumber) ? "w-85" : "w-100")" style=" min-width:0; overflow-y:auto; overflow-x:hidden;">
+                                        <div class="ps-1 pe-2 hide-scroll h-100 ee-record @(string.IsNullOrWhiteSpace(SelfEmpNumber) ? "w-85" : "w-100")" style=" min-width:0; overflow-y:auto; overflow-x:hidden;">
                                             @if (v.IsViewOnly)
                                             {
                                                 <_2052_04_RecordView ChildAction="ChildAction" />
@@ -96,7 +100,8 @@
 
                                 @if (string.IsNullOrWhiteSpace(SelfEmpNumber))
                                 {
-                                    <div class="bg-lightgray flex-shrink-0 mx-2 mb-2" style="color:#2c2f33; padding:5px 10px; font-size:small; border:1px solid #d9dde2; border-radius:5px;">
+                                    @* sticky: stays at the bottom of the screen while the page scrolls *@
+                                    <div class="bg-lightgray flex-shrink-0 mx-2 mb-2" style="position:sticky; bottom:0; z-index:5; color:#2c2f33; padding:5px 10px; font-size:small; border:1px solid #d9dde2; border-radius:5px; box-shadow:0 -2px 6px rgba(0,0,0,.06);">
                                         <span class="fw-bold">Visible Status: </span>@string.Join(", ", v.SelectedStatus.Select(s => s.Name))
                                     </div>
                                 }
@@ -140,6 +145,8 @@
 @inject I_10_EmpmasDataAccess _pisEmpmas
 
 @inject ISettingsDataAccess _settings;
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
+@inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 
 @code {
     [Parameter]
@@ -149,29 +156,33 @@
     [Parameter] public string?  SelfEmpNumber   { get; set; }
     [Parameter] public bool     ViewOnly        { get; set; }
 
-    V2052       v  = new();
+    // loader shows on the prerendered page
+    V2052       v  = new() { IsLoading = true };
     V00_RepVars rv = new();
 
     private TelerikNotification? NotificationRef;
 
     private _2052_01_Modal_DataEntry DataEntryRef;
 
-    protected override async Task OnInitializedAsync()
+    // load after the first interactive render (does not run during prerender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (!firstRender) return;
 
         if (Uc.Conn == null || Uc.OpisDb == null || Uc.OpayDb == null)
         {
-            NotificationRef.Show("Something went wrong while loading the employee page. Please refresh or contact your system administrator.", ThemeConstants.Notification.ThemeColor.Error);
+            v.IsLoading = false;
+            NotificationRef?.Show("Something went wrong while loading the employee page. Please refresh or contact your system administrator.", ThemeConstants.Notification.ThemeColor.Error);
+            StateHasChanged();
             return;
         }
-
-        v.IsLoading = true;
 
         try
         {
             if (!string.IsNullOrWhiteSpace(SelfEmpNumber))
             {
                 v.IsViewOnly        = ViewOnly;
+                v.IsSelf            = true;
                 v.SelectedEmpnumber = SelfEmpNumber.Trim();
                 await LoadEmployeeStatus();
                 await LoadDropdownValues();
@@ -197,9 +208,8 @@
         finally
         {
             v.IsLoading = false;
+            StateHasChanged();
         }
-
-
     }
 
     private async Task ChildAction()
@@ -255,6 +265,7 @@
 
             var res = await _empmas._02By1stLetterRangeByStatus("A", "J", statuses, Uc.OpisDb, Uc.Conn);
             v.EmpmasList = res;
+            v.EmpListTab = 1;   // the list shows A-J again
 
             var employeeExistInList = v.EmpmasList.Any(e => e.EmpNumber == v.SelectedEmpnumber);
 
@@ -372,14 +383,29 @@
         };
     }
 
+    // same source as the PIS reports: company info (Coinfo), then RCoInfo
     private async Task _02LoadCompanyInfo()
     {
-        // var res = await _pisRep._02CoInfo(Uc.OpisDb!, Uc.Conn!);
-        var res = await _settings._02(1, Uc.SchemaUserPay!, Uc.Conn!);
+        try
+        {
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
 
-        rv.ReportParams["CoName"] = res.CoFullName ?? "";
-        rv.ReportParams["CoAddress"] = res.CoAddress ?? "";
+            rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load company information.", ThemeConstants.Notification.ThemeColor.Error);
+        }
     }
+
+    static string? Pick(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
 
     private async Task GenerateReport()
     {
@@ -420,10 +446,8 @@
             var empstats = await _oempstat._02s(Uc.OpisDb, Uc.Conn) ?? new();
             v.OEmpstats = empstats.Where(e => !string.IsNullOrWhiteSpace(e.Name)).ToList();
 
-            if (v.OEmpstatVisibleStatus.Any())
-            {
-                v.SelectedStatus = v.OEmpstats.Where(e => v.OEmpstatVisibleStatus.Any(a => (e.Code).Trim() == (a.Empstat_).Trim())).ToList();
-            }
+            // same as the reports: start with the not-resigned statuses
+            v.SelectedStatus = v.OEmpstats.Where(e => e?.IsResigned == "0").ToList();
         }
         catch (Exception ex)
         {

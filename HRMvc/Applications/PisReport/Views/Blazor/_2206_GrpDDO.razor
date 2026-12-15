@@ -1,48 +1,76 @@
 @using HRApiLibrary.DataAccess._10_Pis.OPis
 @using HRApiLibrary.Models._10_Pis.OPis
+@using HRMvc.Applications.PisReport.Vars
 @using HRMvc.Applications.PisReport.Views.Blazor._2206
 
+@inject IOPisReportDataAccess _pisRep
 
-<_00BT HdrCaption="Group DDO Report">
-    <Details>
-        <div class="card-header d-flex gap-2">
-            <div class=" w-600p "> <_01DDClient Clients="@RV.Clients" ChildAction="@ClientChanged" /> </div>
-        </div>
+@* Mockup: client selection and layout only, no guard data or report yet *@
+<TelerikRootComponent>
+    <div class="position-relative">
+        <TelerikNotification @ref="@NotificationRef" HorizontalPosition="@NotificationHorizontalPosition.Right" VerticalPosition="@NotificationVerticalPosition.Top" AnimationType="@AnimationType.SlideLeft" />
+        <TelerikLoaderContainer Visible="@v.IsLoading" LoaderType="@LoaderType.ConvergingSpinner" />
 
-        <div class="card-body p-0 mt-2">
-            <_2206_Details />
-        </div>
+        <CascadingValue Value="@v">
+            <_00BT_FullW HdrCaption="Group DDO Report">
+                <Details>
+                    <_02BTRep Rv="rv" ChildAction="ChildAction" />
 
-    </Details>
-</_00BT>
+                    <div class="p-0">
+                        <div class="card-header d-flex gap-2 align-items-center">
+                            <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                                <small class="text-muted pe-3 border-end">Client</small>
+                                <TelerikComboBox Data="@v.Clients"
+                                                 TextField="@nameof(OClientModel.ClName)"
+                                                 ValueField="@nameof(OClientModel.ClNumber)"
+                                                 @bind-Value="@v.SelectedClNumber"
+                                                 Filterable="true"
+                                                 FilterOperator="@Telerik.Blazor.StringFilterOperator.Contains"
+                                                 Placeholder="Select client"
+                                                 Width="350px" />
+                            </div>
+                            <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                                <small class="text-muted pe-3 border-end">Report Format</small>
+                                <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="Generate">Generate</button>
+                            </div>
+                        </div>
 
-
-
-@inject IOPisReportDataAccess _pisRep; 
-        
-
+                        <_2206_Details />
+                    </div>
+                </Details>
+            </_00BT_FullW>
+        </CascadingValue>
+    </div>
+</TelerikRootComponent>
 
 @code {
+    [Parameter] public UserClaimsModel uc { get; set; } = new();
 
-    [Parameter] public UserClaimsModel          uc         { get; set; } = new(); 
-    [Parameter] public  V00_RepVars             RV         { get; set; } = new(); 
+    V2206Model  v  = new();
+    V00_RepVars rv = new();
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+    TelerikNotification? NotificationRef;
 
-
-
-
-
-
-    protected override async Task OnInitializedAsync(){
-        @if(RV.Clients.Count < 1) {
-            RV.Clients = await _pisRep._02ClientByStatus("Active", uc.OpisDb??"-", uc.Conn??"-"); 
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            v.Clients = await _pisRep._02ClientByStatus("Active", uc.OpisDb ?? "-", uc.Conn ?? "-") ?? [];
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+        }
+        finally
+        {
+            v.IsLoading = false;
         }
     }
 
-    async Task ClientChanged(string? clnumber) { 
-        RV.ClNumber = clnumber; 
-    }
+    Task ChildAction() => Task.CompletedTask;
 
-
-    
-
+    void Generate() =>
+        NotificationRef?.Show("Group DDO report is not available yet.", ThemeConstants.Notification.ThemeColor.Info);
 }

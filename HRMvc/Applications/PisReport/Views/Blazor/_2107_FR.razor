@@ -1,228 +1,337 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.OPis
-@using HRApiLibrary.DataAccess._20_Pay.Interface
 @using HRMvc.Applications.PisReport.Vars
 @using HRMvc.Applications.PisReport.Views.Blazor._2107
 @using System.Globalization
 
-@inject NotificationService _NotificationService
-<RadzenNotification />
+@inject IOClientDataAccess      _client
+@inject IOPisReportDataAccess   _pisRep
+@inject IOEmpstatDataAccess     _empstat
+@inject IOCoinfoDataAccess      _coinfo
+@inject IRCoInfoDataAccess      _rcoinfo
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime              _js
+@inject IWebHostEnvironment     _env
 
-<_00BT_FullW HdrCaption="@rv.MCaption" Rv="@rv">
-    <Details>
-        @*--- Looader ------------------------------------------------*@
-        <_00Loader Rv="@rv" />
+<style>
+    .ao-note { color:#6c757d; font-size:12px; }
+</style>
 
-        @if ((v.RepDtls ?? []).Any())
-        {
-            @*--- Report ------------------------------------------------*@
-             <_2107_Report Rv="rv" V="@v" ChildAction="ChildActionCatcher" /> 
-        }
+<TelerikRootComponent>
+    <div class="position-relative">
+        <TelerikNotification @ref="@NotificationRef" HorizontalPosition="@NotificationHorizontalPosition.Right" VerticalPosition="@NotificationVerticalPosition.Top" AnimationType="@AnimationType.SlideLeft" />
+        <TelerikLoaderContainer Visible="@isLoading" LoaderType="@LoaderType.ConvergingSpinner" />
 
-         @*--- Filter and Button ------------------------------------------------*@
-        <div class="p-0">
-            <div class="card-header d-flex gap-3">
-                <div class="d-flex flex-row gap-2 card p-2">
-                    <div class="text-muted p-2 pe-4 border-end"> <small>Date Covered</small> </div>
-                    @*--- Period ------------------------------------------------*@
-                    <_01YYMM Rv="rv" ChildAction="ChildActionCatcher" />
-                    @*--- Fetch Button ------------------------------------------------*@
-                    <div class="p-2  card mb-cbtn mb-cbtn-gray" @onclick="FetchData"> Fetch Data</div>
+        <_00BT_FullW HdrCaption="For Regularization">
+            <Details>
+                <_02BTRep Rv="rv" ChildAction="ChildAction" />
+
+                <div class="p-0">
+                    <div class="card-header d-flex gap-2 align-items-center">
+                        <div class="d-flex flex-row align-items-center card py-2 px-3">
+                            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" title="Filter Status and Client" @onclick="() => showSettings = true">
+                                <span><i class="fa-solid fa-filter me-1"></i> Filter Status and Client</span>
+                            </button>
+                        </div>
+                        <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                            <small class="text-muted pe-3 border-end">Date Covered</small>
+                            <TelerikDropDownList Data="@months" TextField="Name" ValueField="Number" Value="@month" ValueChanged="@((int m) => PeriodChanged(m, year))" Width="130px" />
+                            <TelerikDropDownList Data="@years" Value="@year" ValueChanged="@((int y) => PeriodChanged(month, y))" Width="100px" />
+                        </div>
+                        <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                            <small class="text-muted pe-3 border-end">Report Format</small>
+                            <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="@(() => ShowReport(outputFormat == "Excel" ? "XLSX" : "PDF"))">Generate</button>
+                        </div>
+                    </div>
+                    <div class="px-3 pt-2 small text-muted">@FilterSummary</div>
+
+                    <_2107_Grid Rows="@v.RepDtls" StateChanged="@(s => gridState = s)" />
+
+                    <TelerikWindow Modal="true" @bind-Visible="@showSettings" Width="460px" Height="600px">
+                        <WindowTitle>Filter Status and Client</WindowTitle>
+                        <WindowContent>
+                            <TelerikTabStrip>
+                                <TabStripTab Title="Status">
+                                    <div class="ao-note mb-2">Check the statuses of the employees you want to display in the list.</div>
+                                    <TelerikGrid Data="@statuses" Height="370px" Size="@ThemeConstants.Grid.Size.Small">
+                                        <GridColumns>
+                                            <GridColumn Field="@nameof(OEmpstatModel.IsMarked)" Title="" Width="50px">
+                                                <HeaderTemplate><TelerikCheckBox Value="@AllStatusesMarked" Indeterminate="@SomeStatusesMarked" ValueChanged="@((bool value) => MarkAllStatuses(value))" /></HeaderTemplate>
+                                                <Template>
+                                                    @{
+                                                        var s = (OEmpstatModel)context;
+                                                    }
+                                                    <TelerikCheckBox Value="@s.IsMarked" ValueChanged="@((bool value) => ToggleStatus(s, value))" />
+                                                </Template>
+                                            </GridColumn>
+                                            <GridColumn Field="@nameof(OEmpstatModel.Name)" Title="Employee Status" />
+                                        </GridColumns>
+                                    </TelerikGrid>
+                                </TabStripTab>
+
+                                <TabStripTab Title="Client">
+                                    <div class="ao-note mb-2">Check the clients to include.</div>
+                                    <TelerikTextBox @bind-Value="@clientSearch" Placeholder="Search client" DebounceDelay="200" Class="mb-2" />
+                                    <TelerikGrid Data="@FilteredClients" Height="320px" Size="@ThemeConstants.Grid.Size.Small">
+                                        <GridColumns>
+                                            <GridColumn Field="@nameof(OClientModel.IsSelectedB)" Title="" Width="50px">
+                                                <HeaderTemplate><TelerikCheckBox Value="@AllClientsMarked" Indeterminate="@SomeClientsMarked" ValueChanged="@((bool value) => MarkAllClients(value))" /></HeaderTemplate>
+                                                <Template>
+                                                    @{
+                                                        var c = (OClientModel)context;
+                                                    }
+                                                    <TelerikCheckBox Value="@c.IsSelectedB" ValueChanged="@((bool value) => ToggleClient(c, value))" />
+                                                </Template>
+                                            </GridColumn>
+                                            <GridColumn Field="@nameof(OClientModel.ClName)" Title="Client" />
+                                        </GridColumns>
+                                    </TelerikGrid>
+                                </TabStripTab>
+                            </TelerikTabStrip>
+                        </WindowContent>
+                        <WindowActions>
+                            <WindowAction Name="Close" />
+                        </WindowActions>
+                    </TelerikWindow>
                 </div>
-            </div>
-        </div>
-
-
-        @*--- Client List ------------------------------------------------*@
-        <div class="w-100"> <_00TStatusList Empstats="@rv.Empstats" ChildAction="ChildActionCatcher" /> </div>
-
-    </Details>
-</_00BT_FullW>
-
-
-
-@inject ISettingsDataAccess _settings;
-@inject IOPisReportDataAccess   _pisRep;
-@inject IOEmpstatDataAccess     _empstat;
-
+            </Details>
+        </_00BT_FullW>
+    </div>
+</TelerikRootComponent>
 
 @code {
-    [Parameter] public  UserClaimsModel Uc { get; set; } = new();
-    V00_RepVars                         rv { get; set; } = new();
-    V2107Model                          v = new();
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
 
-    List<string?>? statuses => rv.Empstats.Where(c => c.IsSelectedB).Select(c => c.Code).ToList() ?? [];
+    string FilterSummary =>
+        $"Status: {Summarize(statuses.Where(s => s.IsMarked).Select(s => s.Name).ToList(), statuses.Count)}"
+        + $"  ·  Clients: {Summarize(clients.Where(c => c.IsSelectedB).Select(c => c.ClName).ToList(), clients.Count)}";
 
+    static string Summarize(List<string?> picked, int total) =>
+        picked.Count == 0 ? "None"
+        : picked.Count == total ? "All"
+        : picked.Count <= 3 ? string.Join(", ", picked)
+        : $"{picked.Count} of {total} selected";
+
+    [Parameter] public UserClaimsModel Uc { get; set; } = new();
+
+    record MonthItem(int Number, string Name);
+
+    V00_RepVars rv = new();
+    V2107Model  v  = new();
+    List<OClientModel> clients = [];
+    List<OEmpstatModel> statuses = [];
+    GridState<R2107Model>? gridState;
+    string clientSearch = "";
+    bool showSettings;
+    bool isLoading;
+    TelerikNotification? NotificationRef;
+
+    int month = DateTime.Today.Month;
+    int year  = DateTime.Today.Year;
+    List<MonthItem> months = Enumerable.Range(1, 12).Select(m => new MonthItem(m, CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(m))).ToList();
+    List<int> years = Enumerable.Range(0, 15).Select(i => DateTime.Today.Year - i).ToList();
+
+    List<OClientModel> FilteredClients => string.IsNullOrWhiteSpace(clientSearch)
+        ? clients
+        : clients.Where(c => (c.ClName ?? "").Contains(clientSearch.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    bool AllStatusesMarked => statuses.Count > 0 && statuses.All(s => s.IsMarked);
+    bool SomeStatusesMarked => statuses.Any(s => s.IsMarked) && !AllStatusesMarked;
+    bool AllClientsMarked => FilteredClients.Count > 0 && FilteredClients.All(c => c.IsSelectedB);
+    bool SomeClientsMarked => FilteredClients.Any(c => c.IsSelectedB) && !AllClientsMarked;
 
     protected override async Task OnInitializedAsync()
     {
-
-        if (!HasConnection()) return;
-
-        InitializeReport();
-        await LoadInitialData();
-    }
-
-    //===================================
-    // Initial Data =====================
-    private void InitializeReport()
-    {
-        rv.RefreshToken = 21070000;
         rv.MCaption     = "For Regularization";
-        rv.ReportParams = new()
-        {
-            ["CoName"] = "-",
-            ["CoAddress"] = "-",
-            ["ReportTitle"] = "Candidate For Regularization",
-            ["RunDate"] = DateTime.Now
-        };
-    }
+        rv.RefreshToken = 21070000;
+        rv.RelativePath = "Reports/_02HR/K_2107_FR.trdp";
 
-    private async Task LoadInitialData()
-    {
-        await LoadCompanyInfo();
-        await LoadEmployeeStatus();
-    }
-
-    private async Task LoadCompanyInfo()
-    {
-        var res = await _settings._02(1, Uc.SchemaUserPay!, Uc.Conn!);
-        if (res == null) return;
-        var r = res;
-        rv.ReportParams["CoName"] = r.CoFullName ?? "";
-        rv.ReportParams["CoAddress"] = r.CoAddress ?? "";
-    }
-
-
-    private async Task LoadEmployeeStatus()
-    {
-        var res = await _empstat._02s(Uc.OpisDb!, Uc.Conn!);
-        if (!(res ?? []).Any()) return;
-
-        rv.Empstats = res!;
-        rv.Empstats.ForEach(x =>
-        {
-            if (x.IsResigned == "0") x.IsSelectedB = true;
-        });
-    }
-
-    //===================================
-    // Core Functions ====================
-    private void ChildActionCatcher()
-    {
-        if (v.Action == "SortBy") SortBy();
-        v.Action = string.Empty;
-    }
-
-
-    async Task FetchData()
-    {
-        ResetVars();
-        if (!HasConnection() || !ValidateFilters()) return;
-
+        isLoading = true;
         try
         {
-            rv.Isloaded = true;
-            var res = await _pisRep._02Empmas_ForRegularization(statuses, rv.Year, Convert.ToInt32(rv.Month), Uc.OpisDb!, Uc.Conn!);
-
-            if ((res ?? []).Any())
-            {
-                v.RepDtls = res!.Select(r => new R2107Model
-                {
-                    EmpNumber   = r.EmpNumber,
-                    EmpName     = r.EmpName,
-                    DateHired   = r.DateHired,
-                    regref      = r.RegRef,
-                    StatusName  = r.EmpStatus,
-                    ClName      = r.ClName,
-                    EmpLastNm   = r.EmpLastNm,
-                    EmpFirstNm  = r.EmpFirstNm,
-                }).ToList();
-            }
+            var res = await _client._02ByStatuss("Active", Uc.OpisDb!, Uc.Conn!) ?? [];
+            clients = [new OClientModel { ClNumber = "-", ClName = "- (No Client)" }, .. res];
+            foreach (var c in clients) c.IsSelectedB = true;
         }
         catch (Exception ex)
         {
-            Notify(NotificationSeverity.Error,"Failed to load data","Please refresh the page or contact your system administrator.");
             Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load clients.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+
+        try
+        {
+            statuses = (await _empstat._02s(Uc.OpisDb, Uc.Conn) ?? []).Where(s => !string.IsNullOrWhiteSpace(s?.Name)).ToList()!;
+            foreach (var s in statuses) s.IsMarked = s.IsResigned == "0";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load employee statuses.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+
+        await LoadEmployees();
+        isLoading = false;
+    }
+
+    Task ChildAction() => Task.CompletedTask;
+
+    async Task PeriodChanged(int m, int y)
+    {
+        month = m;
+        year  = y;
+        await LoadEmployees();
+    }
+
+    async Task ToggleStatus(OEmpstatModel s, bool value)
+    {
+        s.IsMarked = value;
+        await LoadEmployees();
+    }
+
+    async Task MarkAllStatuses(bool value)
+    {
+        foreach (var s in statuses) s.IsMarked = value;
+        await LoadEmployees();
+    }
+
+    async Task ToggleClient(OClientModel c, bool value)
+    {
+        c.IsSelectedB = value;
+        await LoadEmployees();
+    }
+
+    async Task MarkAllClients(bool value)
+    {
+        foreach (var c in FilteredClients) c.IsSelectedB = value;
+        await LoadEmployees();
+    }
+
+    async Task LoadEmployees()
+    {
+        var codes = statuses.Where(s => s.IsMarked).Select(s => s.Code).ToList();
+        var clnos = clients.Where(c => c.IsSelectedB).Select(c => c.ClNumber?.Trim()).ToHashSet();
+
+        if (codes.Count == 0 || clnos.Count == 0)
+        {
+            v.RepDtls = [];
             return;
+        }
+
+        isLoading = true;
+        try
+        {
+            var res = await _pisRep._02Empmas_ForRegularization(codes, year, month, Uc.OpisDb, Uc.Conn) ?? [];
+            v.RepDtls = res
+                .Select(r => new R2107Model
+                {
+                    EmpNumber    = r.EmpNumber,
+                    EmpName      = r.EmpName,
+                    EmpFirstNm   = r.EmpFirstNm,
+                    EmpLastNm    = r.EmpLastNm,
+                    DateHired    = r.DateHired,
+                    StatusName   = r.EmpStatus,
+                    RegDate      = r.DateHired?.AddMonths(6),
+                    ClNumber     = string.IsNullOrWhiteSpace(r.Client_) ? "-" : r.Client_.Trim(),
+                    ClName       = string.IsNullOrWhiteSpace(r.ClName) ? "- (No Client)" : r.ClName
+                })
+                .Where(r => clnos.Contains(r.ClNumber))
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load employees.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
-            rv.Isloaded = false;
+            isLoading = false;
         }
+    }
 
-        if (!v.RepDtls.Any())
+    async Task ShowReport(string format = "PDF")
+    {
+        if (v.RepDtls.Count == 0)
         {
-            Notify(NotificationSeverity.Info, "Info", "No data found for this period.");
+            NotificationRef?.Show("No employee records available for printing.", ThemeConstants.Notification.ThemeColor.Warning);
             return;
         }
 
-        rv.ShowModal = true;
-    }
-
-    private bool ValidateFilters()
-    {
-        
-        if (!(statuses ?? []).Any())
+        isLoading = true;
+        try
         {
-            Notify(NotificationSeverity.Warning, "Warning", "Please select at least one employee status.");
-            return false;
+            await LoadCompanyInfo();
+            foreach (var d in v.RepDtls) d.Logo = companyLogo;
+
+            rv.ReportData = SortLikeGrid(v.RepDtls);
+            rv.ReportParams["RunDate"]           = DateTime.Now;
+            rv.ReportParams["ReportTitle"]       = "Candidate For Regularization";
+            rv.ReportParams["MonthYearCoverage"] = $"For the Month of {months[month - 1].Name} {year}";
+            rv.ReportParams["GroupByClient"]     = gridState?.GroupDescriptors?.Any(g => g.Member == nameof(R2107Model.ClName)) == true;
+
+            if (format == "XLSX")
+            {
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, rv.RelativePath!, rv.ReportData, rv.ReportParams, "XLSX", $"For_Regularization_{year}_{month:00}.xlsx");
+                return;
+            }
+            rv.SelectedFormat = "PDF";
+            rv.ShowModal = true;
         }
-        return true;
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to generate regularization report.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
-    private void SortBy()
+    // Report rows follow the grid's sort
+    List<R2107Model> SortLikeGrid(List<R2107Model> rows)
     {
-        if (!(v.RepDtls ?? []).Any()) return;
-        IOrderedEnumerable<R2107Model> sorted;
+        var sort = gridState?.SortDescriptors?.FirstOrDefault();
+        var prop = sort == null ? null : typeof(R2107Model).GetProperty(sort.Member);
+        if (prop == null) return rows;
 
-        if (rv.SortFld == "EmpName")
+        return sort!.SortDirection == Telerik.DataSource.ListSortDirection.Descending
+            ? rows.OrderByDescending(r => prop.GetValue(r)).ToList()
+            : rows.OrderBy(r => prop.GetValue(r)).ToList();
+    }
+
+    byte[]? companyLogo;
+    bool companyLoaded;
+
+    async Task LoadCompanyInfo()
+    {
+        if (companyLoaded) return;
+        rv.ReportParams = new() { ["CoName"] = "-", ["CoAddress"] = "-" };
+
+        try
         {
-            sorted = rv.SortOdr == "asc" ? v.RepDtls!.OrderBy(x => x.EmpLastNm).ThenBy(x => x.EmpFirstNm)
-                                        : v.RepDtls!.OrderByDescending(x => x.EmpLastNm).ThenByDescending(x => x.EmpFirstNm);
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
+            rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load company information.", ThemeConstants.Notification.ThemeColor.Error);
         }
 
-        else
-        {
-            sorted = rv.SortOdr == "asc" ? v.RepDtls!.OrderBy(x => x.DateHired).ThenBy(x => x.EmpLastNm).ThenBy(x => x.EmpFirstNm)
-                                        : v.RepDtls!.OrderByDescending(x => x.DateHired).ThenBy(x => x.EmpLastNm).ThenBy(x => x.EmpFirstNm);
-        }
+        try { companyLogo = (await _logo.GetAsync(Uc))?.Data; }
+        catch (Exception ex) { Console.WriteLine(ex); }
 
-        v.RepDtls = sorted.ToList();
+        companyLoaded = true;
     }
 
-    //=====================================
-    // Helper Functions ===================
-    private void ResetVars()
-    {
-        v.RepDtls = new();
-        rv.ShowModal = false;
-        rv.ShowReport = false;
-        v.IsGroupByClient = false;
+    static string? Pick(params string?[] values)
+        => values.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
 
-
-        if (rv.ReportFormats?.Any() == true) rv.SelectedFormat = "PDF";
-    }
-
-    bool HasConnection()
-    {
-        if (Uc == null || string.IsNullOrWhiteSpace(Uc.OpisDb) || string.IsNullOrWhiteSpace(Uc.Conn))
-        {
-            Notify(NotificationSeverity.Error, "Failed to connect to server", "Please refresh the page or contact your system administrator.");
-            return false;
-        }
-
-        return true;
-    }
-
-    void Notify(NotificationSeverity severity, string? summary, string? detail)
-    {
-        _NotificationService.Notify(new NotificationMessage
-        {
-            Severity = severity,
-            Summary = summary,
-            Detail = detail,
-            Duration = 5000
-        });
-    }
-
+    static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
 }

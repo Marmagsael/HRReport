@@ -28,7 +28,6 @@
             <div class="ao-bar">
                 <TelerikButton OnClick="@New" Icon="@SvgIcon.FileAdd" Enabled="@(!busy)">New</TelerikButton>
                 <TelerikButton OnClick="@Save" ThemeColor="primary" Icon="@SvgIcon.Save" Enabled="@(editing && !busy)">Save</TelerikButton>
-                <TelerikButton OnClick="@Delete" Icon="@SvgIcon.Trash" Enabled="@(!editing && number != "" && !busy)">Delete</TelerikButton>
                 <TelerikButton OnClick="@Print" Icon="@SvgIcon.FilePdf" Enabled="@(!editing && number != "")">Print</TelerikButton>
                 <span class="mx-2">|</span>
                 <TelerikButton OnClick="@OpenFind" Icon="@SvgIcon.Search" Enabled="@editing">Search Employee</TelerikButton>
@@ -293,6 +292,7 @@
         {
             var e = await _da._02Employee(n, Opis, Conn);
             if (e == null) { ClearEmployee(); Warn("Employee not found."); return; }
+            if (!allowed.Contains((e.StatCode ?? "").Trim())) { ClearEmployee(); Warn("Unable to proceed with deployment, Please check employee status."); return; }
             ApplyEmployee(e);
             if (e.StatCode == "A") clNumber = e.ClNumber != "" ? e.ClNumber : "_"; else clNumber = "_";
         }
@@ -310,8 +310,10 @@
     {
         if (!editing) return;
         var chosen = clNumber;
+        var chosenDesig = desig;
         await OnEmpChanged();
         clNumber = chosen;
+        desig = chosenDesig;
         if (!allowed.Contains((statCode ?? "").Trim())) { Warn("Unable to proceed with deployment, Please check employee status."); return; }
         if (string.IsNullOrWhiteSpace(empName)) { Warn("Invalid Employee"); return; }
         if (dutyDate == null) { Warn("Date is empty"); return; }
@@ -391,7 +393,7 @@
             var e = await _da._02Employee(o.EmpNumber, Opis, Conn);
             number = o.Number; dutyDate = o.DutyDate; clNumber = o.ClNumber != "" ? o.ClNumber : "_"; note = o.Note.Trim();
             if (e != null) { ApplyEmployee(e); }
-            if (dutyDate != null) dutyEnd = EndOfMonth(dutyDate.Value);
+            dutyEnd = o.ExpDate ?? (dutyDate != null ? EndOfMonth(dutyDate.Value) : null);
             fa = DefaultFa;
             editing = false;
             showTrans = false;

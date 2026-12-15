@@ -30,7 +30,6 @@
             <div class="ao-bar">
                 <TelerikButton OnClick="@New" Icon="@SvgIcon.FileAdd" Enabled="@(!busy)">New</TelerikButton>
                 <TelerikButton OnClick="@Save" ThemeColor="primary" Icon="@SvgIcon.Save" Enabled="@(editing && !busy)">Save</TelerikButton>
-                <TelerikButton OnClick="@Delete" Icon="@SvgIcon.Trash" Enabled="@(!editing && number != "" && !busy)">Delete</TelerikButton>
                 <TelerikButton OnClick="@Print" Icon="@SvgIcon.FilePdf" Enabled="@(!editing && number != "")">Print</TelerikButton>
                 <TelerikButton OnClick="@ExportExcel" Icon="@SvgIcon.FileExcel" Enabled="@(!editing && number != "")">Excel</TelerikButton>
                 <span class="mx-2">|</span>
@@ -361,7 +360,7 @@
             var e = await _da._02Employee(o.EmpNumber, Opis, Conn);
             number = o.Number; dutyDate = o.DutyDate; clNumber = o.ClNumber != "" ? o.ClNumber : "_"; note = o.Note.Trim();
             if (e != null) { ApplyEmployee(e); }
-            if (dutyDate != null) dutyEnd = EndOfMonth(dutyDate.Value);
+            dutyEnd = o.ExpDate ?? (dutyDate != null ? EndOfMonth(dutyDate.Value) : null);
             editing = false;
             showTrans = false;
         }

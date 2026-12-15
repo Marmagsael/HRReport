@@ -4,6 +4,9 @@
 
 @inject Microsoft.Extensions.Configuration.IConfiguration _cfgT;
 @inject IOClientDataAccess _client;
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
 
 <TelerikGrid OnRead="@_02OnGridRead"
              OnStateInit="@OnGridStateInit"
@@ -26,22 +29,21 @@
 
     @* --- CREATE CLIENT BUTTON --- *@
     <GridToolBarTemplate>
-        <div class="d-flex justify-content-between align-items-center w-100">
+        @* Add and DOLE Report on the left (DOLE opens its own window); Report Format on the right *@
+        <div class="d-flex flex-row align-items-center gap-2 w-100">
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     @onclick="@(() => OpenEntryModal(new OClientModel()))">
                 @T("Add Deployment")
             </button>
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray"
+                    @onclick="@(() => OpenDOLEReportModal())">
+                DOLE Report
+            </button>
 
-            <div class="d-flex gap-2">
-                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray"
-                        @onclick="@(() => GenerateDeploymentList())">
-                    Print Listing
-                </button>
-
-                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray px-3"
-                        @onclick="@(() => OpenDOLEReportModal())">
-                    DOLE Report
-                </button>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <small class="text-muted pe-2 border-end">Report Format</small>
+                <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="@(() => GenerateDeploymentList())">Generate</button>
             </div>
         </div>
     </GridToolBarTemplate>
@@ -332,24 +334,57 @@
 
     private async Task GenerateDeploymentList()
     {
-
         if (!V.RepDtls.Any()) { return; }
 
-        Rv.MCaption     = T("Deployment Listing");
-        Rv.RelativePath = "";
-        Rv.ReportData   = [];
-        Rv.ReportData   = V.RepDtls;
+        // the loader lives on the parent page : re-render it before the logo and report work
+        V.IsLoading = true;
+        V.Action    = "";
+        await ChildAction.InvokeAsync();
+        await Task.Yield();
 
-        Rv.ReportParams["ReportTitle"] = T("Deployment Listing");
-        Rv.RelativePath = "Reports/_01Pis/J_2053_DE.trdp";
-        Rv.SelectedFormat = "PDF";
+        try
+        {
+            Rv.MCaption     = T("Deployment Listing");
+            Rv.RelativePath = "";
+            // the report reads the company logo from each row (=Fields.Logo), loaded once
+            companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
+            Rv.ReportData   = V.RepDtls.Select(c =>
+            {
+                var r  = System.Text.Json.JsonSerializer.Deserialize<R2053Row>(System.Text.Json.JsonSerializer.Serialize(c))!;
+                r.Logo = companyLogo;
+                return r;
+            }).ToList();
 
-        Rv.ShowModal = true;
+            Rv.ReportParams["ReportTitle"] = T("Deployment Listing");
+            Rv.RelativePath = "Reports/_01Pis/J_2053_DE.trdp";
+            Rv.SelectedFormat = "PDF";
+
+            // Excel downloads the file; PDF opens the report window
+            if (outputFormat == "Excel")
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX",
+                    $"{(Rv.ReportParams["ReportTitle"]?.ToString() ?? "Listing").Replace(' ', '_').Replace('/', '_')}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+            else
+                Rv.ShowModal = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to generate the report.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            V.IsLoading = false;
+        }
 
         await ChildAction.InvokeAsync();
-
-
     }
+
+    byte[]? companyLogo;
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+
+    // a Deployment Listing row : the client plus the company logo
+    public class R2053Row : OClientModel { public byte[]? Logo { get; set; } }
 
     public void RebindGrid()
     {

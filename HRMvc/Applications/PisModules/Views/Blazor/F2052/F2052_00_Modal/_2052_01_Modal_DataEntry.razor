@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="css/employee-migrate.css" />
 
 
-<div style="width:100%; overflow:auto;">
+<div class="de-form">
     <EditForm Model="@V.EmpmasToEdit" OnSubmit="@OnSubmit" class="h-100 d-flex flex-column" hidden="@MigrateOpen">
 
          <div class="p-0">
@@ -28,19 +28,19 @@
             </div>
           </div>
 
-        <div class="px-2 ps-md-3 pt-3">
+        <div class="px-2 px-sm-3 pt-3">
 
             @* --- Employee Number --- *@
-            <div class="d-flex flex-column flex-md-row mb-2">
-                <label class="fw-normal w-180p"> Emp. No.</label>
+            <div class="de-row">
+                <label class="fw-normal de-label"> Emp. No.</label>
 
-                <div class="col-12 col-md-7 col-lg-5">
+                <div class="de-field">
                     <TelerikTextBox @bind-Value="@V.EmpmasToEdit.EmpNumber"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
                                     MaxLength="5"
-                                    Enabled  = "V.IsNewEntry == true"
+                                    Enabled  = "@(EnableAutoGenrateEmpNo && V.IsNewEntry == true)"
                                     ReadOnly = "V.IsNewEntry == false"
                                     Class="@(string.IsNullOrWhiteSpace(V.EmpNoErrMsg) ? "" : "k-invalid")"
                                     OnBlur="OnEmpNumberLostFocus">
@@ -56,7 +56,7 @@
 
                                 <div class=" d-flex gap-2 align-items-center">
                                     <TelerikFontIcon Icon="@FontIcon.Rotate" Size="@ThemeConstants.FontIcon.Size.Medium" />
-                                    <small>Automate No. </small> &nbsp;
+                                    <small>Automate No.</small>
                                 </div>
                             </button>
                           }
@@ -76,10 +76,10 @@
 
 
             @* --- Last Name --- *@
-            <div class="d-flex flex-column flex-md-row mb-2">
-                <label class="fw-normal w-180p">Last Name</label>
+            <div class="de-row">
+                <label class="fw-normal de-label">Last Name</label>
 
-                <div class="col-12 col-md-7 col-lg-5">
+                <div class="de-field">
                     <TelerikTextBox @bind-Value="@V.EmpmasToEdit.EmpLastNm"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -103,10 +103,10 @@
 
 
             @* --- First Name --- *@
-            <div class="d-flex flex-column flex-md-row mb-2">
-                <label class="fw-normal w-180p">First Name</label>
+            <div class="de-row">
+                <label class="fw-normal de-label">First Name</label>
 
-                <div class="col-12 col-md-7 col-lg-5">
+                <div class="de-field">
                     <TelerikTextBox @bind-Value="@V.EmpmasToEdit.EmpFirstNm"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -129,10 +129,10 @@
 
 
             @* --- Middle Name --- *@
-            <div class="d-flex flex-column flex-md-row mb-2">
-                <label class="fw-normal w-180p">Middle Name</label>
+            <div class="de-row">
+                <label class="fw-normal de-label">Middle Name</label>
 
-                <div class="col-12 col-md-7 col-lg-5">
+                <div class="de-field">
                     <TelerikTextBox @bind-Value="@V.EmpmasToEdit.EmpMidNm"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -147,10 +147,10 @@
 
 
             @* --- Suffix  --- *@
-            <div class="d-flex flex-column flex-md-row mb-2">
-                <label class="fw-normal w-180p">Suffix</label>
+            <div class="de-row">
+                <label class="fw-normal de-label">Suffix</label>
 
-                <div class="col-12 col-md-7 col-lg-3">
+                <div class="de-field de-field-sm">
                     <TelerikTextBox @bind-Value="@V.EmpmasToEdit.Suffix"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -165,10 +165,10 @@
 
 
             @* --- Alias  --- *@
-            <div class="d-flex flex-column flex-md-row mb-2">
-                <label class="fw-normal w-180p">Alias</label>
+            <div class="de-row">
+                <label class="fw-normal de-label">Alias</label>
 
-                <div class="col-12 col-md-7 col-lg-3">
+                <div class="de-field de-field-sm">
                     <TelerikTextBox @bind-Value="@V.EmpmasToEdit.EmpAlias"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -187,10 +187,10 @@
 
 
             @* --- Email --- *@
-            <div class="d-flex flex-column flex-md-row mb-2">
-                <label class="fw-normal w-180p">Email</label>
+            <div class="de-row">
+                <label class="fw-normal de-label">Email</label>
 
-                <div class="col-12 col-md-7 col-lg-5">
+                <div class="de-field">
                     <TelerikTextBox @bind-Value="@V.EmpmasToEdit.Email"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -298,7 +298,7 @@
                 <br />
 
                 <small>
-                    Last name and first name are required to enable the Automate No. button.
+                    Last name and first name are required to enable the Emp. No. field and the Automate No. button.
                 </small>
             </div>
         </div>
@@ -851,6 +851,34 @@
 }
 
 <style>
+    /* stacks label above field when the modal is narrow */
+    .de-form { width: 100%; container-type: inline-size; }
+
+    /* one scrollbar: centered modal, body scrolls inside */
+    html:has(.de-form), body:has(.de-form) { overflow: hidden; }
+    .msds-modal:has(.de-form) { overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .msds-modal-content:has(.de-form) { margin: 0 !important; max-height: 95vh; display: flex; flex-direction: column; }
+    .msds-modal-content:has(.de-form) > .modal-content { flex: 1 1 auto; min-height: 0; }
+    .msds-modal-content:has(.de-form) .modal-body { min-height: 0; }
+    .de-row { display: flex; flex-direction: column; gap: .25rem; margin-bottom: .5rem; }
+    .de-label { margin: 0; }
+    .de-field { width: 100%; min-width: 0; }
+
+    @@container (min-width: 520px) {
+        .de-row { flex-direction: row; align-items: flex-start; gap: 0; }
+        .de-label { flex: 0 0 150px; padding-top: .45rem; }
+        .de-field { flex: 1 1 auto; max-width: 440px; }
+        .de-field-sm { max-width: 220px; }
+    }
+
+    .de-auto-btn {
+        margin: 3px; padding: 4px 12px; border: 0; border-radius: 6px;
+        background: rgb(0, 128, 192); color: #fff; cursor: pointer; white-space: nowrap;
+        transition: background .15s;
+    }
+    .de-auto-btn:hover { background: rgb(0, 105, 160); }
+    .de-auto-btn.disabled, .de-auto-btn:disabled { background: #e9ecef; color: #adb5bd; cursor: not-allowed; }
+
     .mb-cbtn-outline-blue {
         color: rgb(0, 128, 192);
         background: rgba(0, 128, 192, 0.13);

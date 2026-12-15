@@ -1,0 +1,48 @@
+@using HRMvc.Applications.PisReport.Vars
+
+<div class="p-2">
+    <TelerikGrid TItem="R2211Model"
+                 Resizable="true"
+                 Data="@Rows"
+                 SelectionMode="@GridSelectionMode.Multiple"
+                 @bind-SelectedItems="@V.SelectedRows"
+                 Navigable="true"
+                 Pageable="true"
+                 @bind-PageSize="@PageSize"
+                 Sortable="true"
+                 FilterMode="@GridFilterMode.FilterMenu"
+                 Height="max(400px, calc(100vh - 220px))">
+
+        <GridSettings>
+            <GridPagerSettings PageSizes="@PageSizes" />
+        </GridSettings>
+
+        <GridColumns>
+            <GridCheckboxColumn Width="45px" SelectAll="true" Locked="true" />
+            <GridColumn Field="@nameof(R2211Model.EmpName)"          Title="Name"               Width="220px" Locked="true" />
+            <GridColumn Field="@nameof(R2211Model.LastIssuance)"     Title="Last Issuance"      Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+            <GridColumn Field="@nameof(R2211Model.DaysLeaved)"       Title="Days Leaved"        Width="100px" TextAlign="@ColumnTextAlign.Right" />
+            <GridColumn Field="@nameof(R2211Model.DaysFloating)"     Title="Days Floating"      Width="110px" TextAlign="@ColumnTextAlign.Right" />
+            <GridColumn Field="@nameof(R2211Model.DaysSuspended)"    Title="Days Suspended"     Width="120px" TextAlign="@ColumnTextAlign.Right" />
+            <GridColumn Field="@nameof(R2211Model.UnworkedDays)"     Title="Unworked Days"      Width="115px" TextAlign="@ColumnTextAlign.Right" />
+            <GridColumn Field="@nameof(R2211Model.DaysFromIssuance)" Title="Days from Issuance" Width="140px" TextAlign="@ColumnTextAlign.Right" />
+            <GridColumn Field="@nameof(R2211Model.DaysWorked)"       Title="Days Worked"        Width="110px" TextAlign="@ColumnTextAlign.Right" />
+        </GridColumns>
+
+        <NoDataTemplate>
+            <div class="text-center text-secondary p-4">No records found.</div>
+        </NoDataTemplate>
+    </TelerikGrid>
+</div>
+
+@code {
+    [CascadingParameter] public V2211Model V { get; set; } = new();
+
+    int PageSize { get; set; } = 25;
+    List<int?> PageSizes = [25, 50, 75, 100, null];
+
+    // Name search and "qualified only" are applied on the loaded rows
+    IEnumerable<R2211Model> Rows => V.RepDtls
+        .Where(r => string.IsNullOrWhiteSpace(V.EmployeeName) || (r.EmpName ?? "").Contains(V.EmployeeName.Trim(), StringComparison.OrdinalIgnoreCase))
+        .Where(r => !V.ShowQualifiedOnly || r.IsQualified);
+}

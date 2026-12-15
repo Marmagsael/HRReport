@@ -25,6 +25,8 @@ public class R2203Model
     public DateTime? Exp_Pnp                { get; set; }
     public DateTime? Exp_Police             { get; set; }
     public DateTime? ExpMed                 { get; set; }
+    public string? EmpStatus                { get; set; } = "";
+    public byte[]? Logo                     { get; set; } = null;
 
     //-------------------------------------------------------
     public string? EmpLastNm                { get; set; } = "";

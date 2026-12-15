@@ -16,6 +16,7 @@ public class R2103Model
     public string?   EmpName         { get; set; } = ""; 
     public string?   ClName          { get; set; } = ""; 
     public string?   EmpStat         { get; set; } = ""; 
-    public string?   StatusName      { get; set; } = ""; 
-    
+    public string?   StatusName      { get; set; } = "";
+    public byte[]?   Logo            { get; set; } = null;
+
 }

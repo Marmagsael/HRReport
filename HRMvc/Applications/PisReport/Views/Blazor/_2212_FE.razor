@@ -1,282 +1,186 @@
+@using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.OPis
-@using HRApiLibrary.DataAccess._20_Pay.Interface
 @using HRMvc.Applications.PisReport.Vars
 @using HRMvc.Applications.PisReport.Views.Blazor._2212
-@using System.Globalization
 
-@inject NotificationService _NotificationService
+@inject IOPisReportDataAccess   _pisRep
+@inject IOCoinfoDataAccess      _coinfo
+@inject IRCoInfoDataAccess      _rcoinfo
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime              _js
+@inject IWebHostEnvironment     _env
 
+<TelerikRootComponent>
+    <div class="position-relative">
+        <TelerikNotification @ref="@NotificationRef" HorizontalPosition="@NotificationHorizontalPosition.Right" VerticalPosition="@NotificationVerticalPosition.Top" AnimationType="@AnimationType.SlideLeft" />
+        <TelerikLoaderContainer Visible="@isLoading" LoaderType="@LoaderType.ConvergingSpinner" />
 
-<RadzenNotification />
+        <_00BT_FullW HdrCaption="Floating Employees">
+            <Details>
+                <_02BTRep Rv="rv" ChildAction="ChildAction" />
 
-<_00BT_FullW HdrCaption="@rv.MCaption" Rv="@rv">
-    <Details>
-        @*--- Looader --------------------------------------------------------------*@
-        <_00Loader Rv="@rv" />
-
-        @if ((v.RepDtls ?? []).Any())
-        {
-            @*--- Report ------------------------------------------------------------*@
-            <_02BTRep Rv="rv" ChildAction="ChildActionCatcher" />
-        }
-
-
-        @*----------------------------------------------------------------------*@
-        @*--- Filter and Button ------------------------------------------------*@
-        <div class="p-0">
-            <div class="card-header d-flex gap-3">
-                <div class="d-flex flex-row gap-2 card p-2">
-                    @*--- Date Range -------------------------------------------*@
-                    <div class="text-muted p-2 pe-4 border-end"> <small>Date Range</small> </div>
-                    <_01MMDDYYYY Rv="rv" ChildAction="ChildActionCatcher" />
-
-                    @*--- Fetch Data -------------------------------------------*@
-                    <div class="p-2 card mb-cbtn mb-cbtn-gray" @onclick="FetchData">
-                        Fetch Data
+                <div class="p-0">
+                    <div class="card-header d-flex gap-2 align-items-center">
+                        <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                            <small class="text-muted pe-3 border-end">Date Covered</small>
+                            <TelerikDatePicker Value="@v.StartDate" ValueChanged="@((DateTime d) => DatesChanged(d, v.EndDate))" Width="140px" />
+                            <span class="text-muted">to</span>
+                            <TelerikDatePicker Value="@v.EndDate" ValueChanged="@((DateTime d) => DatesChanged(v.StartDate, d))" Width="140px" />
+                        </div>
+                        <div class="d-flex flex-row align-items-center gap-3 card py-2 px-3">
+                            <small class="text-muted pe-3 border-end">Report Format</small>
+                            <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="@(() => ShowReport(outputFormat == "Excel" ? "XLSX" : "PDF"))">Generate</button>
+                        </div>
                     </div>
 
+                    <_2212_Grid Rows="@v.RepDtls" StateChanged="@(s => gridState = s)" />
                 </div>
-
-                <div class="d-flex flex-row gap-2 card p-2 ">
-                    @*--- Export Format -----------------------------------------*@
-                    <div class="text-muted p-2 pe-4 border-end"> <small>Export Format </small> </div>
-                    <div class="d-flex w-150p ">
-                        <_01ReportFormat Rv="@rv" ChildAction="ChildActionCatcher" />
-                    </div>
-
-                    @*--- Show Report -------------------------------------------*@
-                    <button class="p-2 card mb-cbtn mb-cbtn-gray
-                            @(!(v.RepDtls?.Any() ?? false) ? "pe-none cursor-not-allowed opacity-50" : "")"
-                            disabled="@(!(v.RepDtls?.Any() ?? false))"
-                            @onclick="CreateReport">
-                        Show Report
-                    </button>
-                </div>
-
-            </div>
-        </div>
-
-        @*--- Grid -------------------------------------------------------------*@
-        <div class="w-100">
-            <_2212_Dtl V="@v" Rv="@rv" ChildAction="SortBy" />
-        </div>
-
-
-    </Details>
-</_00BT_FullW>
-
-@inject ISettingsDataAccess _settings;
-@inject IOPisReportDataAccess _pisRep
-@inject IOEmpstatDataAccess _empstat
+            </Details>
+        </_00BT_FullW>
+    </div>
+</TelerikRootComponent>
 
 @code {
     [Parameter] public UserClaimsModel Uc { get; set; } = new();
 
     V00_RepVars rv = new();
-    V2212Model v = new();
+    V2212Model  v  = new();
+    GridState<R2212Model>? gridState;
+    bool isLoading;
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+    TelerikNotification? NotificationRef;
+
+    string Coverage => $"Relieved {v.StartDate:MM/dd/yyyy} to {v.EndDate:MM/dd/yyyy}";
 
     protected override async Task OnInitializedAsync()
     {
-        if (!HasConnection()) return;
-
-        InitializeReport();
-        await LoadInitialData();
-    }
-
-    //===================================
-    // Initial Data =====================
-    private void InitializeReport()
-    {
-        rv.MCaption = "Floating Employees";
+        rv.MCaption     = "Floating Employees";
         rv.RefreshToken = 22120000;
-
-        rv.ReportParams = new()
-        {
-            ["CoName"] = "-",
-            ["CoAddress"] = "-",
-            ["ReportTitle"] = "Floating Employees",
-            ["RunDate"] = DateTime.Now
-        };
+        rv.RelativePath = "Reports/_02HR/K_2212_FE.trdp";
+        await LoadEmployees();
     }
 
-    private async Task LoadInitialData()
+    Task ChildAction() => Task.CompletedTask;
+
+    async Task DatesChanged(DateTime start, DateTime end)
     {
-        await LoadCompanyInfo();
+        v.StartDate = start;
+        v.EndDate   = end;
+        await LoadEmployees();
     }
 
-    private async Task LoadCompanyInfo()
+    async Task LoadEmployees()
     {
-        var res = await _settings._02(1, Uc.SchemaUserPay!, Uc.Conn!);
-        if (res == null) return;
-        var r = res;
-        rv.ReportParams["CoName"] = r.CoFullName ?? "";
-        rv.ReportParams["CoAddress"] = r.CoAddress ?? "";
-    }
-
-
-
-    //===================================
-    // Core Functions ====================
-    private void ChildActionCatcher()
-    {
-        if (v.Action == "SortBy") SortBy();
-        v.Action = string.Empty;
-    }
-
-
-    async Task FetchData()
-    {
-        ResetVars();
-        if (!HasConnection() || !ValidateFilters()) return;
-
+        isLoading = true;
         try
         {
-            rv.Isloaded = true;
-            var res = await _pisRep._02Empmas_ByMovDate(rv.DStart, rv.DEnd, Uc.OpisDb!, Uc.Conn!);
-
-            if ((res ?? []).Any())
+            // Same query as before: latest relieve (mode R) per employee within the dates
+            var res = await _pisRep._02Empmas_ByMovDate(v.StartDate, v.EndDate, Uc.OpisDb, Uc.Conn) ?? [];
+            v.RepDtls = res.Select(r => new R2212Model
             {
-                v.RepDtls = res!.Select(r => new R2212Model
-                {
-                    EmpNumber = r.EmpNumber,
-                    EmpName = r.EmpName,
-                    EmpLastNm = r.EmpLastNm,
-                    EmpFirstNm = r.EmpFirstNm,
-                    MovDate = r.MovDate,
-                    ClName = r.ClName,
-                    Remarks = r.Remarks,
-                }).ToList();
-
-
-            }
+                EmpNumber  = r.EmpNumber,
+                EmpName    = r.EmpName,
+                EmpLastNm  = r.EmpLastNm,
+                EmpFirstNm = r.EmpFirstNm,
+                MovDate    = r.MovDate,
+                ClName     = string.IsNullOrWhiteSpace(r.ClName) ? "- (No Client)" : r.ClName,
+                Remarks    = r.Remarks
+            }).ToList();
         }
         catch (Exception ex)
         {
-            Notify(NotificationSeverity.Error, "Failed to load data", "Please refresh or contact your system administrator.");
             Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load employees.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
-            rv.Isloaded = false;
+            isLoading = false;
         }
+    }
 
-        if (!(v.RepDtls ?? []).Any())
+    async Task ShowReport(string format = "PDF")
+    {
+        if (v.RepDtls.Count == 0)
         {
-            Notify(NotificationSeverity.Info, "Info", "No data found for this period.");
+            NotificationRef?.Show("No employee records available for printing.", ThemeConstants.Notification.ThemeColor.Warning);
             return;
         }
 
-
-    }
-
-    private bool ValidateFilters()
-    {
-        if (rv.DStart == null)
+        isLoading = true;
+        try
         {
-            Notify(NotificationSeverity.Warning, "Warning", "Please enter a date start to proceed.");
-            return false;
+            await LoadCompanyInfo();
+            foreach (var d in v.RepDtls) d.Logo = companyLogo;
+
+            rv.ReportData = SortLikeGrid(v.RepDtls);
+            rv.ReportParams["RunDate"]       = DateTime.Now;
+            rv.ReportParams["ReportTitle"]   = "Floating Employees";
+            rv.ReportParams["DateRange"]     = Coverage;
+            rv.ReportParams["GroupByClient"] = gridState?.GroupDescriptors?.Any(g => g.Member == nameof(R2212Model.ClName)) == true;
+
+            if (format == "XLSX")
+            {
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, rv.RelativePath!, rv.ReportData, rv.ReportParams, "XLSX", $"Floating_Employees_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+                return;
+            }
+            rv.SelectedFormat = "PDF";
+            rv.ShowModal = true;
         }
-
-        if (rv.DEnd == null)
+        catch (Exception ex)
         {
-            Notify(NotificationSeverity.Warning, "Warning", "Please enter a date end to proceed.");
-            return false;
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to generate floating employees report.", ThemeConstants.Notification.ThemeColor.Error);
         }
-
-        return true;
-    }
-
-    private void SortBy()
-    {
-        if (!(v.RepDtls ?? []).Any()) return;
-        IOrderedEnumerable<R2212Model> sorted;
-
-        if (rv.SortFld == "EmpName")
+        finally
         {
-            sorted = rv.SortOdr == "asc" ? v.RepDtls!.OrderBy(x => x.EmpLastNm).ThenBy(x => x.EmpFirstNm)
-                                        : v.RepDtls!.OrderByDescending(x => x.EmpLastNm).ThenByDescending(x => x.EmpFirstNm);
-        }
-
-        else
-        {
-            sorted = rv.SortOdr == "asc" ? v.RepDtls!.OrderBy(x => x.MovDate).ThenBy(x => x.EmpLastNm).ThenBy(x => x.EmpFirstNm)
-                                        : v.RepDtls!.OrderByDescending(x => x.MovDate).ThenBy(x => x.EmpLastNm).ThenBy(x => x.EmpFirstNm);
-        }
-
-        v.RepDtls = sorted.ToList();
-    }
-
-
-
-    private async Task CreateReport()
-    {
-        if (!v.RepDtls.Any()) { return; }
-
-        rv.RelativePath = "";
-        rv.ReportData = [];
-        rv.ReportData = v.RepDtls;
-
-        rv.RelativePath = "Reports/_02HR/K_2212_FE.trdp";
-
-        int? monthNumber = Convert.ToInt32(rv.Month);
-        string? monthName = new DateTime(1, monthNumber??0, 1).ToString("MMMM", CultureInfo.InvariantCulture);
-
-        string? dstart = rv.DStart?.ToString("d, MMMM yyyy") ?? "-";
-        string? dend = rv.DEnd?.ToString("d, MMMM yyyy") ?? "-";
-
-        rv.ReportParams["DateRange"] = $"For the month covering {dstart} - {dend}";
-        rv.ShowModal = true;
-
-        if (rv.SelectedFormat == "XLSX")
-        {
-            await Task.Delay(1000);
-            rv.ShowModal = false;
-            Notify(NotificationSeverity.Success, "Success", "The Excel file is ready. Please check the download in your browser.");
+            isLoading = false;
         }
     }
 
-
-
-    //=====================================
-    // Helper Functions ===================
-    private void ResetVars()
+    // Report rows follow the grid's sort
+    List<R2212Model> SortLikeGrid(List<R2212Model> rows)
     {
-        v.RepDtls = new();
-        rv.ShowModal = false;
-        rv.ShowReport = false;
+        var sort = gridState?.SortDescriptors?.FirstOrDefault();
+        var prop = sort == null ? null : typeof(R2212Model).GetProperty(sort.Member);
+        if (prop == null) return rows;
 
-
-        if (rv.ReportFormats?.Any() == true) rv.SelectedFormat = "PDF";
+        return sort!.SortDirection == Telerik.DataSource.ListSortDirection.Descending
+            ? rows.OrderByDescending(r => prop.GetValue(r)).ToList()
+            : rows.OrderBy(r => prop.GetValue(r)).ToList();
     }
 
-    bool HasConnection()
+    byte[]? companyLogo;
+    bool companyLoaded;
+
+    async Task LoadCompanyInfo()
     {
-        if (Uc == null || string.IsNullOrWhiteSpace(Uc.OpisDb) || string.IsNullOrWhiteSpace(Uc.Conn))
+        if (companyLoaded) return;
+        rv.ReportParams = new() { ["CoName"] = "-", ["CoAddress"] = "-" };
+
+        try
         {
-            Notify(NotificationSeverity.Error, "Failed to connect to server", "Please refresh the page or contact your system administrator.");
-            return false;
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
+            rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load company information.", ThemeConstants.Notification.ThemeColor.Error);
         }
 
-        return true;
+        try { companyLogo = (await _logo.GetAsync(Uc))?.Data; }
+        catch (Exception ex) { Console.WriteLine(ex); }
+
+        companyLoaded = true;
     }
 
-    void Notify(NotificationSeverity severity, string? summary, string? detail)
-    {
-        _NotificationService.Notify(new NotificationMessage
-        {
-            Severity = severity,
-            Summary = summary,
-            Detail = detail,
-            Duration = 5000
-        });
-    }
+    static string? Pick(params string?[] values)
+        => values.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
 
+    static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
 }
-
-
-
-
-
-
-
-

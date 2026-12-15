@@ -1,19 +1,44 @@
-<div class="d-flex gap-2 bordered p-1 bg-lightgray ">
-    <div class="w-30 bordered-right d-flex align-items-center p-2">Name of Guards</div>
-    <div class="w-15 bordered-right d-flex align-items-center p-2">Designation</div>
-    <div class="w-15 bordered-right d-flex align-items-center p-2">Time of Shift</div>
-    <div class="w-40 p-0 ">
-        <div class="text-center bordered-bottom p-1">FIREARMS INFORMATION</div>
-        <div class="d-flex gap-2 text-center p-1 ">
-            <div class="w-25 bordered-right">Kind</div>
-            <div class="w-25 bordered-right">Make/Cal</div>
-            <div class="w-25 bordered-right">Serial No.</div>
-            <div class="w-25 ">Lic. Validity </div>
-        </div>
-    </div>
+@using HRMvc.Applications.PisReport.Vars
 
+<div class="p-2">
+    <TelerikGrid TItem="R2206Model"
+                 Resizable="true"
+                 Data="@V.RepDtls"
+                 SelectionMode="@GridSelectionMode.Single"
+                 Navigable="true"
+                 Pageable="true"
+                 @bind-PageSize="@PageSize"
+                 Sortable="true"
+                 FilterMode="@GridFilterMode.FilterMenu"
+                 Height="max(400px, calc(100vh - 180px))">
+
+        <GridSettings>
+            <GridPagerSettings PageSizes="@PageSizes" />
+        </GridSettings>
+
+        <GridColumns>
+            <GridColumn Field="@nameof(R2206Model.EmpName)"     Title="Name of Guards" Width="220px" Locked="true" />
+            <GridColumn Field="@nameof(R2206Model.Designation)" Title="Designation"    Width="140px" />
+            <GridColumn Field="@nameof(R2206Model.ShiftTime)"   Title="Time of Shift"  Width="120px" />
+            <GridColumn Title="Firearms Information">
+                <Columns>
+                    <GridColumn Field="@nameof(R2206Model.FirearmKind)"    Title="Kind"          Width="110px" />
+                    <GridColumn Field="@nameof(R2206Model.FirearmMakeCal)" Title="Make/Cal"      Width="120px" />
+                    <GridColumn Field="@nameof(R2206Model.FirearmSerial)"  Title="Serial No."    Width="120px" />
+                    <GridColumn Field="@nameof(R2206Model.LicValidity)"    Title="Lic. Validity" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+                </Columns>
+            </GridColumn>
+        </GridColumns>
+
+        <NoDataTemplate>
+            <div class="text-center text-secondary p-4">No records found.</div>
+        </NoDataTemplate>
+    </TelerikGrid>
 </div>
 
 @code {
+    [CascadingParameter] public V2206Model V { get; set; } = new();
 
+    int PageSize { get; set; } = 25;
+    List<int?> PageSizes = [25, 50, 75, 100, null];
 }

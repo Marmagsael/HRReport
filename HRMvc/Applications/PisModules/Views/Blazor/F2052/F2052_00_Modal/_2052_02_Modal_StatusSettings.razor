@@ -1,151 +1,96 @@
-﻿@using HRApiLibrary.DataAccess._00_Main.Interface
+@using HRApiLibrary.DataAccess._00_Main.Interface
 @using HRApiLibrary.DataAccess._10_Pis.OPis
 @using HRApiLibrary.Models._10_Pis.OPis
-@using HRMvc.Applications._00GeneralComponents.FormComponents
-@using Telerik.SvgIcons
 @using HRMvc.Applications.PisModules.Vars;
 
-<div class="vh-max vh60">
+<TelerikWindow Modal="true" Visible="@V.ShowStatusModal" VisibleChanged="@OnVisibleChanged" Width="460px" Height="600px">
+    <WindowTitle>Employee Status Settings</WindowTitle>
+    <WindowContent>
+        <div class="d-flex flex-column h-100">
+            <div class="d-flex flex-column align-items-start gap-1 mb-2">
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue text-nowrap" type="button" @onclick="ApplyStatus">
+                    Apply Status
+                </button>
+                <span style="color:#6c757d; font-size:12px;">Check the statuses of the employees you want to display in the list.</span>
+            </div>
 
-        <TelerikCard Width="100%" Class="h-100">
-
-            <CardHeader>
-                <div class="d-flex  justify-content-between  align-items-center">
-                    <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
-                       @onclick="ApplyStatus">
-                        Apply Status
-                    </button>
-                </div>
-
-            </CardHeader>
-
-            <CardBody Class="p-0">
-
-                <TelerikGrid @ref="@EmployeeStatusGridRef"
-                                TItem="OEmpstatModel"
-                                Data="@V.OEmpstats"
-                                Height="400px"
-                                Pageable="true"
-                                Sortable="true"
-                                FilterMode="@GridFilterMode.FilterMenu"
-                                Resizable="true"
-                                Reorderable="true"
-                                Navigable="true"
-                                SelectionMode="@GridSelectionMode.Multiple"
-                                SelectedItems="@V.SelectedStatus"
-                                SelectedItemsChanged="@OnCheckBoxClick"
-                                OnRowClick="@OnRowClick"
-                                @bind-PageSize="@PageSize">
-
-                    <GridSettings>
-                        <GridPagerSettings PageSizes="@PageSizes" />
-                    </GridSettings>
-
-                    <GridColumns>
-
-                        <GridCheckboxColumn Width="50px"
-                                            Resizable="false"
-                                            SelectAll="true"
-                                            SelectAllMode="@GridSelectAllMode.All" />
-
-                    <GridColumn Field="@nameof(OEmpstatModel.Name)"
-                                    Title="Status" />
-
-                    </GridColumns>
-
-                </TelerikGrid>
-
-            </CardBody>
-
-        </TelerikCard>
-</div>
-
+            <TelerikGrid Data="@V.OEmpstats" Height="430px" Size="@ThemeConstants.Grid.Size.Small">
+                <GridColumns>
+                    <GridColumn Field="@nameof(OEmpstatModel.Code)" Title="" Width="50px" Sortable="false">
+                        <HeaderTemplate>
+                            <TelerikCheckBox Value="@AllMarked" Indeterminate="@SomeMarked" ValueChanged="@((bool value) => MarkAll(value))" />
+                        </HeaderTemplate>
+                        <Template>
+                            @{
+                                var s = (OEmpstatModel)context;
+                            }
+                            <TelerikCheckBox Value="@IsMarked(s)" ValueChanged="@((bool value) => Toggle(s, value))" />
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(OEmpstatModel.Name)" Title="Employee Status" />
+                </GridColumns>
+            </TelerikGrid>
+        </div>
+    </WindowContent>
+    <WindowActions>
+        <WindowAction Name="Close" />
+    </WindowActions>
+</TelerikWindow>
 
 
 @inject IOEmpmas_visible_statusDataAccess _selectedEmpstat
 
 @code {
 
-    [CascadingParameter]
-    public V2052 V { get; set; } = new();
+    // passed explicitly: cascades do not reach TelerikWindow content
+    [Parameter] public V2052 V { get; set; } = new();
 
-    [CascadingParameter]
-    public UserClaimsModel Uc { get; set; } = new();
+    [Parameter] public UserClaimsModel Uc { get; set; } = new();
 
-    [Parameter]
-    public EventCallback ChildAction { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
 
-    [CascadingParameter]
-    public TelerikNotification? NotificationRef { get; set; } = new();
-
-    private TelerikGrid<OEmpstatModel>? EmployeeStatusGridRef;
-
-    private bool IsRowClickSelection { get; set; }
+    [Parameter] public TelerikNotification? NotificationRef { get; set; }
 
 
-    private int PageSize { get; set; } = 25;
+    bool IsMarked(OEmpstatModel? s) => s != null && V.SelectedStatus.Any(x => x?.Code == s.Code);
 
-    private List<int?> PageSizes = new()
+    bool AllMarked  => (V.OEmpstats?.Count ?? 0) > 0 && V.OEmpstats!.All(IsMarked);
+    bool SomeMarked => !AllMarked && (V.OEmpstats?.Any(IsMarked) ?? false);
+
+    void Toggle(OEmpstatModel s, bool value)
     {
-        25,
-        50,
-        75,
-        100,
-        null
-    };
-
-
-
-
-
-
-    private async Task OnCheckBoxClick(IEnumerable<OEmpstatModel?> selectedItems)
-    {
-        if (IsRowClickSelection)
-        {
-            IsRowClickSelection = false;
-            return;
-        }
-
-        V.SelectedStatus = selectedItems?.ToList() ?? [];
+        var list = V.SelectedStatus.Where(x => x?.Code != s.Code).ToList();
+        if (value) list.Add(s);
+        V.SelectedStatus = list;
     }
 
+    void MarkAll(bool value) =>
+        V.SelectedStatus = value ? (V.OEmpstats?.ToList() ?? []) : [];
 
-    private async Task OnRowClick(GridRowClickEventArgs args)
+    // closing without Apply discards the changes
+    async Task OnVisibleChanged(bool visible)
     {
-        var status = (OEmpstatModel)args.Item;
-
-        var selectedStatus = V.SelectedStatus.ToList(); // currently selected statuses
-        var alreadySelected = selectedStatus.Any(x => x.Code == status.Code); // check whether the clicked row is already selected
-
-
-        IsRowClickSelection = true;
-
-        if (alreadySelected)
-        {
-            selectedStatus.RemoveAll(x => x.Code == status.Code); // deselect and remove from the list
-        }
-        else
-        {
-            selectedStatus.Add(status); // select and add from the list
-        }
-
-        V.SelectedStatus = selectedStatus;
-        args.ShouldRender = true;
-
+        if (visible) return;
+        V.SelectedStatus  = V.PreviousSelectedStatus?.ToList() ?? [];
+        V.ShowStatusModal = false;
+        V.Action          = string.Empty;
+        await ChildAction.InvokeAsync();
     }
 
 
     private async Task ApplyStatus()
     {
         var newSelections       = V.SelectedStatus.ToList();
-        var previousSelections  = V.PreviousSelectedStatus;
+        var previousSelections  = V.PreviousSelectedStatus ?? [];
 
-        var toInsert = newSelections.Where(newStatus => !previousSelections.Any(oldStatus => oldStatus.Code == newStatus.Code)).ToList();
-        var toRemove = previousSelections.Where(oldStatus => !newSelections.Any(newStatus => newStatus.Code == oldStatus.Code)).ToList();
+        // the list starts from IsResigned = 0, so compare with the saved rows for the DB changes
+        var saved    = V.OEmpstatVisibleStatus.Select(a => a?.Empstat_?.Trim()).ToHashSet();
+        var toInsert = newSelections.Where(s => !saved.Contains(s?.Code?.Trim())).ToList();
+        var toRemove = (V.OEmpstats ?? []).Where(s => saved.Contains(s?.Code?.Trim()) && !newSelections.Any(n => n?.Code == s?.Code)).ToList();
 
+        var unchanged = newSelections.Count == previousSelections.Count && newSelections.All(n => previousSelections.Any(p => p?.Code == n?.Code));
 
-        if (!toInsert.Any() && !toRemove.Any())
+        if (unchanged)
         {
             NotificationRef.Show("No changes to apply.", ThemeConstants.Notification.ThemeColor.Info);
             return;
@@ -171,6 +116,8 @@
         {
             V.PreviousSelectedStatus    = newSelections.ToList();
             V.SelectedStatus            = newSelections;
+            V.ShowStatusModal           = false;
+            V.OEmpstatVisibleStatus     = newSelections.Select(s => (OEmpmas_visible_statusModel?)new OEmpmas_visible_statusModel { Empstat_ = s?.Code }).ToList();
 
             NotificationRef.Show("Status has been updated.", ThemeConstants.Notification.ThemeColor.Success);
         }

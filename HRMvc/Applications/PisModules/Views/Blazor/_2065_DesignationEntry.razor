@@ -2,6 +2,11 @@
 @using HRMvc.Applications._00GeneralComponents
 
 @inject IODesignationDataAccess _da
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
+@inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
 
 <TelerikRootComponent>
 
@@ -12,9 +17,18 @@
 
     <_00BT_FullW HdrCaption="Designation Entry">
         <Details>
-            <div class="p-0">
-                <div class="card-header d-flex gap-2">
+            <_02BTRep Rv="rv" ChildAction="OnReportClosed" />
+
+            <div class="p-0 position-relative">
+                <TelerikLoaderContainer Visible="@isLoading" LoaderType="@LoaderType.ConvergingSpinner" />
+
+                <div class="card-header d-flex gap-2 align-items-center">
                     <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="OpenAdd">Add Designation</button>
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <small class="text-muted pe-2 border-end">Report Format</small>
+                        <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="Print">Generate</button>
+                    </div>
                 </div>
 
                 <div class="p-2">
@@ -81,10 +95,21 @@
     bool ShowEntry, ShowDelete, IsEdit;
     string? ErrorMsg;
 
-    protected override async Task OnInitializedAsync()
+    // load after the first interactive render (does not run during prerender), so the loader shows first
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (Uc?.Conn == null || Uc.OpisDb == null) return;
-        await Load();
+        if (!firstRender) return;
+
+        try
+        {
+            if (Uc?.Conn == null || Uc.OpisDb == null) return;
+            await Load();
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
     }
 
     async Task Load()
@@ -144,4 +169,80 @@
         }
         catch { NotificationRef?.Show("Unable to delete the designation.", ThemeConstants.Notification.ThemeColor.Error); }
     }
+
+    // -- Report : J_2065_DES.trdp --------------------------------------------------------------
+    bool isLoading = true;
+    byte[]? companyLogo;
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+    bool companyLoaded;
+
+    V00_RepVars rv = new()
+    {
+        MCaption     = "Designation Listing",
+        ReportParams = new() { ["CoName"] = "", ["CoAddress"] = "", ["ReportTitle"] = "Designation Listing", ["RunDate"] = DateTime.Now }
+    };
+
+    // a report row : the record plus the company logo (=Fields.Logo)
+    public class ReportRow : ODesignationModel { public byte[]? Logo { get; set; } }
+
+    Task OnReportClosed(bool _) => Task.CompletedTask;
+
+    async Task Print()
+    {
+        if (!Items.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+
+        isLoading = true;
+        StateHasChanged();
+        await Task.Yield();
+
+        try
+        {
+            if (!companyLoaded) await LoadCompanyInfo();
+            companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
+
+            rv.ReportData = Items.Select(x =>
+            {
+                var r  = System.Text.Json.JsonSerializer.Deserialize<ReportRow>(System.Text.Json.JsonSerializer.Serialize(x))!;
+                r.Logo = companyLogo;
+                return r;
+            }).ToList();
+
+            rv.ReportParams["RunDate"] = DateTime.Now;
+            rv.RelativePath   = "Reports/_01Pis/J_2065_DES.trdp";
+            rv.SelectedFormat = "PDF";
+            // Excel downloads the file; PDF opens the report window
+            if (outputFormat == "Excel")
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, rv.RelativePath!, rv.ReportData, rv.ReportParams, "XLSX",
+                    $"{(rv.ReportParams["ReportTitle"]?.ToString() ?? "Listing").Replace(' ', '_').Replace('/', '_')}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+            else
+                rv.ShowModal = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to print the listing.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // same source as the PIS reports : company info (Coinfo), then RCoInfo
+    async Task LoadCompanyInfo()
+    {
+        var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+        var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
+
+        rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+        rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        companyLoaded = true;
+    }
+
+    static string? Pick(params string?[] values)
+        => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim();
+
+    static string? JoinAddress(string? add1, string? add2)
+        => string.Join(" ", new[] { add1, add2 }.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a!.Trim()));
 }

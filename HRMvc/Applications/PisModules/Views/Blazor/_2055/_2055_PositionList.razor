@@ -25,10 +25,11 @@
             </button>
 
 
-            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray"
-                    @onclick="@(() => GenerateReport())">
-                Print Listing
-            </button>
+            <div class="d-flex align-items-center gap-2 ms-auto">
+                <small class="text-muted pe-2 border-end">Report Format</small>
+                <TelerikDropDownList Data="@outputFormats" @bind-Value="@outputFormat" Width="110px" />
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="@(() => GenerateReport())">Generate</button>
+            </div>
         </div>
 
     </GridToolBarTemplate>
@@ -117,9 +118,15 @@
 </TelerikGrid>
 
 @inject IOPositionDataAccess _position;
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IJSRuntime _js
+@inject IWebHostEnvironment _env
 @code {
     [CascadingParameter]
     public V2055Model V { get; set; } = new();
+
+    [CascadingParameter]
+    public UserClaimsModel Uc { get; set; } = new();
 
     [CascadingParameter]
     V00_RepVars Rv { get; set; } = new();
@@ -221,21 +228,56 @@
     {
         if (!V.Positions.Any()) { return; }
 
+        // the loader lives on the parent page : re-render it before the logo and report work
+        V.IsLoading = true;
+        V.Action    = "";
+        await ChildAction.InvokeAsync();
+        await Task.Yield();
 
-        V.RepDtls = V.Positions;
+        try
+        {
+            V.RepDtls = V.Positions;
 
-        Rv.RelativePath = "";
-        Rv.ReportData = [];
-        Rv.ReportData = V.RepDtls;
+            Rv.RelativePath = "";
+            // the report reads the company logo from each row (=Fields.Logo), loaded once
+            companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
+            Rv.ReportData = V.RepDtls.Select(p =>
+            {
+                var r  = System.Text.Json.JsonSerializer.Deserialize<R2055Row>(System.Text.Json.JsonSerializer.Serialize(p))!;
+                r.Logo = companyLogo;
+                return r;
+            }).ToList();
 
-        Rv.ReportParams["ReportTitle"] = "Position Listing";
-        Rv.RelativePath     = "Reports/_01Pis/J_2055_PE.trdp";
-        Rv.SelectedFormat   = "PDF";
+            Rv.ReportParams["ReportTitle"] = "Position Listing";
+            Rv.RelativePath     = "Reports/_01Pis/J_2055_PE.trdp";
+            Rv.SelectedFormat   = "PDF";
 
-        Rv.ShowModal = true;
+            // Excel downloads the file; PDF opens the report window
+            if (outputFormat == "Excel")
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX",
+                    $"{(Rv.ReportParams["ReportTitle"]?.ToString() ?? "Listing").Replace(' ', '_').Replace('/', '_')}_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+            else
+                Rv.ShowModal = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to generate the report.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            V.IsLoading = false;
+        }
 
         await ChildAction.InvokeAsync();
     }
+
+    byte[]? companyLogo;
+    string outputFormat = "PDF";
+    List<string> outputFormats = ["PDF", "Excel"];
+
+    // a Position Listing row : the position plus the company logo
+    public class R2055Row : OPositionModel { public byte[]? Logo { get; set; } }
 
     // Custom Filter ----------------------------------------------------------------
 

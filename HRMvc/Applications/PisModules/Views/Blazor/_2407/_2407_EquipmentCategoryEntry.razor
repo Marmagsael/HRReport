@@ -1,0 +1,199 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Models._10_Pis.OPis
+
+@inject IEquipcategoryDataAccess _da
+
+
+<div style="max-height:60vh">
+
+    <EditForm Model="@V.EquipCategory"
+              OnValidSubmit="@SaveRecord"
+              class="h-100 d-flex flex-column">
+
+        @* --- Save Button --- *@
+        <div class="p-2 bordered-bottom d-flex bg-lightgray flex-shrink-0">
+
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
+                    type="submit"
+                    tabindex="3"
+                    disabled="@saving">
+                Save
+            </button>
+
+        </div>
+
+        <div class="px-2 ps-md-3 pt-3">
+
+            @* --- Code --- *@
+            <div class="d-flex flex-column flex-md-row mb-2">
+
+                <label class="fw-normal w-100p flex-shrink-0">
+                    Code
+                </label>
+
+                <div class="col-12 col-md-4">
+
+                    <TelerikTextBox @bind-Value="@V.EquipCategory.Code"
+                                    Enabled="@(!V.IsEdit)"
+                                    Rounded="@ThemeConstants.TextBox.Rounded.Large"
+                                    FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                    TabIndex="1"
+                                    MaxLength="10"
+                                    Class="@(string.IsNullOrWhiteSpace(V.CodeErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.CodeErrorMsg))
+                    {
+                        <div class="txt-red small">@V.CodeErrorMsg</div>
+                    }
+
+                </div>
+
+            </div>
+
+
+            @* --- Description --- *@
+            <div class="d-flex flex-column flex-md-row mb-2">
+
+                <label class="fw-normal w-100p flex-shrink-0">
+                    Description
+                </label>
+
+                <div class="col-12 col-md-8">
+
+                    <TelerikTextBox @bind-Value="@V.EquipCategory.Name"
+                                    Rounded="@ThemeConstants.TextBox.Rounded.Large"
+                                    FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                    TabIndex="2"
+                                    MaxLength="45"
+                                    Class="@(string.IsNullOrWhiteSpace(V.DescriptionErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.DescriptionErrorMsg))
+                    {
+                        <div class="txt-red small">@V.DescriptionErrorMsg</div>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </EditForm>
+</div>
+
+@code {
+    [CascadingParameter]
+    public UserClaimsModel Uc { get; set; } = new();
+
+    [CascadingParameter]
+    public V2407Model V { get; set; } = new();
+
+    [CascadingParameter]
+    public TelerikNotification? NotificationRef { get; set; }
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+    bool saving;
+
+
+    private async Task SaveRecord()
+    {
+        ResetErrorMessage();
+        if (!IsFormValid()) return;
+
+        var code = V.EquipCategory.Code!.Trim().ToUpper();
+        var name = V.EquipCategory.Name!.Trim();
+
+        try
+        {
+            // Validate if code and description already exist (the record being edited does not count)
+            var existingRecord = await _da._02ByCodeOrName(code, name, V.Pisdb, V.Conn);
+
+            if (existingRecord.Any())
+            {
+                bool codeExists = !V.IsEdit && existingRecord.Any(c => c.Code?.Trim().ToUpper() == code);
+                bool nameExists = existingRecord.Any(n => n.Name?.Trim().ToUpper() == name.ToUpper() && n.Code?.Trim().ToUpper() != (V.IsEdit ? code : null));
+
+                if (codeExists) V.CodeErrorMsg        = "Code already exists.";
+                if (nameExists) V.DescriptionErrorMsg = "Description already exists.";
+                if (codeExists || nameExists) return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to validate duplicate equipment category.", ThemeConstants.Notification.ThemeColor.Error);
+            return;
+        }
+
+        var rec = new EquipcategoryModel { Id = V.EquipCategory.Id, Code = code, Name = name };
+
+        if (V.IsEdit) await _03UpdateRecord(rec);
+        else          await _01InsertRecord(rec);
+    }
+
+    private async Task _01InsertRecord(EquipcategoryModel rec)
+    {
+        saving = true;
+        try
+        {
+            rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
+
+            // the form stays open and clears, ready for the next record
+            V.EquipCategories.Insert(0, rec);
+            V.EquipCategories = V.EquipCategories.ToList();
+            V.EquipCategory = new EquipcategoryModel();
+
+            NotificationRef?.Show("Equipment category saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to save equipment category.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task _03UpdateRecord(EquipcategoryModel rec)
+    {
+        saving = true;
+        try
+        {
+            await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
+
+            V.Action = "LoadItems";
+            NotificationRef?.Show("Equipment category updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to update equipment category.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private bool IsFormValid()
+    {
+        if (string.IsNullOrWhiteSpace(V.EquipCategory.Code)) V.CodeErrorMsg        = "Code is required.";
+        if (string.IsNullOrWhiteSpace(V.EquipCategory.Name)) V.DescriptionErrorMsg = "Description is required.";
+
+        return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
+    }
+
+    private void ResetErrorMessage()
+    {
+        V.CodeErrorMsg        = string.Empty;
+        V.DescriptionErrorMsg = string.Empty;
+    }
+}
