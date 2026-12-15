@@ -82,6 +82,7 @@
         <div class="pp-dialog">
             <div class="pp-title">@(CaptureKind == "I" ? "Punch IN" : "Punch OUT") - take your photo</div>
             <div class="pp-stage">
+                <div id="ppGuide" class="pp-guide"></div>
                 <video id="ppVideo" autoplay muted playsinline class="@(Shot == null ? "" : "pp-hide")"></video>
                 @if (Shot != null)
                 {
@@ -192,6 +193,15 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         StateHasChanged();
         await Task.Delay(50);
         CamErr = await JS.InvokeAsync<string>("PunchPhoto.start", "ppVideo");
+        if (string.IsNullOrEmpty(CamErr))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("FacePunch.ready");
+                await JS.InvokeVoidAsync("FacePunch.guide", "ppVideo", "ppGuide");
+            }
+            catch (Exception ex) { Console.Error.WriteLine("12102 face models failed: " + ex.Message); }
+        }
         Starting = false;
         StateHasChanged();
     }
@@ -214,7 +224,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             StateHasChanged();
             try
             {
-                using var d = JsonDocument.Parse(await JS.InvokeAsync<string>("FacePunch.verify", "ppVideo", Samples));
+                using var d = JsonDocument.Parse(await JS.InvokeAsync<string>("FacePunch.verify", "ppVideo", Samples, "ppGuide"));
                 var root = d.RootElement;
                 if (!root.GetProperty("ok").GetBoolean()) { FaceMsg = root.GetProperty("msg").GetString(); LastSnap = data; Fails++; Checking = false; return; }
                 FaceDist = root.GetProperty("dist").GetDouble();
@@ -222,7 +232,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
                 {
                     Invalid = true; Checking = false;
                     FaceMsg = "Invalid punch. Face does not match.";
-                    await JS.InvokeVoidAsync("PunchPhoto.stop");
+                    await JS.InvokeVoidAsync("PunchPhoto.stop"); await JS.InvokeVoidAsync("FacePunch.stop");
                     return;
                 }
                 Matched = true; FaceMsg = "Face matched.";
@@ -235,7 +245,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             Checking = false;
         }
         Shot = data;
-        await JS.InvokeVoidAsync("PunchPhoto.stop");
+        await JS.InvokeVoidAsync("PunchPhoto.stop"); await JS.InvokeVoidAsync("FacePunch.stop");
     }
 
     async Task Retake()
@@ -247,7 +257,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
 
     async Task CloseCapture()
     {
-        try { await JS.InvokeVoidAsync("PunchPhoto.stop"); } catch { }
+        try { await JS.InvokeVoidAsync("PunchPhoto.stop"); await JS.InvokeVoidAsync("FacePunch.stop"); } catch { }
         CaptureOpen = false; Shot = null; CamErr = null;
     }
 

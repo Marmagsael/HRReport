@@ -159,16 +159,16 @@
                 s = Math.Sqrt(s);
                 if (s < lookD) { lookD = s; lookId = t.EmpmasId; }
             }
+            string warn = "";
             if (lookId > 0 && lookD < 0.45)
             {
                 var who = await _da._02EmpName(lookId, Uc.SchemaUserPis!, Uc.OpisDb!, Uc.Conn!);
-                Msg = $"Not saved. This face looks too much like {who} (distance {lookD:0.000}, limit 0.45). Face the light and try again, or check that the right person is in front of the camera.";
-                MsgOk = false; return;
+                warn = $" Note: this face looks like {who} (distance {lookD:0.000}). It was saved; punches are checked against this employee's own samples.";
             }
 
             await _da._01Sample(PisEmpmasId, descText, Uc.UserId ?? 0, Uc.SchemaUserPis!, Uc.Conn!);
             SampleCount++;
-            Msg = SampleCount < 3 ? $"Sample {SampleCount} saved. Take at least {3 - SampleCount} more." : $"Sample {SampleCount} saved."; MsgOk = true;
+            Msg = (SampleCount < 3 ? $"Sample {SampleCount} saved. Take at least {3 - SampleCount} more." : $"Sample {SampleCount} saved.") + warn; MsgOk = true;
             await LoadEnrolled();
         }
         catch (Exception ex)

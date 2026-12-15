@@ -144,7 +144,7 @@ window.FacePunch = (function () {
     // templates : [{ id, samples : [ [128 numbers], ... ] }]
     function startMatching(videoId, dotnet, templates, threshold, claimedId, margin) {
         const v = document.getElementById(videoId);
-        const list = templates.map(t => ({ id: t.id, samples: t.samples.map(s => Float32Array.from(s)) }));
+        const list = templates.filter(t => !claimedId || t.id === claimedId).map(t => ({ id: t.id, samples: t.samples.map(s => Float32Array.from(s)) }));
         state = { id: 0, hits: 0, done: false };
         void threshold; void margin;
 
@@ -197,13 +197,14 @@ window.FacePunch = (function () {
     }
 
     // one face of the camera compared with the samples of the employee : { ok, dist, match } or { ok:false, msg }
-    async function verify(videoId, samples) {
+    async function verify(videoId, samples, guideId) {
         await loadModels();
         const v = document.getElementById(videoId);
         const r = await faceapi.detectSingleFace(v, opts()).withFaceLandmarks(true).withFaceDescriptor();
         if (!r) return JSON.stringify({ ok: false, msg: 'No face found. Face the camera.' });
         if (r.detection.score < 0.6) return JSON.stringify({ ok: false, msg: 'The face is not clear. Improve the light.' });
         if (brightness(v, r.detection.box) < 85) return JSON.stringify({ ok: false, msg: 'Too dark. Move to a brighter place and face the light.' });
+        if (guideId) { const f = fit(v, r.detection.box, guideId); if (!f.ok) return JSON.stringify({ ok: false, msg: f.msg }); }
         let m = 9;
         for (const s of samples) { const d = dist(r.descriptor, Float32Array.from(s)); if (d < m) m = d; }
         return JSON.stringify({ ok: true, dist: m, match: m <= cfg.limit });
@@ -220,5 +221,5 @@ window.FacePunch = (function () {
         if (document.fullscreenElement) document.exitFullscreen();
     }
 
-    return { verify, guide, fullscreen, leaveFullscreen, init, stop, capture, startMatching, resume, getStrictness, setStrictness };
+    return { ready: loadModels, verify, guide, fullscreen, leaveFullscreen, init, stop, capture, startMatching, resume, getStrictness, setStrictness };
 })();
