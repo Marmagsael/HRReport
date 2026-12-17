@@ -50,6 +50,10 @@ public class RdivisionDataAccess : IRdivisionDataAccess
 
     public async Task<RdivisionModel?> _04(int? id, string? schema, string? conn)
     {
+        string? chk = $@"select (select count(*) from {schema}.DepRec where DivId = @Id) + (select count(*) from {schema}.EmpmasGrp where DivId = @Id) as Cnt";
+        var used = await _sql.FetchData<int, dynamic>(chk, new { Id = id }, conn);
+        if (used.FirstOrDefault() > 0) throw new InvalidOperationException("This division is already in use and cannot be deleted.");
+
         string? sql = $@"Delete from {schema}.Rdivision where Id = @Id;";
         await _sql.ExecuteCmd<dynamic>(sql, new { Id = id }, conn);
 

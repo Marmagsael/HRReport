@@ -1,4 +1,4 @@
-using Dapper;
+﻿using Dapper;
 using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._00_Main;
@@ -47,6 +47,9 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         await _01MenuSecurityOnly(connName);
         await _01MenuSystemApplication(schema, connName);
         await _01MenuInventorySettings(connName);
+        await _01MenuIconsFontAwesome(schema, connName);
+        await _01MenuIconsFontAwesome("MainPis", connName);
+        await _01MenuIconsFontAwesome("MainPay", connName);
 
 
     }
@@ -924,6 +927,22 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         // -- Deviation Penalty (2309) was once saved as the literal header row (Type, DispText ...) --
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Type = 'Dtl-Report', IdParent = 2301, Indent = 1, Icon = 'report_problem', DispText = 'Deviation Penalty', Action = '14/2309', Odr = 2310, CoTypeCode = 'SEC' WHERE Id = 2309 AND Type = 'Type'", new { }, connName);
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2303, 2304, 2305, 2307, 2308, 2309, 2392, 2393, 2202, 2204, 2205, 2206, 2207, 2208, 2209, 2210, 2211, 2212, 2214, 2215, 2216, 2217) AND CoTypeCode = 'ALL'", new { }, connName);
+    }
+
+    // -- Menu.Icon: Material icon names (Google font) become Font Awesome classes, so icons do not need the internet --
+    private async Task _01MenuIconsFontAwesome(string? schema, string? connName)
+    {
+        var exists = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.tables where lower(table_schema) = lower(@Schema) and lower(table_name) = 'menu'", new { Schema = schema }, connName);
+        if (exists.FirstOrDefault() == 0) return;
+
+        var icons = await _sql.FetchData<string, dynamic>($"select distinct trim(Icon) from {schema}.Menu where Icon is not null and trim(Icon) <> ''", new { }, connName);
+        foreach (var icon in icons)
+        {
+            var fa = HRApiLibrary.Utils.IconMap.Fa(icon);
+            if (fa == null) continue;
+            await _sql.ExecuteCmd($"UPDATE {schema}.Menu SET Icon = @Fa WHERE trim(Icon) = @Old", new { Fa = fa, Old = icon }, connName);
+        }
     }
 
     // -- Inventory Management (2401): the equipment dropdown settings, above Equipment Entry --

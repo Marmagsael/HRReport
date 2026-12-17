@@ -50,6 +50,10 @@ public class RdepartmentDataAccess : IRdepartmentDataAccess
 
     public async Task<RdepartmentModel?> _04(int? id, string? schema, string? conn)
     {
+        string? chk = $@"select (select count(*) from {schema}.DepRec where DepId = @Id) + (select count(*) from {schema}.EmpmasGrp where DepId = @Id) + (select count(*) from {schema}.RSection where DepartmentId = @Id) as Cnt";
+        var used = await _sql.FetchData<int, dynamic>(chk, new { Id = id }, conn);
+        if (used.FirstOrDefault() > 0) throw new InvalidOperationException("This department is already in use and cannot be deleted.");
+
         string? sql = $@"Delete from {schema}.Rdepartment where Id = @Id;";
         await _sql.ExecuteCmd<dynamic>(sql, new { Id = id }, conn);
 

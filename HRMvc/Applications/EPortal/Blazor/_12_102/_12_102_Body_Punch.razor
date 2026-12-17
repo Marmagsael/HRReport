@@ -82,6 +82,7 @@
         <div class="pp-dialog">
             <div class="pp-title">@(CaptureKind == "I" ? "Punch IN" : "Punch OUT") - take your photo</div>
             <div class="pp-stage">
+                <div id="ppGuide" class="pp-guide"></div>
                 <video id="ppVideo" autoplay muted playsinline class="@(Shot == null ? "" : "pp-hide")"></video>
                 @if (Shot != null)
                 {
@@ -192,6 +193,15 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         StateHasChanged();
         await Task.Delay(50);
         CamErr = await JS.InvokeAsync<string>("PunchPhoto.start", "ppVideo");
+        if (string.IsNullOrEmpty(CamErr))
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("FacePunch.ready");
+                await JS.InvokeVoidAsync("FacePunch.guide", "ppVideo", "ppGuide");
+            }
+            catch (Exception ex) { Console.Error.WriteLine("12102 face models failed: " + ex.Message); }
+        }
         Starting = false;
         StateHasChanged();
     }
@@ -214,7 +224,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             StateHasChanged();
             try
             {
-                using var d = JsonDocument.Parse(await JS.InvokeAsync<string>("FacePunch.verify", "ppVideo", Samples));
+                using var d = JsonDocument.Parse(await JS.InvokeAsync<string>("FacePunch.verify", "ppVideo", Samples, "ppGuide"));
                 var root = d.RootElement;
                 if (!root.GetProperty("ok").GetBoolean()) { FaceMsg = root.GetProperty("msg").GetString(); LastSnap = data; Fails++; Checking = false; return; }
                 FaceDist = root.GetProperty("dist").GetDouble();
@@ -222,7 +232,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
                 {
                     Invalid = true; Checking = false;
                     FaceMsg = "Invalid punch. Face does not match.";
-                    await JS.InvokeVoidAsync("PunchPhoto.stop");
+                    await JS.InvokeVoidAsync("PunchPhoto.stop"); await JS.InvokeVoidAsync("FacePunch.stop");
                     return;
                 }
                 Matched = true; FaceMsg = "Face matched.";
@@ -235,7 +245,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             Checking = false;
         }
         Shot = data;
-        await JS.InvokeVoidAsync("PunchPhoto.stop");
+        await JS.InvokeVoidAsync("PunchPhoto.stop"); await JS.InvokeVoidAsync("FacePunch.stop");
     }
 
     async Task Retake()
@@ -247,7 +257,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
 
     async Task CloseCapture()
     {
-        try { await JS.InvokeVoidAsync("PunchPhoto.stop"); } catch { }
+        try { await JS.InvokeVoidAsync("PunchPhoto.stop"); await JS.InvokeVoidAsync("FacePunch.stop"); } catch { }
         CaptureOpen = false; Shot = null; CamErr = null;
     }
 
@@ -274,11 +284,15 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         finally { Saving = false; }
     }
 
+    // Company time zone, not the server clock
+    async Task<DateTime> CompanyNow() =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, await _face._02CompanyZone(uc!.SchemaUserPis!, uc.Conn!));
+
     async Task CPunchIn(byte[]? photo)
     {
         if (uc is null) return;
 
-        var             now         = DateTime.Now;
+        var             now         = await CompanyNow();
         string?         dayName     = now.DayOfWeek.ToString();
         int?             dayNo       = MsdsDataAccess.GetDayNo(dayName);
         
@@ -287,7 +301,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             EmpmasId    = uc?.UserId ?? 0,      
             Empnumber   = uc?.OempNumber ?? "-", 
-            Punchdate   = DateTime.Now.Date, 
+            Punchdate   = now.Date, 
             Dayno       = dayNo, 
             Timein      = now,
             Timeint     = pSchedule.HrsLenght, 
@@ -350,14 +364,17 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         int? OutSchedule = schedOut.Hour * 100 + schedOut.Minute;
             
 
+        var now = await CompanyNow();
+
         AttdailyModel attDaily = new AttdailyModel()
         {
             EmpmasId    = uc?.UserId ?? 0,
             Empnumber   = uc?.OempNumber ?? "-",
-            Punchdate   = DateTime.Now.Date,
+            Punchdate   = now.Date,
             Dayno       = dayNo,
-            Timein      = Attpunches1_Current?.PunchInDate??DateTime.Now,
+            Timein      = Attpunches1_Current?.PunchInDate??now,
             Timeint     = Attpunches1_Current.PunchT,
+            Timeout     = now,
             Timeoutt    = OutSchedule, 
             Dutytypeid  = pSchedule.DutyType == "R" ? 1 : 2,
             Inbyid      = uc?.UserId ?? 0,
@@ -376,7 +393,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             EmpmasId        = uc?.UserId ?? 0, 
             DayNo           = dayNo, 
             PunchInDate     = Attpunches1_Current.PunchInDate, 
-            PunchOutDate    = DateTime.Now,
+            PunchOutDate    = now,
             TimeZoneIdOut   = timeZone, 
             IpAddressOut    = ipAdd, 
             MacAddressOut   = macAddress, 
