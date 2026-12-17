@@ -21,10 +21,11 @@ public class AttdailyDataAccess : IAttdailyDataAccess
 
     public async Task<AttdailyModel?> _01PunchIn(AttdailyModel attdaily, string? schema, string? conn)
     {
+        if (attdaily.Timein == default) attdaily.Timein = DateTime.Now;
         var sql = $@"Insert into {schema}.Attdaily 
     					(EmpmasId,  EmpNumber,  PunchDate,          DayNo,  TimeIn,  TimeInT,  DutyTypeId,  InById) values 
-    					(@EmpmasId, @Empnumber, date(@Punchdate),   @DayNo, now(),  @Timeint,  @Dutytypeid, @Inbyid)
-    					on duplicate key update TimeInT = @Timeint, TimeIn = now(), InById = @Inbyid; 
+    					(@EmpmasId, @Empnumber, date(@Punchdate),   @DayNo, @Timein, @Timeint,  @Dutytypeid, @Inbyid)
+    					on duplicate key update TimeInT = @Timeint, TimeIn = @Timein, InById = @Inbyid; 
 					SELECT * FROM {schema}.Attdaily WHERE EmpmasId = @EmpmasId and PunchDate = @Punchdate; ";
         var res = await _sql.FetchData<AttdailyModel?, dynamic>(sql, attdaily, conn);
         return res.FirstOrDefault();
@@ -32,10 +33,11 @@ public class AttdailyDataAccess : IAttdailyDataAccess
 
     public async Task<AttdailyModel?> _01PunchOut(AttdailyModel attdaily, string? schema, string? conn)
     {
+        if (attdaily.Timeout == default) attdaily.Timeout = DateTime.Now;
         var sql = $@"Insert into {schema}.Attdaily 
     					(EmpmasId,  EmpNumber,  PunchDate,  DayNo,  TimeOut,  TimeOutT,  DutyTypeId,  OutById) values 
-    					(@EmpmasId, @Empnumber, @Punchdate, @Dayno, now(),    @Timeoutt, @Dutytypeid, @Outbyid) 
-    					on duplicate key update TimeOut=now(), TimeOutT=@Timeoutt,    OutById = @Outbyid; 
+    					(@EmpmasId, @Empnumber, @Punchdate, @Dayno, @Timeout, @Timeoutt, @Dutytypeid, @Outbyid) 
+    					on duplicate key update TimeOut=@Timeout, TimeOutT=@Timeoutt,    OutById = @Outbyid; 
 					SELECT * FROM {schema}.Attdaily WHERE EmpmasId = @EmpmasId and PunchDate = @Punchdate;";
         var res = await _sql.FetchData<AttdailyModel?, dynamic>(sql, attdaily, conn);
         return res.FirstOrDefault();

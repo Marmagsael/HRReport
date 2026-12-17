@@ -156,7 +156,7 @@ public class DA_12008O : IDA_12008O
             await _daily._01PunchOut(new AttdailyModel
             {
                 EmpmasId = systemId, Empnumber = emp.EmpNumber, Punchdate = now.Date, Dayno = dayNo, Timein = inDate,
-                Timeint = open.PunchT, Timeoutt = outSched, Dutytypeid = dutyId, Inbyid = systemId, Outbyid = systemId
+                Timeint = open.PunchT, Timeout = now, Timeoutt = outSched, Dutytypeid = dutyId, Inbyid = systemId, Outbyid = systemId
             }, pisdb, conn);
 
             await _punches._03s(new Attpunches1Model
@@ -205,6 +205,15 @@ public class DA_12008O : IDA_12008O
 
     // -- Time of the punch follows the company time zone (Main.UsersCompany.TimeZone, default Asia/Manila), not the server clock --
     public Task<TimeZoneInfo> _02CompanyZone(string pisdb, string conn) => CompanyZone(pisdb, conn);
+
+    public async Task<string?> _02CompanyZoneId(string pisdb, string conn)
+    {
+        var r = await _sql.FetchData<string, dynamic>("select TimeZone from Main.UsersCompany where PISSchema = @Pis limit 1", new { Pis = pisdb }, conn);
+        return r.FirstOrDefault();
+    }
+
+    public async Task _03CompanyZoneId(string pisdb, string zoneId, string conn) =>
+        await _sql.ExecuteCmd("update Main.UsersCompany set TimeZone = @Zone where PISSchema = @Pis", new { Zone = zoneId, Pis = pisdb }, conn);
 
     private async Task<TimeZoneInfo> CompanyZone(string pisdb, string conn)
     {
@@ -264,6 +273,8 @@ public interface IDA_12008O
     Task<List<string>> _02OwnSamples(int empmasId, string pisdb, string conn);
     Task<M12008_MobileStatus> _02MobileStatus(int empmasId, string pisdb, string opisdb, string conn);
     Task<TimeZoneInfo> _02CompanyZone(string pisdb, string conn);
+    Task<string?> _02CompanyZoneId(string pisdb, string conn);
+    Task _03CompanyZoneId(string pisdb, string zoneId, string conn);
 }
 
 public class M12008_MobileInfo

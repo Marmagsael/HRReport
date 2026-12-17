@@ -8,6 +8,7 @@
 
 @inject IOCoinfoDataAccess _coinfo;
 @inject IRCoInfoDataAccess _rcoinfo;
+@inject HRApiLibrary.Modules._12008O.IDA_12008O _zone;
 
 <TelerikRootComponent>
 
@@ -81,6 +82,19 @@
                         </div>
 
                         <div class="ci-card">
+                            <div class="ci-card-hdr"><i class="fas fa-clock"></i>Time Zone</div>
+                            <div class="ci-card-body">
+                                <div class="ci-field ci-s6">
+                                    <label>Time Zone</label>
+                                    <TelerikDropDownList Data="@Zones" TextField="Text" ValueField="Value" @bind-Value="@F.TimeZone"
+                                                         Rounded="@ThemeConstants.DropDownList.Rounded.Large"
+                                                         FillMode="@ThemeConstants.DropDownList.FillMode.Solid" />
+                                </div>
+                                <div class="ci-check-note ci-s12">Used for the date and time of employee punches.</div>
+                            </div>
+                        </div>
+
+                        <div class="ci-card">
                             <div class="ci-card-hdr"><i class="fas fa-users"></i>Employee Records</div>
                             <div class="ci-card-body">
                                 <div class="ci-check">
@@ -138,8 +152,30 @@
         new("1", "Private"), new("2", "Local"), new("3", "GCC"), new("4", "NGA")
     ];
 
+    private const string DefaultZone = "Asia/Manila";
+
+    private List<MemType> Zones =
+    [
+        new("Asia/Manila",      "Philippines - Manila (UTC+8)"),
+        new("Asia/Singapore",   "Singapore (UTC+8)"),
+        new("Asia/Hong_Kong",   "Hong Kong (UTC+8)"),
+        new("Asia/Tokyo",       "Japan - Tokyo (UTC+9)"),
+        new("Asia/Seoul",       "South Korea - Seoul (UTC+9)"),
+        new("Asia/Bangkok",     "Thailand / Vietnam - Bangkok (UTC+7)"),
+        new("Asia/Jakarta",     "Indonesia - Jakarta (UTC+7)"),
+        new("Asia/Kolkata",     "India - Kolkata (UTC+5:30)"),
+        new("Asia/Dubai",       "UAE - Dubai (UTC+4)"),
+        new("Asia/Riyadh",      "Saudi Arabia - Riyadh (UTC+3)"),
+        new("Australia/Sydney", "Australia - Sydney"),
+        new("Europe/London",    "United Kingdom - London"),
+        new("America/New_York", "USA - New York"),
+        new("America/Los_Angeles", "USA - Los Angeles"),
+        new("UTC",              "UTC")
+    ];
+
     private class CompanyForm
     {
+        public string? TimeZone   { get; set; } = DefaultZone;
         public string? CoName     { get; set; }
         public string? ShortName  { get; set; }
         public string? Add1       { get; set; }
@@ -206,6 +242,9 @@
                 EmpnumberAutomation = o?.EmpnumberAutomation == 1,
                 CanMigrateEmpRecord = o?.CanMigrateEmpRecord == 1
             };
+
+            F.TimeZone = Blank(await _zone._02CompanyZoneId(Uc.SchemaUserPis, Uc.Conn)) ?? DefaultZone;
+            if (Zones.All(z => z.Value != F.TimeZone)) Zones.Add(new(F.TimeZone, F.TimeZone));
         }
         catch (Exception ex)
         {
@@ -282,6 +321,7 @@
                 SssBrCode  = o.SssLocCode
             };
             await _rcoinfo._01Save(r, Uc.SchemaUserPis, Uc.Conn);
+            await _zone._03CompanyZoneId(Uc.SchemaUserPis!, F.TimeZone ?? DefaultZone, Uc.Conn!);
 
             NotificationRef?.Show("Company information saved.", ThemeConstants.Notification.ThemeColor.Success);
         }

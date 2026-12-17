@@ -274,11 +274,15 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         finally { Saving = false; }
     }
 
+    // Company time zone, not the server clock
+    async Task<DateTime> CompanyNow() =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, await _face._02CompanyZone(uc!.SchemaUserPis!, uc.Conn!));
+
     async Task CPunchIn(byte[]? photo)
     {
         if (uc is null) return;
 
-        var             now         = DateTime.Now;
+        var             now         = await CompanyNow();
         string?         dayName     = now.DayOfWeek.ToString();
         int?             dayNo       = MsdsDataAccess.GetDayNo(dayName);
         
@@ -287,7 +291,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             EmpmasId    = uc?.UserId ?? 0,      
             Empnumber   = uc?.OempNumber ?? "-", 
-            Punchdate   = DateTime.Now.Date, 
+            Punchdate   = now.Date, 
             Dayno       = dayNo, 
             Timein      = now,
             Timeint     = pSchedule.HrsLenght, 
@@ -350,14 +354,17 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
         int? OutSchedule = schedOut.Hour * 100 + schedOut.Minute;
             
 
+        var now = await CompanyNow();
+
         AttdailyModel attDaily = new AttdailyModel()
         {
             EmpmasId    = uc?.UserId ?? 0,
             Empnumber   = uc?.OempNumber ?? "-",
-            Punchdate   = DateTime.Now.Date,
+            Punchdate   = now.Date,
             Dayno       = dayNo,
-            Timein      = Attpunches1_Current?.PunchInDate??DateTime.Now,
+            Timein      = Attpunches1_Current?.PunchInDate??now,
             Timeint     = Attpunches1_Current.PunchT,
+            Timeout     = now,
             Timeoutt    = OutSchedule, 
             Dutytypeid  = pSchedule.DutyType == "R" ? 1 : 2,
             Inbyid      = uc?.UserId ?? 0,
@@ -376,7 +383,7 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
             EmpmasId        = uc?.UserId ?? 0, 
             DayNo           = dayNo, 
             PunchInDate     = Attpunches1_Current.PunchInDate, 
-            PunchOutDate    = DateTime.Now,
+            PunchOutDate    = now,
             TimeZoneIdOut   = timeZone, 
             IpAddressOut    = ipAdd, 
             MacAddressOut   = macAddress, 

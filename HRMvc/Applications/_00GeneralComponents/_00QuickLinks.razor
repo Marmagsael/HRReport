@@ -10,20 +10,21 @@
 @inject PisAccessService _pisAccess
 @inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider _auth
 
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined" rel="stylesheet" />
+<link href="/lib/font-awesome/css/all.min.css" rel="stylesheet" />
+<link href="/css/icons-fa.css" rel="stylesheet" />
 
 <style>
     .ql-wrap { padding:16px 20px; }
     .ql-title { font-size:1.15rem; font-weight:700; margin-bottom:12px; }
     .ql-group { display:flex; align-items:center; gap:6px; cursor:pointer; user-select:none; font-weight:700; font-size:1.05rem; margin:18px 0 8px; padding-bottom:4px; border-bottom:2px solid; }
     .ql-cat { display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; font-weight:600; font-size:1rem; margin:12px 0 8px 24px; padding-bottom:3px; border-bottom:1px solid; text-transform:uppercase; letter-spacing:.4px; }
-    .ql-cat .material-symbols-outlined { font-size:24px; }
+    .ql-cat i.ic-fa { font-size:24px; }
     .ql-chev { font-size:22px; transition:transform .15s ease; }
     .ql-open > .ql-chev { transform:rotate(90deg); }
     .ql-tiles { display:flex; flex-wrap:wrap; gap:10px; margin-left:54px; }
     .ql-tile { display:flex; align-items:center; gap:8px; width:250px; padding:10px 12px; border:1px solid #c5ccd6; border-radius:6px; background:#fff; color:#222; text-decoration:none; }
     .ql-tile:hover { background:#f3f6fb; }
-    .ql-tile .material-symbols-outlined { font-size:22px; }
+    .ql-tile i.ic-fa { font-size:22px; }
     .ql-tile { position:relative; overflow:hidden; transition:transform .2s ease, box-shadow .2s ease, border-color .2s ease; }
     .ql-tile::after { content:""; position:absolute; left:50%; bottom:0; width:0; height:3px; background:var(--c); transform:translateX(-50%); transition:width .25s ease; }
     .ql-tile:not(.ql-off):hover { transform:translateY(-3px); border-color:var(--c); box-shadow:0 8px 16px -4px color-mix(in srgb, var(--c) 45%, transparent); }
@@ -41,7 +42,7 @@
         if (!g.Cats.Any(c => c.Items.Count > 0)) continue;
         var gOpen = openGroups.Contains(g.Caption);
         <div class="ql-group @(gOpen ? "ql-open" : "")" style="color:@g.Color;border-color:@g.Color;" @onclick="() => Toggle(openGroups, g.Caption)">
-            <span class="material-symbols-outlined ql-chev">chevron_right</span>@g.Caption
+            <i class="@HRApiLibrary.Utils.IconMap.Css("chevron_right") ql-chev"></i>@g.Caption
         </div>
         if (!gOpen) continue;
         foreach (var c in g.Cats)
@@ -50,8 +51,8 @@
             var key = g.Caption + "|" + c.Caption;
             var cOpen = openCats.Contains(key);
             <div class="ql-cat @(cOpen ? "ql-open" : "")" style="color:@g.Color;border-color:@g.Color;" @onclick="() => Toggle(openCats, key)">
-                <span class="material-symbols-outlined ql-chev">chevron_right</span>
-                <span class="material-symbols-outlined">@c.Icon</span>@c.Caption
+                <i class="@HRApiLibrary.Utils.IconMap.Css("chevron_right") ql-chev"></i>
+                <i class="@HRApiLibrary.Utils.IconMap.Css(c.Icon)"></i>@c.Caption
             </div>
             if (cOpen)
             {
@@ -61,13 +62,13 @@
                         if (m.Type == "NoAccess")
                         {
                             <span class="ql-tile ql-off">
-                                <span class="material-symbols-outlined">@(m.Icon?.Trim())</span>
+                                <i class="@HRApiLibrary.Utils.IconMap.Css(m.Icon?.Trim())"></i>
                                 <span>@m.DispText?.Trim()</span>
                             </span>
                             continue;
                         }
                         <a class="ql-tile" href="@m.Action" style="--c:@g.Color;">
-                            <span class="material-symbols-outlined" style="color:@g.Color;">@(m.Icon?.Trim())</span>
+                            <i class="@HRApiLibrary.Utils.IconMap.Css(m.Icon?.Trim())" style="color:@g.Color;"></i>
                             <span>@m.DispText?.Trim()</span>
                         </a>
                     }
