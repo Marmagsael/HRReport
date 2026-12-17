@@ -26,14 +26,24 @@
                         }
 
                         @*--- USER ACCESS MODAL ---*@
-                        @if (v.ShowUserAccessModal == true)
-                        {
-                            <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowUserAccessModal = false">
-                                <Content>
-                                    <_103_UserAccess @ref="UserAccessRef" />
-                                </Content>
-                            </_00Modal>
-                        }
+                        <TelerikWindow Visible="@(v.ShowUserAccessModal == true)" VisibleChanged="@((bool open) => v.ShowUserAccessModal = open)" Modal="true" Draggable="true" Width="1180px" MaxWidth="95vw" Height="90vh">
+                            <WindowTitle>@v.ModalCaption</WindowTitle>
+                            <WindowActions>
+                                <WindowAction Name="Close" />
+                            </WindowActions>
+                            <WindowContent>
+                                @if (v.ShowUserAccessModal == true)
+                                {
+                                    <CascadingValue Value="@Uc">
+                                        <CascadingValue Value="@v">
+                                            <CascadingValue Value="@NotificationRef">
+                                                <_103_UserAccess @ref="UserAccessRef" />
+                                            </CascadingValue>
+                                        </CascadingValue>
+                                    </CascadingValue>
+                                }
+                            </WindowContent>
+                        </TelerikWindow>
 
                         @*--- GRID ---*@
                         <_103_UserManagerList ChildAction="@ChilAction" @ref="UserListGridRef" />

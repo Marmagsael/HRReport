@@ -14,10 +14,14 @@ public class L12_102
     private readonly IAtttemplateDataAccess _attTemplate; 
     private readonly IAttpunches1DataAccess _attpunches1;
 
-    public L12_102(IOEmpmasDataAccess OEmpmas, 
+    private readonly HRApiLibrary.Modules._12008O.IDA_12008O _zone;
+
+    public L12_102(HRApiLibrary.Modules._12008O.IDA_12008O zone,
+                   IOEmpmasDataAccess OEmpmas, 
                    IAtttemplateDataAccess attTemplate, 
                    IAttpunches1DataAccess attpunches1)
     {
+        _zone           = zone;
         _OEmpmas        = OEmpmas;
         _attTemplate    = attTemplate;
         _attpunches1     = attpunches1;
@@ -74,7 +78,8 @@ public class L12_102
             {
                 v12_102.Attpunches1_Current = new();
                 v12_102.Attpunches1_Current.EmpmasId    = empmasid;
-                v12_102.Attpunches1_Current.PunchInDate = DateTime.Now.Date;
+                var zone = await _zone._02CompanyZone(pisdb!, conn!);
+                v12_102.Attpunches1_Current.PunchInDate = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone).Date;
                 v12_102.Attpunches1_Current.Status = "-";
             }
         }
