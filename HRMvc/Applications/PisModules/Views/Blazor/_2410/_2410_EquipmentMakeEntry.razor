@@ -3,12 +3,12 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquipmakeDataAccess _da
+@inject IInvmakeDataAccess _da
 
 
 <div style="max-height:60vh">
 
-    <EditForm Model="@V.EquipMake"
+    <EditForm Model="@V.InvMake"
               OnValidSubmit="@SaveRecord"
               class="h-100 d-flex flex-column">
 
@@ -35,7 +35,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.EquipMake.Code"
+                    <TelerikTextBox @bind-Value="@V.InvMake.Code"
                                     Enabled="@(!V.IsEdit)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -62,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.EquipMake.Name"
+                    <TelerikTextBox @bind-Value="@V.InvMake.Name"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -104,8 +104,8 @@
         ResetErrorMessage();
         if (!IsFormValid()) return;
 
-        var code = V.EquipMake.Code!.Trim().ToUpper();
-        var name = V.EquipMake.Name!.Trim();
+        var code = V.InvMake.Code!.Trim().ToUpper();
+        var name = V.InvMake.Name!.Trim();
 
         try
         {
@@ -125,17 +125,17 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to validate duplicate equipment make.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to validate duplicate make.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
 
-        var rec = new EquipmakeModel { Id = V.EquipMake.Id, Code = code, Name = name };
+        var rec = new InvmakeModel { Id = V.InvMake.Id, Code = code, Name = name };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(EquipmakeModel rec)
+    private async Task _01InsertRecord(InvmakeModel rec)
     {
         saving = true;
         try
@@ -143,17 +143,17 @@
             rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
 
             // the form stays open and clears, ready for the next record
-            V.EquipMakes.Insert(0, rec);
-            V.EquipMakes = V.EquipMakes.ToList();
-            V.EquipMake = new EquipmakeModel();
+            V.InvMakes.Insert(0, rec);
+            V.InvMakes = V.InvMakes.ToList();
+            V.InvMake = new InvmakeModel();
 
-            NotificationRef?.Show("Equipment make saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Make saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to save equipment make.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to save make.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -161,7 +161,7 @@
         }
     }
 
-    private async Task _03UpdateRecord(EquipmakeModel rec)
+    private async Task _03UpdateRecord(InvmakeModel rec)
     {
         saving = true;
         try
@@ -169,13 +169,13 @@
             await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
 
             V.Action = "LoadItems";
-            NotificationRef?.Show("Equipment make updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Make updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to update equipment make.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to update make.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -185,8 +185,8 @@
 
     private bool IsFormValid()
     {
-        if (string.IsNullOrWhiteSpace(V.EquipMake.Code)) V.CodeErrorMsg        = "Code is required.";
-        if (string.IsNullOrWhiteSpace(V.EquipMake.Name)) V.DescriptionErrorMsg = "Description is required.";
+        if (string.IsNullOrWhiteSpace(V.InvMake.Code)) V.CodeErrorMsg        = "Code is required.";
+        if (string.IsNullOrWhiteSpace(V.InvMake.Name)) V.DescriptionErrorMsg = "Description is required.";
 
         return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
     }

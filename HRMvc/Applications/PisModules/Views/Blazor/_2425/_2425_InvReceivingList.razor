@@ -1,0 +1,172 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvreceivinghdrDataAccess _hdr
+@inject IInvreceivingdtlDataAccess _dtl
+
+<TelerikGrid TItem="InvreceivinghdrModel"
+             Data="@V.Hdrs"
+             SelectionMode="@GridSelectionMode.Single"
+             Navigable="true"
+             Pageable="true"
+             @bind-PageSize="@PageSize"
+             Sortable="true"
+             FilterMode="@GridFilterMode.FilterMenu"
+             Height="calc(100vh - 90px)">
+
+    <GridSettings>
+        <GridPagerSettings PageSizes="@PageSizes" />
+    </GridSettings>
+
+    <GridToolBarTemplate>
+        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
+            New Receiving
+        </button>
+    </GridToolBarTemplate>
+
+    <GridColumns>
+        <GridColumn Field="@nameof(InvreceivinghdrModel.TransNo)" Title="Trans No" Width="100px" TextAlign="@ColumnTextAlign.Right" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.DocDate)" Title="Doc Date" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+        <GridColumn Title="Supplier" Width="220px">
+            <Template Context="c">@(((InvreceivinghdrModel)c).SupplierName)</Template>
+        </GridColumn>
+        <GridColumn Field="@nameof(InvreceivinghdrModel.PoNo)" Title="PO No" Width="110px" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.DrNo)" Title="DR No" Width="110px" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.DelvryType)" Title="Delivery" Width="100px" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.Status)" Title="Status" Width="100px" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.PostedDate)" Title="Posted Date" Width="150px" DisplayFormat="{0:MM/dd/yyyy hh:mm tt}" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.PostedByName)" Title="Posted By" Width="130px" />
+
+        <GridCommandColumn Title="Action" Width="300px" HeaderClass="text-center">
+            <Template Context="item">
+                @{ var rec = (InvreceivinghdrModel)item; }
+                <div class="d-flex justify-content-center gap-2">
+                    @if (IsNew(rec))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => PostEntry(rec))">Post</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">Edit</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => VoidEntry(rec))">Void</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => DeleteEntry(rec))">Delete</button>
+                    }
+                    else if (Is(rec, "Posted"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => UnpostEntry(rec))">Unpost</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => VoidEntry(rec))">Void</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                </div>
+            </Template>
+        </GridCommandColumn>
+    </GridColumns>
+
+    <NoDataTemplate>
+        <div class="text-center text-secondary p-4">No records found.</div>
+    </NoDataTemplate>
+
+</TelerikGrid>
+
+@code {
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public V2425Model V { get; set; } = new();
+    [CascadingParameter] public DialogFactory? Dialogs { get; set; }
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    private int PageSize { get; set; } = 25;
+    private List<int?> PageSizes = new() { 25, 50, 75, 100, null };
+
+    private static bool Is(InvreceivinghdrModel r, string st) => string.Equals(r.Status?.Trim(), st, StringComparison.OrdinalIgnoreCase);
+    private static bool IsNew(InvreceivinghdrModel r) => string.IsNullOrWhiteSpace(r.Status) || Is(r, "New");
+
+    private async Task PostEntry(InvreceivinghdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Post receiving no. {item.TransNo}? The received quantities will be added to stock and the items will be locked.", "Confirm Post")) return;
+        await RunPost(() => _hdr._05Post(item.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to post receiving.");
+    }
+
+    private async Task VoidEntry(InvreceivinghdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Void receiving no. {item.TransNo}? {(Is(item, "Posted") ? "The received quantities will be removed from stock. " : "")}This cannot be undone.", "Confirm Void")) return;
+        await RunPost(() => _hdr._07Void(item.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to void receiving.");
+    }
+
+    private async Task UnpostEntry(InvreceivinghdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Unpost receiving no. {item.TransNo}? The received quantities will be removed from stock.", "Confirm Unpost")) return;
+        await RunPost(() => _hdr._06Unpost(item.Id, V.Pisdb, V.Conn), "Unable to unpost receiving.");
+    }
+
+    private async Task RunPost(Func<Task<(bool Ok, string Msg)>> act, string failMsg)
+    {
+        try
+        {
+            var r = await act();
+            NotificationRef?.Show(r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            if (r.Ok) V.Action = "LoadItems";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show(failMsg, ThemeConstants.Notification.ThemeColor.Error);
+        }
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task NewEntry()
+    {
+        V.ModalCaption = "New Receiving";
+        V.IsEdit = false;
+        V.Hdr = new InvreceivinghdrModel
+        {
+            TransNo = null,
+            DocDate = DateTime.Today, InvDateRcvd = DateTime.Today,
+            PoNo = "", PayTerms = "", DrNo = "", RefNo = "", Status = "New", DelvryType = "Partial"
+        };
+        V.Lines = new();
+        V.NewLine = new InvreceivingdtlModel { qtyRcvd = 1, up = 0 };
+        V.SupplierErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task EditEntry(InvreceivinghdrModel item)
+    {
+        V.ModalCaption = "Edit Receiving";
+        V.IsEdit = true;
+        V.Hdr = new InvreceivinghdrModel
+        {
+            Id = item.Id, TransNo = item.TransNo, PoNo = item.PoNo?.Trim(), InvSupplierId = item.InvSupplierId, SupplierName = item.SupplierName, DocDate = item.DocDate,
+            Status = item.Status?.Trim(), PostedDate = item.PostedDate, PostedBy = item.PostedBy, PostedByName = item.PostedByName, VoidDate = item.VoidDate, VoidBy = item.VoidBy, VoidByName = item.VoidByName, DelvryType = item.DelvryType?.Trim(), PayTerms = item.PayTerms?.Trim(), DrNo = item.DrNo?.Trim(),
+            InvDateRcvd = item.InvDateRcvd, RefNo = item.RefNo?.Trim(), UserId = item.UserId, LogDate = item.LogDate
+        };
+        V.Lines = await _dtl._02ByParent(item.Id, V.Pisdb, V.Conn);
+        V.NewLine = new InvreceivingdtlModel { qtyRcvd = 1, up = 0 };
+        V.SupplierErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task DeleteEntry(InvreceivinghdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete receiving no. {item.TransNo}?", "Confirm Receiving Deletion")) return;
+
+        try
+        {
+            foreach (var l in await _dtl._02ByParent(item.Id, V.Pisdb, V.Conn)) await _dtl._04(l.Id, V.Pisdb, V.Conn);
+            await _hdr._04(item.Id, V.Pisdb, V.Conn);
+            V.Hdrs = V.Hdrs.Where(x => x.Id != item.Id).ToList();
+            NotificationRef?.Show("Receiving deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to delete receiving.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+
+        await ChildAction.InvokeAsync();
+    }
+}

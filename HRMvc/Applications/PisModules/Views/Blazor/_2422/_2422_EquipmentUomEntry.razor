@@ -1,0 +1,196 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.Models._10_Pis.OPis
+
+@inject IInvuomDataAccess _da
+
+
+<div style="max-height:60vh">
+
+    <EditForm Model="@V.InvUom"
+              OnValidSubmit="@SaveRecord"
+              class="h-100 d-flex flex-column">
+
+        @* --- Save Button --- *@
+        <div class="p-2 bordered-bottom d-flex bg-lightgray flex-shrink-0">
+
+            <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
+                    type="submit"
+                    tabindex="3"
+                    disabled="@saving">
+                Save
+            </button>
+
+        </div>
+
+        <div class="px-2 ps-md-3 pt-3">
+
+            @* --- Singular --- *@
+            <div class="d-flex flex-column flex-md-row mb-2">
+
+                <label class="fw-normal w-140p flex-shrink-0">
+                    Singular (qty 1)
+                </label>
+
+                <div class="col-12 col-md-5">
+
+                    <TelerikTextBox @bind-Value="@V.InvUom.CodeS"
+                                    Enabled="@(!V.IsEdit)"
+                                    Rounded="@ThemeConstants.TextBox.Rounded.Large"
+                                    FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                    TabIndex="1"
+                                    MaxLength="10"
+                                    Class="@(string.IsNullOrWhiteSpace(V.CodeErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.CodeErrorMsg))
+                    {
+                        <div class="txt-red small">@V.CodeErrorMsg</div>
+                    }
+
+                </div>
+
+            </div>
+
+
+            @* --- Plural --- *@
+            <div class="d-flex flex-column flex-md-row mb-2">
+
+                <label class="fw-normal w-140p flex-shrink-0">
+                    Plural (qty &gt; 1)
+                </label>
+
+                <div class="col-12 col-md-5">
+
+                    <TelerikTextBox @bind-Value="@V.InvUom.CodeM"
+                                    Rounded="@ThemeConstants.TextBox.Rounded.Large"
+                                    FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                    TabIndex="2"
+                                    MaxLength="10"
+                                    Class="@(string.IsNullOrWhiteSpace(V.DescriptionErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.DescriptionErrorMsg))
+                    {
+                        <div class="txt-red small">@V.DescriptionErrorMsg</div>
+                    }
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </EditForm>
+</div>
+
+@code {
+    [CascadingParameter]
+    public UserClaimsModel Uc { get; set; } = new();
+
+    [CascadingParameter]
+    public V2422Model V { get; set; } = new();
+
+    [CascadingParameter]
+    public TelerikNotification? NotificationRef { get; set; }
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+    bool saving;
+
+    private async Task SaveRecord()
+    {
+        ResetErrorMessage();
+        if (!IsFormValid()) return;
+
+        var code = V.InvUom.CodeS!.Trim();
+        var plural = V.InvUom.CodeM!.Trim();
+
+        try
+        {
+            // Validate if code and description already exist (the record being edited does not count)
+            var existingRecord = await _da._02ByCode(code, Uc.OpisDb, Uc.Conn);
+
+            if (existingRecord != null)
+            {
+                bool codeExists = !V.IsEdit;
+
+                if (codeExists) V.CodeErrorMsg = "Code already exists.";
+                if (codeExists) return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to validate duplicate unit of measurement.", ThemeConstants.Notification.ThemeColor.Error);
+            return;
+        }
+
+        var rec = new InvuomModel { CodeS = code, CodeM = plural };
+
+        if (V.IsEdit) await _03UpdateRecord(rec);
+        else          await _01InsertRecord(rec);
+    }
+
+    private async Task _01InsertRecord(InvuomModel rec)
+    {
+        saving = true;
+        try
+        {
+            await _da._01(rec,  Uc.OpisDb, Uc.Conn);
+
+            // the form stays open and clears, ready for the next record
+            V.InvUoms.Insert(0, rec);
+            V.InvUoms = V.InvUoms.ToList();
+            V.InvUom = new InvuomModel();
+
+            NotificationRef?.Show("Unit of measurement saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to save unit of measurement.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task _03UpdateRecord(InvuomModel rec)
+    {
+        saving = true;
+        try
+        {
+            await _da._03(rec.CodeS, rec,  Uc.OpisDb, Uc.Conn);
+
+            V.Action = "LoadItems";
+            NotificationRef?.Show("Unit of measurement updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to update unit of measurement.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private bool IsFormValid()
+    {
+        if (string.IsNullOrWhiteSpace(V.InvUom.CodeS)) V.CodeErrorMsg        = "Singular is required.";
+        if (string.IsNullOrWhiteSpace(V.InvUom.CodeM)) V.DescriptionErrorMsg = "Plural is required.";
+
+        return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
+    }
+
+    private void ResetErrorMessage()
+    {
+        V.CodeErrorMsg        = string.Empty;
+        V.DescriptionErrorMsg = string.Empty;
+    }
+}

@@ -953,14 +953,30 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         if (tbl.FirstOrDefault() == 0) return;
 
         await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
-                            (2407, 'Dtl-Report', 2401, 1, 'category',     'Equipment Category',  '14/2407', 2390),
-                            (2408, 'Dtl-Report', 2401, 1, 'label',        'Equipment Type',      '14/2408', 2391),
-                            (2409, 'Dtl-Report', 2401, 1, 'style',        'Equipment Kind',      '14/2409', 2392),
-                            (2410, 'Dtl-Report', 2401, 1, 'factory',      'Equipment Make',      '14/2410', 2393),
-                            (2420, 'Dtl-Report', 2401, 1, 'devices',      'Equipment Model',     '14/2420', 2394),
-                            (2421, 'Dtl-Report', 2401, 1, 'build_circle', 'Equipment Condition', '14/2421', 2395),
-                            (2422, 'Dtl-Report', 2401, 1, 'toggle_on',    'Equipment Status',    '14/2422', 2396),
+                            (2407, 'Dtl-Report', 2401, 1, 'category',     'Category',  '14/2407', 2390),
+                            (2408, 'Dtl-Report', 2401, 1, 'label',        'Type',      '14/2408', 2391),
+                            (2409, 'Dtl-Report', 2401, 1, 'style',        'Usage',     '14/2409', 2392),
+                            (2410, 'Dtl-Report', 2401, 1, 'factory',      'Make',      '14/2410', 2393),
+                            (2420, 'Dtl-Report', 2401, 1, 'devices',      'Model',     '14/2420', 2394),
+                            (2421, 'Dtl-Report', 2401, 1, 'build_circle', 'Tags', '14/2421', 2395),
+                            (2422, 'Dtl-Report', 2401, 1, 'straighten',   'Unit of Measurement', '14/2422', 2396),
                             (2423, 'Separator',  2401, 1, NULL,           '-',                   NULL,      2397);", new { }, connName);
+
+        await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (2424, 'Dtl-Report', 2401, 1, 'fa-solid fa-truck-field', 'Supplier', '14/2424', 2397);", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Odr = 2398 WHERE Id = 2423 AND IdParent = 2401", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET DispText = CASE Id WHEN 2407 THEN 'Category' WHEN 2408 THEN 'Type' WHEN 2410 THEN 'Make' WHEN 2420 THEN 'Model' END WHERE Id IN (2407, 2408, 2410, 2420) AND DispText LIKE 'Equipment %'", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET IdParent = 2401, Indent = 1, DispText = 'Items', Icon = 'fa-solid fa-boxes-stacked', Odr = 2389 WHERE Id = 2402 AND IdParent <> 2401", new { }, connName);
+        await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (2425, 'Dtl-Report', 2401, 1, 'fa-solid fa-boxes-packing', 'Receiving', '14/2425', 2399);", new { }, connName);
+
+        // -- Old Equipment Entry / Summary / Quick Deployment / Memorandum Receipt pages were removed --
+        await _sql.ExecuteCmd("DELETE FROM MainPis.Menu WHERE IdParent = 2401 AND Id IN (2403, 2404, 2405, 2406)", new { }, connName);
+
+        // -- Rows made before the Kind / Condition / Status pages became Usage / Tags / Unit of Measurement --
+        await _sql.ExecuteCmd(@"UPDATE MainPis.Menu SET DispText = 'Usage',   Icon = 'fa-solid fa-palette'  WHERE Id = 2409 AND DispText <> 'Usage';
+                                UPDATE MainPis.Menu SET DispText = 'Tags',    Icon = 'fa-solid fa-hashtag'  WHERE Id = 2421 AND DispText <> 'Tags';
+                                UPDATE MainPis.Menu SET DispText = 'Unit of Measurement', Icon = 'fa-solid fa-ruler'  WHERE Id = 2422 AND DispText <> 'Unit of Measurement';", new { }, connName);
     }
 
     // -- System Application (15/502) in the left menu; main.Menu itself is not made here --

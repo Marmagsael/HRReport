@@ -1,214 +1,246 @@
-﻿<div class="p-0">
-    <div class="card-header d-flex gap-2">
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
 
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" tabindex="6">
+@inject IInvitemsDataAccess _da
+@inject IInvitemstagsDataAccess _itemTags
+
+<EditForm Model="@V.Item" OnValidSubmit="@SaveRecord">
+
+    <div class="p-2 bordered-bottom d-flex bg-lightgray">
+        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="submit" tabindex="20" disabled="@saving">
             Save
         </button>
-
     </div>
-</div>
 
+    <div class="px-3 pt-3 pb-1">
 
-
-
-<div class="card py-2  px-3 mb-2">
-
-
-
-    @* --- Type --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Type</label>
-
-        <div class="col-12 col-md-6">
-            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                 TextField="Code"
-                                 ValueField="Name"
-                                 @bind-Value="@V.OEmpStatus.Code"
-                                 DefaultText="Select an item..."
-                                 Filterable="true"
-                                 TabIndex="1">
-                <DropDownListSettings>
-                    <DropDownListPopupSettings Height="auto" />
-                </DropDownListSettings>
-            </TelerikDropDownList>
+        <div class="fw-bold text-primary border-bottom pb-1 mb-2">Item Information</div>
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Item Code</label>
+                <TelerikTextBox @bind-Value="@V.Item.itemcode" Enabled="@(!V.IsEdit)" MaxLength="25" TabIndex="1"
+                                Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                Class="@(string.IsNullOrWhiteSpace(V.CodeErrorMsg) ? "" : "k-invalid")" />
+                @if (!string.IsNullOrWhiteSpace(V.CodeErrorMsg)) { <div class="txt-red small">@V.CodeErrorMsg</div> }
+            </div>
+            <div class="col-12 col-md-8">
+                <label class="form-label small text-muted mb-1">Item Name</label>
+                <TelerikTextBox @bind-Value="@V.Item.itemname" MaxLength="80" TabIndex="2"
+                                Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                Class="@(string.IsNullOrWhiteSpace(V.NameErrorMsg) ? "" : "k-invalid")" />
+                @if (!string.IsNullOrWhiteSpace(V.NameErrorMsg)) { <div class="txt-red small">@V.NameErrorMsg</div> }
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Barcode</label>
+                <TelerikTextBox @bind-Value="@V.Item.barcode" MaxLength="15" TabIndex="3"
+                                Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                Class="@(string.IsNullOrWhiteSpace(V.BarcodeErrorMsg) ? "" : "k-invalid")" />
+                @if (!string.IsNullOrWhiteSpace(V.BarcodeErrorMsg)) { <div class="txt-red small">@V.BarcodeErrorMsg</div> }
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">SKU</label>
+                <TelerikTextBox @bind-Value="@V.Item.sku" MaxLength="30" TabIndex="4"
+                                Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid"
+                                Class="@(string.IsNullOrWhiteSpace(V.SkuErrorMsg) ? "" : "k-invalid")" />
+                @if (!string.IsNullOrWhiteSpace(V.SkuErrorMsg)) { <div class="txt-red small">@V.SkuErrorMsg</div> }
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Unit of Measure</label>
+                <TelerikDropDownList Data="@V.Uoms" TextField="CodeS" ValueField="CodeS" @bind-Value="@V.Item.uom"
+                                     DefaultText="Select..." Filterable="true" TabIndex="5">
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="360px" MinHeight="200px" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+            </div>
         </div>
-    </div>
 
-
-
-    @* --- EQUIPMENT CODE  --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Equip Code</label>
-
-        <div class="col-12 col-md-6">
-            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                            TabIndex="2"
-                            ReadOnly
-                            Enabled="false">
-            </TelerikTextBox>
+        <div class="fw-bold text-primary border-bottom pb-1 mb-2">Classification</div>
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Category</label>
+                <TelerikDropDownList Data="@V.Categories" TextField="Name" ValueField="Id" @bind-Value="@V.Item.InvCategoryId"
+                                     DefaultText="Select..." Filterable="true" TabIndex="6">
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="360px" MinHeight="200px" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Type</label>
+                <TelerikDropDownList Data="@V.Types" TextField="Name" ValueField="Id" @bind-Value="@V.Item.InvTypeId"
+                                     DefaultText="Select..." Filterable="true" TabIndex="7">
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="360px" MinHeight="200px" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Usage</label>
+                <TelerikDropDownList Data="@V.Usages" TextField="Name" ValueField="Id" @bind-Value="@V.Item.InvUsageId"
+                                     DefaultText="Select..." Filterable="true" TabIndex="8">
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="360px" MinHeight="200px" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Make</label>
+                <TelerikDropDownList Data="@V.Makes" TextField="Name" ValueField="Id" @bind-Value="@V.Item.InvMakeId"
+                                     DefaultText="Select..." Filterable="true" TabIndex="9">
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="360px" MinHeight="200px" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+            </div>
+            <div class="col-12 col-md-4">
+                <label class="form-label small text-muted mb-1">Model</label>
+                <TelerikDropDownList Data="@V.Models" TextField="Name" ValueField="Id" @bind-Value="@V.Item.InvModelId"
+                                     DefaultText="Select..." Filterable="true" TabIndex="10">
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="360px" MinHeight="200px" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+            </div>
+            <div class="col-12">
+                <label class="form-label small text-muted mb-1">Tags</label>
+                <div class="border rounded p-2 d-flex flex-wrap gap-3" style="max-height:130px; overflow:auto">
+                    @foreach (var pick in picks)
+                    {
+                        <label class="d-flex align-items-center gap-2 mb-0">
+                            <TelerikCheckBox @bind-Value="@pick.Checked" />
+                            <span>@pick.Name</span>
+                        </label>
+                    }
+                    @if (!picks.Any())
+                    {
+                        <span class="text-secondary">No tags available.</span>
+                    }
+                </div>
+            </div>
         </div>
-    </div>
 
-
-    @* -- DESCRIPTION --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Description </label>
-
-        <div class="col-12 col-md-8">
-            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                            TabIndex="2"
-                          >
-            </TelerikTextBox>
+        <div class="fw-bold text-primary border-bottom pb-1 mb-2">Stock Control</div>
+        <div class="row g-3 mb-2">
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-muted mb-1">On Hand</label>
+                <div class="form-control text-end fw-bold bg-light">@((V.Item.stock ?? 0m).ToString("N2")) @V.UomText(V.Item.uom, V.Item.stock)</div>
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-muted mb-1">Reorder Level</label>
+                <TelerikNumericTextBox @bind-Value="@V.Item.ReorderLvl" Format="N2" Min="0m" TabIndex="12" Class="text-end" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small text-muted mb-1">Minimum Stock</label>
+                <TelerikNumericTextBox @bind-Value="@V.Item.minStock" Format="N2" Min="0m" TabIndex="13" Class="text-end" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small text-muted mb-1">Life Span (months)</label>
+                <TelerikNumericTextBox @bind-Value="@V.Item.lifespan" Format="N0" Min="0" TabIndex="14" Class="text-end" />
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label small text-muted mb-1">&nbsp;</label>
+                <div class="d-flex align-items-center gap-2" style="height:36px">
+                    <TelerikCheckBox @bind-Value="@Monitor" TabIndex="15" />
+                    <span>Monitor Inventory</span>
+                </div>
+            </div>
         </div>
+
     </div>
-
-
-    @* --- MODEL --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Model</label>
-
-        <div class="col-12 col-md-6">
-            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                 TextField="Code"
-                                 ValueField="Name"
-                                 @bind-Value="@V.OEmpStatus.Code"
-                                 DefaultText="Select an item..."
-                                 Filterable="true"
-                                 TabIndex="1">
-                <DropDownListSettings>
-                    <DropDownListPopupSettings Height="auto" />
-                </DropDownListSettings>
-            </TelerikDropDownList>
-        </div>
-    </div>
-
-    @* --- CALIBER --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Caliber</label>
-
-        <div class="col-12 col-md-6">
-            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                 TextField="Code"
-                                 ValueField="Name"
-                                 @bind-Value="@V.OEmpStatus.Code"
-                                 DefaultText="Select an item..."
-                                 Filterable="true"
-                                 TabIndex="1">
-                <DropDownListSettings>
-                    <DropDownListPopupSettings Height="auto" />
-                </DropDownListSettings>
-            </TelerikDropDownList>
-        </div>
-    </div>
-
-    @* --- Make --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Make</label>
-
-        <div class="col-12 col-md-6">
-            <TelerikDropDownList Data="@V.OEmpStatuses"
-                                 TextField="Code"
-                                 ValueField="Name"
-                                 @bind-Value="@V.OEmpStatus.Code"
-                                 DefaultText="Select an item..."
-                                 Filterable="true"
-                                 TabIndex="1">
-                <DropDownListSettings>
-                    <DropDownListPopupSettings Height="auto" />
-                </DropDownListSettings>
-            </TelerikDropDownList>
-        </div>
-    </div>
-
-
-
-    @* -- OTHER DESCRIPTION CAPTION 1 --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Other Desc. Caption 1</label>
-
-        <div class="col-12 col-md-8">
-            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                            TabIndex="2">
-            </TelerikTextBox>
-        </div>
-    </div>
-
-
-    @* -- OTHER DESCRIPTION Value 2 --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Other Desc. Value 1</label>
-
-        <div class="col-12 col-md-8">
-            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                            TabIndex="2">
-            </TelerikTextBox>
-        </div>
-    </div>
-
-    @* -- OTHER DESCRIPTION Caption 1 --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Other Desc. Caption 2</label>
-
-        <div class="col-12 col-md-8">
-            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                            TabIndex="2">
-            </TelerikTextBox>
-        </div>
-    </div>
-
-
-    @* -- OTHER DESCRIPTION Value 2 --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p">Other Desc. Value 2</label>
-
-        <div class="col-12 col-md-8">
-            <TelerikTextBox @bind-Value="@V.OEmpmas.ControlNumber"
-                            Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                            FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                            TabIndex="2">
-            </TelerikTextBox>
-        </div>
-    </div>
-
-
-    @* -- Remarks --- *@
-    <div class="d-flex flex-column flex-md-row mb-2">
-        <label class="fw-normal w-180p ">Remarks</label>
-
-        <div class="col-12 col-md-8">
-            <TelerikTextArea @bind-Value="@V.OEmpmas.Reason"
-                             Rounded="@ThemeConstants.TextBox.Rounded.Large"
-                             FillMode="@ThemeConstants.TextBox.FillMode.Solid"
-                             MaxLength="150"
-                             Width="100%"
-                             TabIndex="4" />
-        </div>
-    </div>
-
-</div>
-
-
-
+</EditForm>
 
 @code {
-    [CascadingParameter]
-    public UserClaimsModel Uc { get; set; } = new();
-
-    [CascadingParameter]
-    public V2402Model V { get; set; } = new();
-
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public V2402Model V { get; set; } = new();
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
     [Parameter] public EventCallback ChildAction { get; set; }
 
+    bool saving;
 
+    class TagPick { public int Id { get; set; } public string? Name { get; set; } public bool Checked { get; set; } }
+    List<TagPick> picks = new();
 
+    protected override void OnInitialized() => BuildPicks();
+
+    void BuildPicks()
+    {
+        picks = V.Tags.Where(t => t.Id != null)
+                      .Select(t => new TagPick { Id = t.Id!.Value, Name = t.Name?.Trim(), Checked = V.ItemTagIds.Contains(t.Id!.Value) })
+                      .ToList();
+    }
+
+    bool Monitor
+    {
+        get => V.Item.MonitorInv == 1;
+        set => V.Item.MonitorInv = value ? 1 : 0;
+    }
+
+    private async Task SaveRecord()
+    {
+        V.CodeErrorMsg = V.NameErrorMsg = V.BarcodeErrorMsg = V.SkuErrorMsg = string.Empty;
+        if (string.IsNullOrWhiteSpace(V.Item.itemcode)) V.CodeErrorMsg = "Item code is required.";
+        if (string.IsNullOrWhiteSpace(V.Item.itemname)) V.NameErrorMsg = "Item name is required.";
+        if (!string.IsNullOrWhiteSpace(V.CodeErrorMsg) || !string.IsNullOrWhiteSpace(V.NameErrorMsg)) return;
+
+        var code    = V.Item.itemcode!.Trim().ToUpper();
+        var name    = V.Item.itemname!.Trim().ToUpper();
+        var barcode = V.Item.barcode?.Trim().ToUpper() ?? "";
+        var sku     = V.Item.sku?.Trim().ToUpper() ?? "";
+
+        var others = V.Items.Where(x => x.Id != V.Item.Id).ToList();
+        if (!V.IsEdit && others.Any(x => x.itemcode?.Trim().ToUpper() == code)) V.CodeErrorMsg = "Item code already exists.";
+        if (others.Any(x => x.itemname?.Trim().ToUpper() == name)) V.NameErrorMsg = "Item name already exists.";
+        if (barcode != "" && others.Any(x => x.barcode?.Trim().ToUpper() == barcode)) V.BarcodeErrorMsg = "Barcode already exists.";
+        if (sku != "" && others.Any(x => x.sku?.Trim().ToUpper() == sku)) V.SkuErrorMsg = "SKU already exists.";
+        if (!string.IsNullOrWhiteSpace(V.CodeErrorMsg) || !string.IsNullOrWhiteSpace(V.NameErrorMsg) ||
+            !string.IsNullOrWhiteSpace(V.BarcodeErrorMsg) || !string.IsNullOrWhiteSpace(V.SkuErrorMsg)) return;
+
+        var rec = V.Item;
+        rec.itemcode = code;
+        rec.itemname = rec.itemname!.Trim();
+        rec.barcode  = rec.barcode?.Trim() ?? "";
+        rec.sku      = rec.sku?.Trim() ?? "";
+        rec.uom      = rec.uom?.Trim() ?? "";
+        rec.ReorderLvl ??= 0; rec.minStock ??= 0; rec.lifespan ??= 0; rec.MonitorInv ??= 1;
+
+        saving = true;
+        try
+        {
+            int? id;
+            if (V.IsEdit)
+            {
+                await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
+                id = rec.Id;
+            }
+            else
+            {
+                id = (await _da._01(rec, V.Pisdb, V.Conn))?.Id;
+            }
+
+            var old = await _itemTags._02ByParent(id, V.Pisdb, V.Conn);
+            foreach (var t in old) await _itemTags._04(t.Id, V.Pisdb, V.Conn);
+            foreach (var tagId in picks.Where(x => x.Checked).Select(x => x.Id).Distinct())
+                await _itemTags._01(new InvitemstagsModel { InvItemId = id, InvTagsId = tagId }, V.Pisdb, V.Conn);
+
+            V.Action = "LoadItems";
+            if (!V.IsEdit)
+            {
+                V.Item = new InvitemsModel();
+                V.ItemTagIds = new();
+                BuildPicks();
+            }
+            NotificationRef?.Show(V.IsEdit ? "Item updated successfully." : "Item saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to save item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
 }

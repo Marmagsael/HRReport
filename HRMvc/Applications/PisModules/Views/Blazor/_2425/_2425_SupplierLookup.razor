@@ -1,0 +1,69 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvsupplierDataAccess _sup
+
+<link rel="stylesheet" href="css/inv-nested-window.css" />
+<TelerikWindow Class="inv-nested-window" Visible="@Visible" VisibleChanged="@VisibleChangedInternal" Modal="true" Draggable="true" Width="640px" MaxWidth="96vw">
+    <WindowTitle>Select Supplier</WindowTitle>
+    <WindowActions>
+        <WindowAction Name="Close" />
+    </WindowActions>
+    <WindowContent>
+        <div class="d-flex gap-2 mb-2">
+            <TelerikTextBox @bind-Value="@term" DebounceDelay="200" OnChange="@Search" Placeholder="Search code or name..." Class="flex-grow-1" />
+            <TelerikButton OnClick="@Search" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary">Search</TelerikButton>
+        </div>
+        <TelerikGrid @ref="grid" @bind-Page="page" TItem="InvsupplierModel" OnRead="@ReadRows" Pageable="true" PageSize="10" Height="400px" OnRowClick="@RowClick">
+            <GridColumns>
+                <GridColumn Field="@nameof(InvsupplierModel.Code)" Title="Code" Width="110px" />
+                <GridColumn Field="@nameof(InvsupplierModel.Name)" Title="Supplier Name" />
+                <GridColumn Field="@nameof(InvsupplierModel.Tin)" Title="TIN" Width="140px" />
+            </GridColumns>
+            <NoDataTemplate>No suppliers found.</NoDataTemplate>
+        </TelerikGrid>
+        <div class="small text-muted mt-1">Click a row to select.</div>
+    </WindowContent>
+</TelerikWindow>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string? Pisdb { get; set; }
+    [Parameter] public string? Conn { get; set; }
+    [Parameter] public EventCallback<InvsupplierModel> OnSelected { get; set; }
+
+    TelerikGrid<InvsupplierModel>? grid;
+    string? term = string.Empty;
+    int page = 1;
+
+    private async Task VisibleChangedInternal(bool b)
+    {
+        Visible = b;
+        await VisibleChanged.InvokeAsync(b);
+    }
+
+    private async Task ReadRows(GridReadEventArgs args)
+    {
+        var pg = args.Request.Page < 1 ? 1 : args.Request.Page;
+        var res = await _sup._02Page(term, (pg - 1) * args.Request.PageSize, args.Request.PageSize, Pisdb, Conn);
+        args.Data = res.Rows;
+        args.Total = res.Total;
+    }
+
+    private async Task Search()
+    {
+        page = 1;
+        grid?.Rebind();
+        await Task.CompletedTask;
+    }
+
+    private async Task RowClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvsupplierModel s)
+        {
+            await OnSelected.InvokeAsync(s);
+            await VisibleChangedInternal(false);
+        }
+    }
+}

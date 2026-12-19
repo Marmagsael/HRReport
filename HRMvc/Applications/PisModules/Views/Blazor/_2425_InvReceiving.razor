@@ -1,0 +1,105 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRMvc.Applications.PisModules.Vars
+@using HRMvc.Applications.PisModules.Views.Blazor._2425
+
+@inject IInvreceivinghdrDataAccess _hdr
+@inject IInvitemsDataAccess _items
+@inject IInvuomDataAccess _uom
+
+<TelerikRootComponent>
+    <div class="position-relative">
+
+        <TelerikNotification @ref="@NotificationRef"
+                             HorizontalPosition="@NotificationHorizontalPosition.Right"
+                             VerticalPosition="@NotificationVerticalPosition.Top"
+                             AnimationType="@AnimationType.SlideLeft" />
+
+        <TelerikLoaderContainer Visible="@v.IsLoading"
+                                LoaderType="@LoaderType.ConvergingSpinner" />
+
+        <CascadingValue Value="@Uc">
+            <CascadingValue Value="@v">
+                <CascadingValue Value="@NotificationRef">
+                    <_00BT_FullW HdrCaption="Receiving">
+                        <Details>
+
+                            @if (v.ShowEntryModal == true)
+                            {
+                                <TelerikWindow Visible="@v.ShowEntryModal" VisibleChanged="@((bool b) => v.ShowEntryModal = b)"
+                                                Modal="true" Draggable="true" Width="1150px" MaxWidth="96vw">
+                                    <WindowTitle>@v.ModalCaption</WindowTitle>
+                                    <WindowActions>
+                                        <WindowAction Name="Close" />
+                                    </WindowActions>
+                                    <WindowContent>
+                                        <CascadingValue Value="@Uc">
+                                        <CascadingValue Value="@v">
+                                        <CascadingValue Value="@NotificationRef">
+                                            <_2425_InvReceivingEntry ChildAction="ChildAction" />
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                    </WindowContent>
+                                </TelerikWindow>
+                            }
+
+                            <_2425_InvReceivingList ChildAction="ChildAction" />
+
+                        </Details>
+                    </_00BT_FullW>
+                </CascadingValue>
+            </CascadingValue>
+        </CascadingValue>
+    </div>
+</TelerikRootComponent>
+
+@code {
+    [Parameter]
+    public UserClaimsModel Uc { get; set; } = new();
+
+    V2425Model v = new();
+
+    private TelerikNotification? NotificationRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            if (Uc?.Conn == null || Uc.OpisDb == null)
+            {
+                NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            v.Pisdb = Uc.OpisDb;
+            v.Conn  = Uc.Conn;
+
+            v.Items     = await _items._02(v.Pisdb, v.Conn);
+            v.Uoms      = await _uom._02(v.Pisdb, v.Conn);
+
+            await LoadHdrs();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load receiving records.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            v.IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadHdrs() => v.Hdrs = (await _hdr._02(v.Pisdb, v.Conn)).OrderByDescending(x => x.TransNo).ToList();
+
+    private async Task ChildAction()
+    {
+        if (v.Action == "LoadItems") await LoadHdrs();
+
+        v.Action = string.Empty;
+        StateHasChanged();
+    }
+}

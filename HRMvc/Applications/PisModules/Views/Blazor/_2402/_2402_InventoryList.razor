@@ -1,165 +1,117 @@
-﻿<div class="p-0">
-    <div class="card-header d-flex gap-2">
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
 
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="6" @onclick="NewEntry">
-            New
+@inject IInvitemsDataAccess _da
+@inject IInvitemstagsDataAccess _itemTags
+
+<TelerikGrid TItem="InvitemsModel"
+             Data="@V.Items"
+             SelectionMode="@GridSelectionMode.Single"
+             Navigable="true"
+             Pageable="true"
+             @bind-PageSize="@PageSize"
+             Sortable="true"
+             FilterMode="@GridFilterMode.FilterMenu"
+             Height="calc(100vh - 90px)">
+
+    <GridSettings>
+        <GridPagerSettings PageSizes="@PageSizes" />
+    </GridSettings>
+
+    <GridToolBarTemplate>
+        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
+            Add Item
         </button>
+    </GridToolBarTemplate>
 
+    <GridColumns>
+        <GridColumn Field="@nameof(InvitemsModel.itemcode)" Title="Item Code" Width="130px" />
+        <GridColumn Field="@nameof(InvitemsModel.itemname)" Title="Item Name" Width="260px" />
+        <GridColumn Title="Category" Width="160px">
+            <Template Context="c">@V.Categories.FirstOrDefault(x => x.Id == ((InvitemsModel)c).InvCategoryId)?.Name</Template>
+        </GridColumn>
+        <GridColumn Title="Type" Width="140px">
+            <Template Context="c">@V.Types.FirstOrDefault(x => x.Id == ((InvitemsModel)c).InvTypeId)?.Name</Template>
+        </GridColumn>
+        <GridColumn Title="On Hand" Width="110px" TextAlign="@ColumnTextAlign.Right">
+            <Template Context="c">@((((InvitemsModel)c).stock ?? 0m).ToString("N2"))</Template>
+        </GridColumn>
+        <GridColumn Title="Unit" Width="80px">
+            <Template Context="c">@V.UomText(((InvitemsModel)c).uom, ((InvitemsModel)c).stock)</Template>
+        </GridColumn>
+        <GridColumn Field="@nameof(InvitemsModel.ReorderLvl)" Title="Reorder Level" Width="120px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" />
 
-        <div class="vr"></div>
+        <GridCommandColumn Title="Action" Width="130px" HeaderClass="text-center">
+            <Template Context="item">
+                @{ var rec = (InvitemsModel)item; }
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">Edit</button>
+                    <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => DeleteEntry(rec))">Delete</button>
+                </div>
+            </Template>
+        </GridCommandColumn>
+    </GridColumns>
 
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="6">
-            Print
-        </button>
+    <NoDataTemplate>
+        <div class="text-center text-secondary p-4">No records found.</div>
+    </NoDataTemplate>
 
-        <div class="vr"></div>
-
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="6">
-            Type Mgr
-        </button>
-
-         <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="6">
-            Model Mgr
-        </button>
-
-         <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="6">
-            Make Mgr
-        </button>
-
-        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="6">
-            Caliber Mgr
-        </button>
-    </div>
-</div>
-
-
-
-<div class="py-2 px-3">
-
-    <div class="card p-2 mb-2">
-        @* --- Type --- *@
-        <div class="d-flex flex-column flex-md-row">
-            <label class="fw-normal w-180p">Type</label>
-
-            <div class="col-12 col-md-7 col-lg-3">
-                <TelerikDropDownList Data="@V.OEmpStatuses"
-                                     TextField="Code"
-                                     ValueField="Name"
-                                     @bind-Value="@V.OEmpStatus.Code"
-                                     DefaultText="Select an item..."
-                                     Filterable="true"
-                                     TabIndex="1">
-                    <DropDownListSettings>
-                        <DropDownListPopupSettings Height="auto" />
-                    </DropDownListSettings>
-                </TelerikDropDownList>
-            </div>
-        </div>
-
-    </div>
-   
-
-
-
-    <TelerikGrid TItem="OClientModel"
-                 SelectionMode="@GridSelectionMode.Single"
-                 Navigable="true"
-                 Pageable="true"
-                 @bind-PageSize="@PageSize"
-                 Sortable="true"
-                 FilterMode="@GridFilterMode.FilterMenu"
-                 Height="calc(100vh - 25vh)"
-    >
-
-        <GridSettings>
-            <GridPagerSettings PageSizes="@PageSizes" />
-        </GridSettings>
-
-
-
-        <GridColumns>
-
-            @* --- CODE. --- *@
-            <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                        Title="Code"
-                        Width="80px" />
-
-
-
-            @* --- DESCRIPTION --- *@
-            <GridColumn Field="@nameof(OClientModel.Status)"
-                        Title="Description"
-                        Width="300px"
-                        HeaderClass="text-center" />
-
-            @* --- MODEL --- *@
-            <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                        Title="Model"
-                        Width="80px" />
-
-
-            @* --- MAKE --- *@
-            <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                        Title="Make"
-                        Width="80px" />
-
-
-            @* --- CALIBER --- *@
-            <GridColumn Field="@nameof(OClientModel.ClNumber)"
-                        Title="Caliber"
-                        Width="80px" />
-
-        </GridColumns>
-
-
-        <NoDataTemplate>
-            <div class="text-center text-secondary p-4">
-                No records found.
-            </div>
-        </NoDataTemplate>
-
-    </TelerikGrid>
-
-</div>
-
+</TelerikGrid>
 
 @code {
-
-    [CascadingParameter]
-    public UserClaimsModel Uc { get; set; } = new();
-
-    [CascadingParameter]
-    public V2402Model V { get; set; } = new();
-
-
-    [CascadingParameter]
-    public V00_RepVars Rv { get; set; } = new();
-
-    [CascadingParameter]
-    public TelerikNotification? NotificationRef { get; set; } = new();
-
-    [Parameter]
-    public EventCallback ChildAction { get; set; }
-
-
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public V2402Model V { get; set; } = new();
+    [CascadingParameter] public DialogFactory? Dialogs { get; set; }
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
 
     private int PageSize { get; set; } = 25;
-
-    private List<int?> PageSizes = new()
-    {
-        25,
-        50,
-        75,
-        100,
-        null
-    };
+    private List<int?> PageSizes = new() { 25, 50, 75, 100, null };
 
     private async Task NewEntry()
     {
-        V.ModalCaption = "Inventory Entry";
+        V.ModalCaption = "Add Item";
+        V.IsEdit = false;
+        V.Item = new InvitemsModel { itemcode = "", itemname = "", barcode = "", sku = "", uom = "", ReorderLvl = 0, minStock = 0, lifespan = 0, MonitorInv = 1 };
+        V.ItemTagIds = new();
+        V.CodeErrorMsg = V.NameErrorMsg = V.BarcodeErrorMsg = V.SkuErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-}
+    private async Task EditEntry(InvitemsModel item)
+    {
+        V.ModalCaption = "Edit Item";
+        V.IsEdit = true;
+        V.Item = new InvitemsModel
+        {
+            Id = item.Id, itemcode = item.itemcode?.Trim(), itemname = item.itemname?.Trim(), barcode = item.barcode?.Trim(), sku = item.sku?.Trim(),
+            InvCategoryId = item.InvCategoryId, InvTypeId = item.InvTypeId, InvUsageId = item.InvUsageId, InvMakeId = item.InvMakeId, InvModelId = item.InvModelId,
+            uom = item.uom?.Trim(), ReorderLvl = item.ReorderLvl, lifespan = item.lifespan, stock = item.stock, minStock = item.minStock, MonitorInv = item.MonitorInv
+        };
+        V.ItemTagIds = (await _itemTags._02ByParent(item.Id, V.Pisdb, V.Conn)).Where(t => t.InvTagsId != null).Select(t => t.InvTagsId!.Value).ToList();
+        V.CodeErrorMsg = V.NameErrorMsg = V.BarcodeErrorMsg = V.SkuErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
 
+    private async Task DeleteEntry(InvitemsModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.itemname?.Trim()}' record?", "Confirm Item Deletion")) return;
+
+        try
+        {
+            foreach (var t in await _itemTags._02ByParent(item.Id, V.Pisdb, V.Conn)) await _itemTags._04(t.Id, V.Pisdb, V.Conn);
+            await _da._04(item.Id, V.Pisdb, V.Conn);
+            V.Items = V.Items.Where(x => x.Id != item.Id).ToList();
+            NotificationRef?.Show("Item deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to delete item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+
+        await ChildAction.InvokeAsync();
+    }
+}

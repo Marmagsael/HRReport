@@ -4,7 +4,7 @@
 @using HRMvc.Applications.PisModules.Views.Blazor._2407
 @using HRMvc.Applications._00GeneralComponents
 
-@inject IEquipcategoryDataAccess _da
+@inject IInvcategoryDataAccess _da
 @inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
 @inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 
@@ -21,7 +21,7 @@
         <CascadingValue Value="@rv">
             <CascadingValue Value="@NotificationRef">
 
-                <_00BT_FullW HdrCaption="Equipment Category">
+                <_00BT_FullW HdrCaption="Category">
 
                     <Details>
 
@@ -40,11 +40,22 @@
                             @*--- ENTRY ---*@
                             @if (v.ShowEntryModal == true)
                             {
-                                <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowEntryModal = false" ModalWidth="60vh">
-                                    <Content>
-                                        <_2407_EquipmentCategoryEntry ChildAction="ChildAction" />
-                                    </Content>
-                                </_00Modal>
+                                <TelerikWindow Visible="@v.ShowEntryModal" VisibleChanged="@((bool b) => v.ShowEntryModal = b)"
+                                                Modal="true" Draggable="true" Width="560px" MaxWidth="96vw">
+                                    <WindowTitle>@v.ModalCaption</WindowTitle>
+                                    <WindowActions>
+                                        <WindowAction Name="Close" />
+                                    </WindowActions>
+                                    <WindowContent>
+                                        <CascadingValue Value="@Uc">
+                                        <CascadingValue Value="@v">
+                                        <CascadingValue Value="@NotificationRef">
+                                            <_2407_EquipmentCategoryEntry ChildAction="ChildAction" />
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                    </WindowContent>
+                                </TelerikWindow>
                             }
 
 
@@ -91,7 +102,7 @@
             }
             v.UcLoaded = true;
 
-            v.Pisdb = Uc.SchemaUserPis;
+            v.Pisdb = Uc.OpisDb;
             v.Conn   = Uc.Conn;
 
             await _02LoadItems();
@@ -117,14 +128,14 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to load equipment category records.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to load category records.", ThemeConstants.Notification.ThemeColor.Error);
         }
     }
 
 
     private void InitializeReport()
     {
-        rv.MCaption = "Equipment Category Listing";
+        rv.MCaption = "Category Listing";
         rv.RefreshToken = 24070000;
         rv.ReportParams = new()
         {

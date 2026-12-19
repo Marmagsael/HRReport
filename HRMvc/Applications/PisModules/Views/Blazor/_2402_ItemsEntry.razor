@@ -1,54 +1,61 @@
-﻿@using HRMvc.Applications.PisModules.Vars
+@using HRMvc.Applications.PisModules.Vars
 @using HRMvc.Applications.PisModules.Views.Blazor._2402
-@using HRApiLibrary.DataAccess._20_Pay.Interface
+@using HRApiLibrary.DataAccess._10_Pis
 
-@inject ISettingsDataAccess _settings;
+@inject IInvitemsDataAccess _items
+@inject IInvcategoryDataAccess _cat
+@inject IInvtypeDataAccess _type
+@inject IInvusageDataAccess _usage
+@inject IInvmakeDataAccess _make
+@inject IInvmodelDataAccess _model
+@inject IInvtagsDataAccess _tags
+@inject IInvuomDataAccess _uom
+
 <TelerikRootComponent>
     <div class="position-relative">
 
-        @*--- TELERIK NOTIFICATION ---*@
         <TelerikNotification @ref="@NotificationRef"
                              HorizontalPosition="@NotificationHorizontalPosition.Right"
                              VerticalPosition="@NotificationVerticalPosition.Top"
                              AnimationType="@AnimationType.SlideLeft" />
 
-        @*--- TELERIK LOADER ---*@
         <TelerikLoaderContainer Visible="@v.IsLoading"
                                 LoaderType="@LoaderType.ConvergingSpinner" />
 
-        @*--- PARAMETERS ---*@
         <CascadingValue Value="@Uc">
             <CascadingValue Value="@v">
-                <CascadingValue Value="@rv">
-                    <CascadingValue Value="@NotificationRef">
-                        <_00BT_FullW HdrCaption="Items Entry">
-                            <Details>
+                <CascadingValue Value="@NotificationRef">
+                    <_00BT_FullW HdrCaption="Items">
+                        <Details>
 
-                                @*--- REPORT ---*@
-                                <_02BTRep Rv="rv" ChildAction="ChildAction" />
-
-
-                                @if (v.ShowEntryModal == true)
-                                {
-                                    <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowEntryModal = false" ModalWidth="80vh">
-                                        <Content>
+                            @if (v.ShowEntryModal == true)
+                            {
+                                <TelerikWindow Visible="@v.ShowEntryModal" VisibleChanged="@((bool b) => v.ShowEntryModal = b)"
+                                                Modal="true" Draggable="true" Width="1000px" MaxWidth="96vw">
+                                    <WindowTitle>@v.ModalCaption</WindowTitle>
+                                    <WindowActions>
+                                        <WindowAction Name="Close" />
+                                    </WindowActions>
+                                    <WindowContent>
+                                        <CascadingValue Value="@Uc">
+                                        <CascadingValue Value="@v">
+                                        <CascadingValue Value="@NotificationRef">
                                             <_2402_InventoryEntry ChildAction="ChildAction" />
-                                        </Content>
-                                    </_00Modal>
-                                }
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                    </WindowContent>
+                                </TelerikWindow>
+                            }
 
+                            <_2402_InventoryList ChildAction="ChildAction" />
 
-                                <_2402_InventoryList ChildAction="ChildAction" />
-
-
-                            </Details>
-                        </_00BT_FullW>
-                    </CascadingValue>
+                        </Details>
+                    </_00BT_FullW>
                 </CascadingValue>
             </CascadingValue>
         </CascadingValue>
     </div>
-
 </TelerikRootComponent>
 
 @code {
@@ -56,22 +63,53 @@
     public UserClaimsModel Uc { get; set; } = new();
 
     V2402Model v = new();
-    V00_RepVars rv = new();
 
     private TelerikNotification? NotificationRef;
 
-
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        v.IsLoading = false;
+        if (!firstRender) return;
+
+        try
+        {
+            if (Uc?.Conn == null || Uc.OpisDb == null)
+            {
+                NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            v.Pisdb = Uc.OpisDb;
+            v.Conn  = Uc.Conn;
+
+            v.Categories = await _cat._02(v.Pisdb, v.Conn);
+            v.Types      = await _type._02(v.Pisdb, v.Conn);
+            v.Usages     = await _usage._02(v.Pisdb, v.Conn);
+            v.Makes      = await _make._02(v.Pisdb, v.Conn);
+            v.Models     = await _model._02(v.Pisdb, v.Conn);
+            v.Tags       = await _tags._02(v.Pisdb, v.Conn);
+            v.Uoms       = await _uom._02(v.Pisdb, v.Conn);
+
+            await LoadItems();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load inventory items.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            v.IsLoading = false;
+            StateHasChanged();
+        }
     }
 
-
+    private async Task LoadItems() => v.Items = await _items._02(v.Pisdb, v.Conn);
 
     private async Task ChildAction()
     {
-        if (v == null) return;
+        if (v.Action == "LoadItems") await LoadItems();
 
-        v.Action = "";
+        v.Action = string.Empty;
+        StateHasChanged();
     }
 }

@@ -184,6 +184,22 @@ public static class MigrationExt
         new(6, "Employee portal punch : AttPunchPhotos table",
             (sp, c, conn) => !string.IsNullOrWhiteSpace(c.PISSchema),
             async (sp, c, conn) => await sp.GetRequiredService<I_00MainPisTblMakerAccess>()._01AttPunchPhotos(c.PISSchema!.Trim(), conn))
+        ,
+        new(7, "Inventory : Inv tables in OPis",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(8, "Inventory : InvSupplier and InvReceivingHdr tables in OPis",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(9, "Inventory : PostedDate and PostedBy columns in InvReceivingHdr",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(10, "Inventory : VoidDate and VoidBy columns in InvReceivingHdr, InvTags seed",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
     ];
 
     // -- appsettings "MigrationRun" : empty = only the steps not yet stamped; "2" or "2,3" = run these steps again; "all" = step 1 (everything) and all the steps --

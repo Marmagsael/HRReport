@@ -3,13 +3,13 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquipmakeDataAccess _da
+@inject IInvmakeDataAccess _da
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IJSRuntime _js
 @inject IWebHostEnvironment _env
 
-<TelerikGrid TItem="EquipmakeModel"
-             Data="@V.EquipMakes"
+<TelerikGrid TItem="InvmakeModel"
+             Data="@V.InvMakes"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
              Pageable="true"
@@ -26,7 +26,7 @@
     <GridToolBarTemplate>
         <div class="d-flex justify-content-between align-items-center w-100">
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
-                Add Equipment Make
+                Add Make
             </button>
 
             <div class="d-flex align-items-center gap-2 ms-auto">
@@ -40,12 +40,12 @@
     <GridColumns>
 
         @* --- Code --- *@
-        <GridColumn Field="@nameof(EquipmakeModel.Code)"
+        <GridColumn Field="@nameof(InvmakeModel.Code)"
                     Title="Code"
                     Width="80px" />
 
         @* --- Name --- *@
-        <GridColumn Field="@nameof(EquipmakeModel.Name)"
+        <GridColumn Field="@nameof(InvmakeModel.Name)"
                     Title="Description"
                     Width="200px" />
 
@@ -57,7 +57,7 @@
             <Template Context="item">
 
                 @{
-                    var rec = (EquipmakeModel)item;
+                    var rec = (InvmakeModel)item;
                 }
 
                 <div class="d-flex justify-content-center gap-2">
@@ -115,38 +115,38 @@
 
     private async Task NewEntry()
     {
-        V.ModalCaption   = "Add Equipment Make";
+        V.ModalCaption   = "Add Make";
         V.IsEdit         = false;
-        V.EquipMake          = new();
+        V.InvMake          = new();
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task EditEntry(EquipmakeModel item)
+    private async Task EditEntry(InvmakeModel item)
     {
-        V.ModalCaption   = "Edit Equipment Make";
+        V.ModalCaption   = "Edit Make";
         V.IsEdit         = true;
-        V.EquipMake          = new EquipmakeModel { Id = item.Id, Code = item.Code, Name = item.Name };
+        V.InvMake          = new InvmakeModel { Id = item.Id, Code = item.Code, Name = item.Name };
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task DeleteEntry(EquipmakeModel item)
+    private async Task DeleteEntry(InvmakeModel item)
     {
-        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Equipment Make Deletion")) return;
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Make Deletion")) return;
 
         try
         {
             await _da._04(item.Id, V.Pisdb, V.Conn);
-            V.EquipMakes = V.EquipMakes.Where(x => x.Id != item.Id).ToList();
-            NotificationRef?.Show("Equipment make deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            V.InvMakes = V.InvMakes.Where(x => x.Id != item.Id).ToList();
+            NotificationRef?.Show("Make deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to delete equipment make.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to delete make.", ThemeConstants.Notification.ThemeColor.Error);
         }
 
         await ChildAction.InvokeAsync();
@@ -158,11 +158,11 @@
     List<string> outputFormats = ["PDF", "Excel"];
 
     // a report row : the record plus the company logo (=Fields.Logo)
-    public class ReportRow : EquipmakeModel { public byte[]? Logo { get; set; } }
+    public class ReportRow : InvmakeModel { public byte[]? Logo { get; set; } }
 
     private async Task GenerateReport()
     {
-        if (!V.EquipMakes.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+        if (!V.InvMakes.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
 
         V.IsLoading = true;
         V.Action    = "";
@@ -174,9 +174,9 @@
             Rv.RelativePath = "";
             // the report reads the company logo from each row (=Fields.Logo), loaded once
             companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
-            Rv.ReportData = V.EquipMakes.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
+            Rv.ReportData = V.InvMakes.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
 
-            Rv.ReportParams["ReportTitle"] = "Equipment Make Listing";
+            Rv.ReportParams["ReportTitle"] = "Make Listing";
             Rv.ReportParams["RunDate"]     = DateTime.Now;
             Rv.RelativePath   = "Reports/_01Pis/J_2410_EM.trdp";
             Rv.SelectedFormat = "PDF";
@@ -184,7 +184,7 @@
             // Excel downloads the file; PDF opens the report window
             if (outputFormat == "Excel")
                 await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX",
-                    $"Equipment_Make_Listing_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+                    $"Make_Listing_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
             else
                 Rv.ShowModal = true;
         }
