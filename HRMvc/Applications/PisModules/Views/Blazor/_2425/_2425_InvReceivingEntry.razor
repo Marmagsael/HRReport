@@ -19,7 +19,7 @@
             }
             @if (IsNew)
             {
-                <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="31" disabled="@saving" @onclick="@(() => showPostConfirm = true)">
+                <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="31" disabled="@(saving || V.Hdr.TransNo == null)" @onclick="@(() => showPostConfirm = true)">
                     Post
                 </button>
                 @if (V.IsEdit)
@@ -67,7 +67,7 @@
             <div class="row g-3 mb-3">
                 <div class="col-6 col-md-3">
                     <label class="form-label small text-muted mb-1">Trans No</label>
-                    <div class="form-control text-end bg-light">@V.Hdr.TransNo</div>
+                    <TelerikTextBox @bind-Value="@TransNoText" Enabled="false" Class="text-end" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
                 </div>
                 <div class="col-6 col-md-3">
                     <label class="form-label small text-muted mb-1">Doc Date</label>
@@ -248,6 +248,7 @@
     bool IsReadOnly => IsLocked || IsVoid;
     bool showVoidConfirm;
     bool headerOpen = true;
+    string TransNoText { get => V.Hdr.TransNo?.ToString() ?? string.Empty; set { } }
 
     int? SupplierId
     {
