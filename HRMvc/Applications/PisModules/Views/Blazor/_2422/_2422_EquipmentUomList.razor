@@ -1,13 +1,13 @@
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.Models._10_Pis
 
-@inject IEquipstatusDataAccess _da
+@inject IEquipuomDataAccess _da
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IJSRuntime _js
 @inject IWebHostEnvironment _env
 
-<TelerikGrid TItem="EquipstatusModel"
-             Data="@V.EquipStatuses"
+<TelerikGrid TItem="EquipuomModel"
+             Data="@V.EquipUoms"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
              Pageable="true"
@@ -24,7 +24,7 @@
     <GridToolBarTemplate>
         <div class="d-flex justify-content-between align-items-center w-100">
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
-                Add Equipment Status
+                Add Unit of Measurement
             </button>
 
             <div class="d-flex align-items-center gap-2 ms-auto">
@@ -38,12 +38,12 @@
     <GridColumns>
 
         @* --- Code --- *@
-        <GridColumn Field="@nameof(EquipstatusModel.Code)"
+        <GridColumn Field="@nameof(EquipuomModel.Code)"
                     Title="Code"
                     Width="80px" />
 
         @* --- Name --- *@
-        <GridColumn Field="@nameof(EquipstatusModel.Name)"
+        <GridColumn Field="@nameof(EquipuomModel.Name)"
                     Title="Description"
                     Width="200px" />
 
@@ -55,7 +55,7 @@
             <Template Context="item">
 
                 @{
-                    var rec = (EquipstatusModel)item;
+                    var rec = (EquipuomModel)item;
                 }
 
                 <div class="d-flex justify-content-center gap-2">
@@ -114,39 +114,39 @@
 
     private async Task NewEntry()
     {
-        V.ModalCaption  = "Add Equipment Status";
+        V.ModalCaption  = "Add Unit of Measurement";
         V.IsEdit        = false;
-        V.EquipStatus   = new();
+        V.EquipUom   = new();
         V.CodeErrorMsg  = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task EditEntry(EquipstatusModel item)
+    private async Task EditEntry(EquipuomModel item)
     {
-        V.ModalCaption      = "Edit Equipment Status";
+        V.ModalCaption      = "Edit Unit of Measurement";
         V.IsEdit            = true;
-        V.EquipStatus       = new EquipstatusModel {Id = item.Id,  Code = item.Code, Name = item.Name };
+        V.EquipUom       = new EquipuomModel {Id = item.Id,  Code = item.Code, Name = item.Name };
         V.CodeErrorMsg      = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal    = true;
         await ChildAction.InvokeAsync();
     }
 
 
-    private async Task DeleteEntry(EquipstatusModel item)
+    private async Task DeleteEntry(EquipuomModel item)
     {
-        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Equipment Status Deletion")) return;
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Unit of Measurement Deletion")) return;
 
         try
         {
             await _da._04(item.Id, Uc.SchemaUserPis, Uc.Conn);
-            V.EquipStatuses = V.EquipStatuses.Where(x => x.Id != item.Id).ToList();
-            NotificationRef?.Show("Equipment status deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            V.EquipUoms = V.EquipUoms.Where(x => x.Id != item.Id).ToList();
+            NotificationRef?.Show("Unit of measurement deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to delete equipment status.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to delete unit of measurement.", ThemeConstants.Notification.ThemeColor.Error);
         }
 
         await ChildAction.InvokeAsync();
@@ -159,11 +159,11 @@
     List<string> outputFormats = ["PDF", "Excel"];
 
     // a report row : the record plus the company logo (=Fields.Logo)
-    public class ReportRow : EquipstatusModel { public byte[]? Logo { get; set; } }
+    public class ReportRow : EquipuomModel { public byte[]? Logo { get; set; } }
 
     private async Task GenerateReport()
     {
-        if (!V.EquipStatuses.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+        if (!V.EquipUoms.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
 
         V.IsLoading = true;
         V.Action = "";
@@ -175,16 +175,16 @@
             Rv.RelativePath = "";
             // the report reads the company logo from each row (=Fields.Logo), loaded once
             companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
-            Rv.ReportData = V.EquipStatuses.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
+            Rv.ReportData = V.EquipUoms.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
 
-            Rv.ReportParams["ReportTitle"] = "Equipment Status Listing";
+            Rv.ReportParams["ReportTitle"] = "Unit of Measurement Listing";
             Rv.ReportParams["RunDate"] = DateTime.Now;
             Rv.RelativePath = "Reports/_01Pis/J_2422_ES.trdp";
             Rv.SelectedFormat = "PDF";
 
             // Excel downloads the file; PDF opens the report window
             if (outputFormat == "Excel")
-                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX", $"Equipment_Status_Listing_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+                await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX", $"Unit_of_Measurement_Listing_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
             else
                 Rv.ShowModal = true;
         }

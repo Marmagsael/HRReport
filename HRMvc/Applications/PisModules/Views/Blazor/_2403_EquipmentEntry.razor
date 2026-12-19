@@ -8,11 +8,11 @@
 @inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 @inject IEquipcategoryDataAccess _category
 @inject IEquiptypeDataAccess _type
-@inject IEquipkindDataAccess _kind
+@inject IEquipusageDataAccess _usage
 @inject IEquipmakeDataAccess _make
 @inject IEquipmodelDataAccess _model
-@inject IEquipconditionDataAccess _condition
-@inject IEquipstatusDataAccess _status
+@inject IEquiptagsDataAccess _tags
+@inject IEquipuomDataAccess _uom
 
 <TelerikRootComponent>
 
@@ -97,7 +97,7 @@
         }
     }
 
-    // N/A is not a table row : only Category, Type, Condition and Status show it as the first choice
+    // N/A is not a table row : only Category, Type, Tags and Unit of Measurement show it as the first choice
     private async Task _02LoadDropdowns()
     {
         try
@@ -105,11 +105,11 @@
             string? s = Uc.SchemaUserPis, c = Uc.Conn;
             v.Categories = WithNA((await _category._02(s, c)).Select(x => (x.Code, x.Name)));
             v.Types      = WithNA((await _type._02(s, c)).Select(x => (x.Code, x.Name)));
-            v.Kinds      = (await _kind._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();
+            v.Usages     = (await _usage._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();
             v.Makes      = (await _make._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();
             v.Models     = (await _model._02(s, c)).Select(x => new E2403Lookup { Code = x.Code, Name = x.Name }).ToList();
-            v.Conditions = WithNA((await _condition._02(s, c)).Select(x => (x.Code, x.Name)));
-            v.Statuses   = WithNA((await _status._02(s, c)).Select(x => (x.Code, x.Name)));
+            v.Tags = WithNA((await _tags._02(s, c)).Select(x => (x.Code, x.Name)));
+            v.Uoms       = WithNA((await _uom._02(s, c)).Select(x => (x.Code, x.Name)));
         }
         catch (Exception ex)
         {

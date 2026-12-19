@@ -4,7 +4,7 @@
 @using HRMvc.Applications.PisModules.Views.Blazor._2409
 @using HRMvc.Applications._00GeneralComponents
 
-@inject IEquipkindDataAccess _da
+@inject IEquipusageDataAccess _da
 @inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
 @inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 
@@ -21,7 +21,7 @@
         <CascadingValue Value="@rv">
             <CascadingValue Value="@NotificationRef">
 
-                <_00BT_FullW HdrCaption="Equipment Kind">
+                <_00BT_FullW HdrCaption="Equipment Usage">
 
                     <Details>
 
@@ -42,14 +42,14 @@
                             {
                                 <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowEntryModal = false" ModalWidth="60vh">
                                     <Content>
-                                        <_2409_EquipmentKindEntry ChildAction="ChildAction" />
+                                        <_2409_EquipmentUsageEntry ChildAction="ChildAction" />
                                     </Content>
                                 </_00Modal>
                             }
 
 
                             @*---  GRID ---*@
-                            <_2409_EquipmentKindList ChildAction="ChildAction" />
+                            <_2409_EquipmentUsageList ChildAction="ChildAction" />
 
                         </div>
                     </Details>
@@ -112,19 +112,19 @@
     {
         try
         {
-            v.EquipKinds = await _da._02(v.Pisdb, v.Conn);
+            v.EquipUsages = await _da._02(v.Pisdb, v.Conn);
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to load equipment kind records.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to load equipment usage records.", ThemeConstants.Notification.ThemeColor.Error);
         }
     }
 
 
     private void InitializeReport()
     {
-        rv.MCaption = "Equipment Kind Listing";
+        rv.MCaption = "Equipment Usage Listing";
         rv.RefreshToken = 24090000;
         rv.ReportParams = new()
         {

@@ -1,7 +1,7 @@
 namespace HRApiLibrary.Models._10_Pis
 {
-   
-    public class EquipstatusModel
+
+    public class EquipusageModel
     {
         public int? Id { get; set; } = 0;
         public string? Code { get; set; } = string.Empty;

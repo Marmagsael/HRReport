@@ -35,7 +35,7 @@
                 <div class="p-2">
                     <TelerikGrid Data="@Items" Sortable="true" Pageable="true" PageSize="30" Height="calc(100vh - 210px)">
                         <GridColumns>
-                            <GridColumn Field="@nameof(RdivisionModel.Sname)" Title="Short Name" Width="140px" />
+                            <GridColumn Field="@nameof(RdivisionModel.Sname)" Title="Code" Width="140px" />
                             <GridColumn Field="@nameof(RdivisionModel.Name)" Title="Name" />
                             <GridCommandColumn Width="170px" Title="">
                                 <GridCommandButton Command="Edit" OnClick="@((GridCommandEventArgs a) => OpenEdit((RdivisionModel)a.Item))">Edit</GridCommandButton>
@@ -53,9 +53,11 @@
                 <WindowContent>
                     <div class="p-2">
                         <div class="mb-2">
-                            <label class="form-label fw-bold mb-0">Short Name</label><br />
-                            <TelerikTextBox @bind-Value="@F.Sname" MaxLength="10" Width="140px" />
+                            <label class="form-label fw-bold mb-0">Code</label><br />
+                            <TelerikTextBox @bind-Value="@F.Sname" MaxLength="5" Width="140px" />
                         </div>
+                        @if (!string.IsNullOrEmpty(SNameErrorMsg)) { <div class="txt-red small mb-2">@SNameErrorMsg</div> }
+
                         <div class="mb-2">
                             <label class="form-label fw-bold mb-0">Name</label><br />
                             <TelerikTextBox @bind-Value="@F.Name" MaxLength="65" Width="100%" />
@@ -95,6 +97,7 @@
     RdivisionModel F = new();
     bool ShowEntry, ShowDelete, IsEdit;
     string? ErrorMsg;
+    string? SNameErrorMsg;
 
     // load after the first interactive render (does not run during prerender), so the loader shows first
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -122,20 +125,23 @@
     void OpenAdd()
     {
         F = new RdivisionModel();
-        IsEdit = false; ErrorMsg = null; ShowEntry = true;
+        IsEdit = false; SNameErrorMsg = null; ErrorMsg = null;  ShowEntry = true;
     }
 
     void OpenEdit(RdivisionModel d)
     {
         F = new RdivisionModel { Id = d.Id, Sname = d.Sname, Name = d.Name };
-        IsEdit = true; ErrorMsg = null; ShowEntry = true;
+        IsEdit = true; SNameErrorMsg = null; ErrorMsg = null; ShowEntry = true;
     }
 
     async Task SaveEntry()
     {
+        SNameErrorMsg = null;
         ErrorMsg = null;
+
         F.Sname = F.Sname?.Trim();
         F.Name = F.Name?.Trim();
+        if (string.IsNullOrWhiteSpace(F.Sname)) { SNameErrorMsg = "Code is required."; return; }
         if (string.IsNullOrWhiteSpace(F.Name)) { ErrorMsg = "Name is required."; return; }
         try
         {

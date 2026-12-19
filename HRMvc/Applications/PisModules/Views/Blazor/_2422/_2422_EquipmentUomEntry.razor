@@ -3,12 +3,12 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquipconditionDataAccess _da
+@inject IEquipuomDataAccess _da
 
 
 <div style="max-height:60vh">
 
-    <EditForm Model="@V.EquipCondition"
+    <EditForm Model="@V.EquipUom"
               OnValidSubmit="@SaveRecord"
               class="h-100 d-flex flex-column">
 
@@ -35,7 +35,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.EquipCondition.Code"
+                    <TelerikTextBox @bind-Value="@V.EquipUom.Code"
                                     Enabled="@(!V.IsEdit)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -62,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.EquipCondition.Name"
+                    <TelerikTextBox @bind-Value="@V.EquipUom.Name"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -88,7 +88,7 @@
     public UserClaimsModel Uc { get; set; } = new();
 
     [CascadingParameter]
-    public V2421Model V { get; set; } = new();
+    public V2422Model V { get; set; } = new();
 
     [CascadingParameter]
     public TelerikNotification? NotificationRef { get; set; }
@@ -104,13 +104,13 @@
         ResetErrorMessage();
         if (!IsFormValid()) return;
 
-        var code = V.EquipCondition.Code!.Trim().ToUpper();
-        var name = V.EquipCondition.Name!.Trim();
+        var code = V.EquipUom.Code!.Trim().ToUpper();
+        var name = V.EquipUom.Name!.Trim();
 
         try
         {
             // Validate if code and description already exist (the record being edited does not count)
-            var existingRecord = await _da._02ByCodeOrName(code, name, V.Pisdb, V.Conn);
+            var existingRecord = await _da._02ByCodeOrName(code, name, Uc.SchemaUserPis, Uc.Conn);
 
             if (existingRecord.Any())
             {
@@ -125,35 +125,35 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to validate duplicate equipment condition.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to validate duplicate unit of measurement.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
 
-        var rec = new EquipconditionModel { Id = V.EquipCondition.Id, Code = code, Name = name };
+        var rec = new EquipuomModel { Code = code, Name = name };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(EquipconditionModel rec)
+    private async Task _01InsertRecord(EquipuomModel rec)
     {
         saving = true;
         try
         {
-            rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
+            await _da._01(rec,  Uc.SchemaUserPis, Uc.Conn);
 
             // the form stays open and clears, ready for the next record
-           V.EquipConditions.Insert(0, rec);
-           V.EquipConditions = V.EquipConditions.ToList();
-            V.EquipCondition = new EquipconditionModel();
+            V.EquipUoms.Insert(0, rec);
+            V.EquipUoms = V.EquipUoms.ToList();
+            V.EquipUom = new EquipuomModel();
 
-            NotificationRef?.Show("Equipment condition saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Unit of measurement saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to save equipment condition.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to save unit of measurement.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -161,21 +161,21 @@
         }
     }
 
-    private async Task _03UpdateRecord(EquipconditionModel rec)
+    private async Task _03UpdateRecord(EquipuomModel rec)
     {
         saving = true;
         try
         {
-            await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
+            await _da._03(rec.Id, rec,  Uc.SchemaUserPis, Uc.Conn);
 
             V.Action = "LoadItems";
-            NotificationRef?.Show("Equipment condition updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Unit of measurement updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to update equipment condition.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to update unit of measurement.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -185,8 +185,8 @@
 
     private bool IsFormValid()
     {
-        if (string.IsNullOrWhiteSpace(V.EquipCondition.Code)) V.CodeErrorMsg        = "Code is required.";
-        if (string.IsNullOrWhiteSpace(V.EquipCondition.Name)) V.DescriptionErrorMsg = "Description is required.";
+        if (string.IsNullOrWhiteSpace(V.EquipUom.Code)) V.CodeErrorMsg        = "Code is required.";
+        if (string.IsNullOrWhiteSpace(V.EquipUom.Name)) V.DescriptionErrorMsg = "Description is required.";
 
         return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
     }

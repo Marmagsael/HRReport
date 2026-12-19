@@ -1,7 +1,7 @@
 namespace HRApiLibrary.Models._10_Pis
 {
    
-    public class EquipkindModel
+    public class EquipuomModel
     {
         public int? Id { get; set; } = 0;
         public string? Code { get; set; } = string.Empty;

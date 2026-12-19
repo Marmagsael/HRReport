@@ -955,11 +955,11 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
                             (2407, 'Dtl-Report', 2401, 1, 'category',     'Equipment Category',  '14/2407', 2390),
                             (2408, 'Dtl-Report', 2401, 1, 'label',        'Equipment Type',      '14/2408', 2391),
-                            (2409, 'Dtl-Report', 2401, 1, 'style',        'Equipment Kind',      '14/2409', 2392),
+                            (2409, 'Dtl-Report', 2401, 1, 'style',        'Equipment Usage',     '14/2409', 2392),
                             (2410, 'Dtl-Report', 2401, 1, 'factory',      'Equipment Make',      '14/2410', 2393),
                             (2420, 'Dtl-Report', 2401, 1, 'devices',      'Equipment Model',     '14/2420', 2394),
-                            (2421, 'Dtl-Report', 2401, 1, 'build_circle', 'Equipment Condition', '14/2421', 2395),
-                            (2422, 'Dtl-Report', 2401, 1, 'toggle_on',    'Equipment Status',    '14/2422', 2396),
+                            (2421, 'Dtl-Report', 2401, 1, 'build_circle', 'Equipment Tags', '14/2421', 2395),
+                            (2422, 'Dtl-Report', 2401, 1, 'straighten',   'Unit of Measurement', '14/2422', 2396),
                             (2423, 'Separator',  2401, 1, NULL,           '-',                   NULL,      2397);", new { }, connName);
     }
 

@@ -1,10 +1,10 @@
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.DataAccess._10_Pis.OPis
 @using HRMvc.Applications.PisModules.Vars
-@using HRMvc.Applications.PisModules.Views.Blazor._2421
+@using HRMvc.Applications.PisModules.Views.Blazor._2422
 @using HRMvc.Applications._00GeneralComponents
 
-@inject IEquipconditionDataAccess _da
+@inject IEquipuomDataAccess _da
 @inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
 @inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 
@@ -21,7 +21,7 @@
         <CascadingValue Value="@rv">
             <CascadingValue Value="@NotificationRef">
 
-                <_00BT_FullW HdrCaption="Equipment Condition">
+                <_00BT_FullW HdrCaption="Unit of Measurement">
 
                     <Details>
 
@@ -42,14 +42,14 @@
                             {
                                 <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowEntryModal = false" ModalWidth="60vh">
                                     <Content>
-                                        <_2421_EquipmentConditionEntry ChildAction="ChildAction" />
+                                        <_2422_EquipmentUomEntry ChildAction="ChildAction" />
                                     </Content>
                                 </_00Modal>
                             }
 
 
                             @*---  GRID ---*@
-                            <_2421_EquipmentConditionList ChildAction="ChildAction" />
+                            <_2422_EquipmentUomList ChildAction="ChildAction" />
 
                         </div>
                     </Details>
@@ -68,7 +68,7 @@
     [Parameter]
     public UserClaimsModel Uc { get; set; } = new();
 
-    private V2421Model v = new();
+    private V2422Model v = new();
 
     V00_RepVars rv = new();
 
@@ -76,23 +76,20 @@
 
 
     // load after the first interactive render (does not run during prerender), so the loader shows first
-    // (V2421Model starts with IsLoading = true)
+    // (V2422Model starts with IsLoading = true)
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
 
         try
         {
-            if (Uc?.Conn == null || Uc.SchemaUserPis == null)
+            if (Uc?.Conn == null || Uc.OpisDb == null)
             {
                 v.UcLoaded = false;
                 NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
                 return;
             }
             v.UcLoaded = true;
-
-            v.Pisdb = Uc.SchemaUserPis;
-            v.Conn   = Uc.Conn;
 
             await _02LoadItems();
 
@@ -112,20 +109,20 @@
     {
         try
         {
-            v.EquipConditions = await _da._02(v.Pisdb, v.Conn);
+            v.EquipUoms = await _da._02(Uc.SchemaUserPis, Uc.Conn);
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to load equipment condition records.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to load unit of measurement records.", ThemeConstants.Notification.ThemeColor.Error);
         }
     }
 
 
     private void InitializeReport()
     {
-        rv.MCaption = "Equipment Condition Listing";
-        rv.RefreshToken = 24210000;
+        rv.MCaption = "Unit of Measurement Listing";
+        rv.RefreshToken = 24220000;
         rv.ReportParams = new()
         {
             ["CoName"] = "-",
