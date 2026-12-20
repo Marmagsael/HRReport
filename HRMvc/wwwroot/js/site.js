@@ -70,12 +70,14 @@ window.scrollToClass = (className) => {
     }
 }
 
-window.Blazor.start({
-    reconnectionOptions: {
-        maxRetries: 1,
-        retryIntervalMilliseconds: 10000
-    }
-});
+if (window.Blazor) {
+    window.Blazor.start({
+        reconnectionOptions: {
+            maxRetries: 1,
+            retryIntervalMilliseconds: 10000
+        }
+    });
+}
 
 
 // Numeric textboxes: the Up / Down arrow keys do not increment or decrement the value

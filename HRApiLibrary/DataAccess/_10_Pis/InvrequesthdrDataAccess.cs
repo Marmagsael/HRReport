@@ -19,7 +19,7 @@ public class InvrequesthdrDataAccess : IInvrequesthdrDataAccess
 
     private static string Select(string? schema, string? pisSchema) => $@"select h.*, c.CLNAME ClName, dv.Name DivName, d.Name DeptName, s.Name SecName,
                                 trim(concat_ws(' ', trim(e.EMPFIRSTNM), trim(e.EMPLASTNM))) EmpName,
-                                {EmpNameOfUser(schema, pisSchema, "h.RequestedBy", "u.LoginName")} RequestedByName, {EmpNameOfUser(schema, pisSchema, "h.ApprovedBy", "a.LoginName")} ApprovedByName,
+                                coalesce((select trim(concat_ws(' ', trim(rq.EMPLASTNM), trim(rq.EMPFIRSTNM))) from {schema}.empmas rq where trim(rq.EMPNUMBER) = trim(h.RequestedEmpNumber) limit 1), {EmpNameOfUser(schema, pisSchema, "h.RequestedBy", "u.LoginName")}) RequestedByName, {EmpNameOfUser(schema, pisSchema, "h.ApprovedBy", "a.LoginName")} ApprovedByName,
                                 trim(concat_ws(' ', trim(ae.EMPLASTNM), trim(ae.EMPFIRSTNM))) ApproverName
                          from {schema}.InvRequestHdr h
                          left join {schema}.client c on c.CLNUMBER = h.ClNumber
@@ -36,8 +36,8 @@ public class InvrequesthdrDataAccess : IInvrequesthdrDataAccess
     {
         using var cn = _sql.GetConnString(conn);
         cn.Open();
-        await cn.ExecuteAsync($@"insert into {schema}.InvRequestHdr (TransNo, DocDate, ClNumber, DivId, DeptId, SecId, EmpNumber, Remarks, Status, RequestedBy, LogDate, ApproverId)
-                                 select ifnull(max(TransNo), 0) + 1, @DocDate, @ClNumber, coalesce(@DivId, 0), @DeptId, @SecId, @EmpNumber, @Remarks, 'New', @RequestedBy, @LogDate, coalesce(@ApproverId, 0)
+        await cn.ExecuteAsync($@"insert into {schema}.InvRequestHdr (TransNo, DocDate, ClNumber, DivId, DeptId, SecId, EmpNumber, Remarks, Status, RequestedBy, RequestedEmpNumber, LogDate, ApproverId)
+                                 select ifnull(max(TransNo), 0) + 1, @DocDate, @ClNumber, coalesce(@DivId, 0), @DeptId, @SecId, @EmpNumber, @Remarks, 'New', @RequestedBy, nullif(trim(@RequestedEmpNumber), ''), @LogDate, coalesce(@ApproverId, 0)
                                  from {schema}.InvRequestHdr", m);
         var id = await cn.ExecuteScalarAsync<int>("select last_insert_id()");
         return (await cn.QueryAsync<InvrequesthdrModel>($"select * from {schema}.InvRequestHdr where Id = @Id", new { Id = id })).FirstOrDefault();

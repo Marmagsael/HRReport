@@ -39,11 +39,11 @@ public class InvlookupDataAccess : IInvlookupDataAccess
         return data ?? new List<InvlookupModel>();
     }
 
-    public async Task<string?> _02EmployeeNameByUserId(int? userId, string? schema, string? pisSchema, string? conn)
+    public async Task<InvlookupModel?> _02EmployeeByUserId(int? userId, string? schema, string? pisSchema, string? conn)
     {
-        string? sql = $@"select trim(concat_ws(' ', trim(o.EMPLASTNM), trim(o.EMPFIRSTNM))) from {pisSchema}.empmas p
+        string? sql = $@"select trim(o.EMPNUMBER) Code, trim(concat_ws(' ', trim(o.EMPLASTNM), trim(o.EMPFIRSTNM))) Name from {pisSchema}.empmas p
                          join {schema}.empmas o on trim(o.EMPNUMBER) = trim(p.EmpNumber) where p.SystemId = @UserId limit 1";
-        var data = await _sql.FetchData<string, dynamic>(sql, new { UserId = userId }, conn);
+        var data = await _sql.FetchData<InvlookupModel, dynamic>(sql, new { UserId = userId }, conn);
         return data?.FirstOrDefault();
     }
 
@@ -57,7 +57,7 @@ public class InvlookupDataAccess : IInvlookupDataAccess
 
 public interface IInvlookupDataAccess
 {
-    Task<string?> _02EmployeeNameByUserId(int? userId, string? schema, string? pisSchema, string? conn);
+    Task<InvlookupModel?> _02EmployeeByUserId(int? userId, string? schema, string? pisSchema, string? conn);
     Task<List<InvlookupModel>> _02Clients(string? term, int take, string? schema, string? conn);
     Task<InvlookupModel?> _02ClientByCode(string? code, string? schema, string? conn);
     Task<List<InvlookupModel>> _02Employees(string? term, int take, string? schema, string? conn);

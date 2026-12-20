@@ -376,6 +376,7 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         await _sql.ExecuteCmd(sql, new { }, connName);
         await AddColumnIfMissing(schema, "invrequesthdr", "ApproverId", "int unsigned DEFAULT '0'", connName);
         await AddColumnIfMissing(schema, "invrequesthdr", "DivId", "int unsigned DEFAULT '0'", connName);
+        await AddColumnIfMissing(schema, "invrequesthdr", "RequestedEmpNumber", "varchar(5) DEFAULT NULL", connName);
     }
 
     private async Task _01InvRequestDtl(string? schema, string? connName)

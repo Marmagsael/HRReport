@@ -163,9 +163,10 @@
 
     private async Task NewEntry()
     {
+        var me = await _lk._02EmployeeByUserId(Uc.UserId, V.Pisdb, V.PisSchema, V.Conn);
         V.ModalCaption = "New Request";
         V.IsEdit = false;
-        V.Hdr = new InvrequesthdrModel { TransNo = null, DocDate = DateTime.Today, Remarks = "", Status = "New", RequestedByName = await _lk._02EmployeeNameByUserId(Uc.UserId, V.Pisdb, V.PisSchema, V.Conn) ?? Uc.UserName };
+        V.Hdr = new InvrequesthdrModel { TransNo = null, DocDate = DateTime.Today, Remarks = "", Status = "New", RequestedEmpNumber = me?.Code, RequestedByName = me?.Name ?? Uc.UserName };
         V.Lines = new();
         V.TargetErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
         V.ShowEntryModal = true;
@@ -186,7 +187,7 @@
             Id = item.Id, TransNo = item.TransNo, DocDate = item.DocDate, ClNumber = string.IsNullOrWhiteSpace(item.ClNumber) ? null : item.ClNumber.Trim(),
             DivId = item.DivId is > 0 ? item.DivId : null, DeptId = item.DeptId is > 0 ? item.DeptId : null, SecId = item.SecId is > 0 ? item.SecId : null,
             EmpNumber = string.IsNullOrWhiteSpace(item.EmpNumber) ? null : item.EmpNumber.Trim(), Remarks = item.Remarks?.Trim(), ApproverId = item.ApproverId is > 0 ? item.ApproverId : null, ApproverName = item.ApproverName,
-            Status = item.Status?.Trim(), RequestedBy = item.RequestedBy, LogDate = item.LogDate, RequestedByName = item.RequestedByName,
+            Status = item.Status?.Trim(), RequestedBy = item.RequestedBy, RequestedEmpNumber = item.RequestedEmpNumber?.Trim(), LogDate = item.LogDate, RequestedByName = item.RequestedByName,
             ApprovedBy = item.ApprovedBy, ApprovedDate = item.ApprovedDate, ApprovedByName = item.ApprovedByName, RejectReason = item.RejectReason?.Trim(),
             ClName = item.ClName, DivName = item.DivName, DeptName = item.DeptName, SecName = item.SecName, EmpName = item.EmpName
         };

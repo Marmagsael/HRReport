@@ -1,6 +1,7 @@
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.Models._10_Pis
 @using HRMvc.Applications.PisModules.Vars
+@using HRMvc.Applications.PisModules.Views.Blazor.Shared
 
 @inject IInvapproverDataAccess _da
 @inject IInvlookupDataAccess _lk
@@ -17,14 +18,8 @@
 
         <_00BT_FullW HdrCaption="Approvers">
             <Details>
-                <div class="p-2 d-flex align-items-end gap-2" style="max-width:720px">
-                    <div class="flex-grow-1">
-                        <label class="form-label small text-muted mb-1">Employee</label>
-                        <TelerikComboBox @ref="empCombo" TItem="InvlookupModel" TValue="string" @bind-Value="@newEmp" TextField="Name" ValueField="Code"
-                                         OnRead="@ReadEmployees" ValueMapper="@MapEmployee" Filterable="true" FilterOperator="@Telerik.Blazor.StringFilterOperator.Contains"
-                                         Placeholder="Type to search employee..." ShowClearButton="true" />
-                    </div>
-                    <button type="button" class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" @onclick="AddApprover">Add Approver</button>
+                <div class="p-2">
+                    <button type="button" class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" @onclick="(() => showEmp = true)">Add Approver</button>
                 </div>
 
                 <TelerikGrid TItem="InvapproverModel" Data="@rows" Sortable="true" Pageable="true" PageSize="25" Height="calc(100vh - 190px)">
@@ -51,15 +46,15 @@
             </Details>
         </_00BT_FullW>
     </div>
+    <_InvEmployeeLookup @bind-Visible="showEmp" Pisdb="@Uc.OpisDb" Conn="@Uc.Conn" OnSelected="@EmpSelected" />
 </TelerikRootComponent>
 
 @code {
     [Parameter] public UserClaimsModel Uc { get; set; } = new();
 
     private TelerikNotification? NotificationRef;
-    TelerikComboBox<InvlookupModel, string>? empCombo;
+    bool showEmp;
     bool loading = true;
-    string? newEmp;
     List<InvapproverModel> rows = new();
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -76,22 +71,11 @@
 
     private async Task Load() => rows = await _da._02(Uc.OpisDb, Uc.Conn);
 
-    private async Task ReadEmployees(ComboBoxReadEventArgs args)
+    private async Task EmpSelected(InvlookupModel e)
     {
-        var f = args.Request.Filters.OfType<Telerik.DataSource.FilterDescriptor>().FirstOrDefault();
-        args.Data = await _lk._02Employees(f?.Value?.ToString() ?? string.Empty, 20, Uc.OpisDb, Uc.Conn);
-    }
-
-    private async Task<InvlookupModel> MapEmployee(string? number)
-        => (string.IsNullOrWhiteSpace(number) ? null : await _lk._02EmployeeByNumber(number, Uc.OpisDb, Uc.Conn)) ?? new InvlookupModel();
-
-    private async Task AddApprover()
-    {
-        var r = await _da._01(newEmp, Uc.UserId, Uc.OpisDb, Uc.Conn);
+        var r = await _da._01(e.Code?.Trim(), Uc.UserId, Uc.OpisDb, Uc.Conn);
         NotificationRef?.Show(r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
-        if (!r.Ok) return;
-        newEmp = null;
-        await Load();
+        if (r.Ok) await Load();
     }
 
     private async Task Toggle(InvapproverModel a)

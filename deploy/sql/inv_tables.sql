@@ -182,6 +182,7 @@ CREATE TABLE IF NOT EXISTS `invrequesthdr` (
   `ApprovedDate` datetime DEFAULT NULL,
   `RejectReason` varchar(255) DEFAULT '',
   `ApproverId` int(10) unsigned DEFAULT '0',
+  `RequestedEmpNumber` varchar(5) DEFAULT NULL,
   `DivId` int(10) unsigned DEFAULT '0',
   PRIMARY KEY (`Id`),
   KEY `idx_transno` (`TransNo`),

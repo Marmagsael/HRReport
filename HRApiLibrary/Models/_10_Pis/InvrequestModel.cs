@@ -19,6 +19,7 @@ namespace HRApiLibrary.Models._10_Pis
         public DateTime? ApprovedDate { get; set; }
         public string? RejectReason { get; set; }
         public int? ApproverId { get; set; }
+        public string? RequestedEmpNumber { get; set; }
         public string? ApproverName { get; set; }
 
         public string? ClName { get; set; }
