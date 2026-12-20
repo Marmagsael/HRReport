@@ -4,6 +4,8 @@
 @inject IInvreceivinghdrDataAccess _hdr
 @inject IInvreceivingdtlDataAccess _dtl
 @inject IInvsupplierDataAccess _sup
+@inject IInvitemsDataAccess _items
+@using HRMvc.Applications.PisModules.Views.Blazor.Shared
 @using HRMvc.Applications.PisModules.Views.Blazor._2424
 
 <div style="max-height:80vh; overflow:auto">
@@ -41,7 +43,7 @@
             }
             else if (IsLocked)
             {
-                <span class="ms-1 align-self-center text-secondary small">Locked: items from this receiving were already issued. View only.</span>
+                <span class="ms-1 align-self-center text-secondary small">Locked: items from this receiving were already issued or reserved. View only.</span>
             }
             else if (IsVoid)
             {
@@ -89,10 +91,8 @@
                 <div class="col-12 col-md-8">
                     <label class="form-label small text-muted mb-1">Supplier</label>
                     <div class="d-flex gap-2">
-                        <TelerikComboBox @ref="combo" TItem="InvsupplierModel" TValue="int?" @bind-Value="@SupplierId" Enabled="@(!IsReadOnly)" TextField="Name" ValueField="Id"
-                                         OnRead="@ReadSuppliers" ValueMapper="@MapSupplier" Filterable="true" FilterOperator="@Telerik.Blazor.StringFilterOperator.Contains"
-                                         Placeholder="Type to search supplier..." TabIndex="3" Class="flex-grow-1"
-                                         ShowClearButton="true" />
+                        <TelerikTextBox @bind-Value="@SupplierText" Enabled="false" Placeholder="Use Browse to select a supplier" Class="flex-grow-1" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                        <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" OnClick="@ClearSupplier" Enabled="@(!IsReadOnly && V.Hdr.InvSupplierId != null)">Clear</TelerikButton>
                         <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" OnClick="@OpenLookup" Enabled="@(!IsReadOnly)">Browse</TelerikButton>
                         <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" OnClick="@OpenAddSupplier" Enabled="@(!IsReadOnly)">+ New</TelerikButton>
                     </div>
@@ -124,39 +124,16 @@
             </div>
 
             <div class="inv-doc-details">
-            <div class="inv-doc-title">Details</div>
+            <div class="inv-doc-title">Details @if (!HasTrans) {<span class="inv-doc-summary">Save the receiving first to add items.</span>}</div>
             <div class="fw-bold text-primary border-bottom pb-1 mb-2">Items Received</div>
 
             @if (!ItemsLocked)
             {
-            <div class="row g-2 mb-2 align-items-end">
-                <div class="col-12 col-md-4">
-                    <label class="form-label small text-muted mb-1">Item</label>
-                    <TelerikDropDownList Data="@V.Items" TextField="itemname" ValueField="Id" @bind-Value="@V.NewLine.InvItemId"
-                                         DefaultText="Select an item..." Filterable="true" TabIndex="9" />
-                </div>
-                <div class="col-6 col-md-1">
-                    <label class="form-label small text-muted mb-1">Qty</label>
-                    <TelerikNumericTextBox @bind-Value="@NewQty" Format="N2" Min="0m" Class="text-end" TabIndex="10" />
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label small text-muted mb-1">Unit Price</label>
-                    <TelerikNumericTextBox @bind-Value="@V.NewLine.up" Format="N2" Min="0m" Class="text-end" TabIndex="11" />
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label small text-muted mb-1">Serial No</label>
-                    <TelerikTextBox @bind-Value="@V.NewLine.SerialNo" Enabled="@(V.NewLine.qtyRcvd == 1)" MaxLength="30" TabIndex="12" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label small text-muted mb-1">Tag No</label>
-                    <TelerikTextBox @bind-Value="@V.NewLine.TagNo" Enabled="@(V.NewLine.qtyRcvd == 1)" MaxLength="30" TabIndex="13" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
-                </div>
-                <div class="col-12 col-md-1">
-                    <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray w-100" @onclick="AddLine" tabindex="14">Add</button>
-                </div>
+            <div class="mb-2">
+                <button type="button" class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray d-inline-block" @onclick="OpenAdd" disabled="@(!HasTrans)">Add Item</button>
             </div>
             }
-            @if (!string.IsNullOrWhiteSpace(V.LineErrorMsg)) { <div class="txt-red small mb-1">@V.LineErrorMsg</div> }
+            @if (!showLine && !string.IsNullOrWhiteSpace(V.LineErrorMsg)) { <div class="txt-red small mb-1">@V.LineErrorMsg</div> }
 
             <table class="table table-sm mb-2">
                 <thead>
@@ -165,8 +142,7 @@
                         <th class="text-end">Qty</th>
                         <th>UOM</th>
                         <th class="text-end">Unit Price</th>
-                        <th>Serial No</th>
-                        <th>Tag No</th>
+                        <th class="text-end">Amount</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -178,16 +154,31 @@
                             <td class="text-end">@($"{l.qtyRcvd:N2}")</td>
                             <td>@V.UomText(l.InvItemId, l.qtyRcvd)</td>
                             <td class="text-end">@($"{l.up:N2}")</td>
-                            <td>@l.SerialNo</td>
-                            <td>@l.TagNo</td>
-                            <td class="text-end">@if (!ItemsLocked) {<button type="button" class="card p-1 px-2 mb-btn mb-btn-gray" @onclick="(() => RemoveLine(l))">Remove</button>}</td>
+                            <td class="text-end">@($"{(l.qtyRcvd ?? 0) * (l.up ?? 0):N2}")</td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="card p-1 px-2 mb-btn mb-btn-gray d-inline-block" @onclick="(() => OpenLine(l))">@(ItemsLocked ? "View" : "Edit")</button>
+                                @if (!ItemsLocked)
+                                {
+                                    <button type="button" class="card p-1 px-2 ms-1 mb-btn mb-btn-gray d-inline-block" @onclick="(() => RemoveLine(l))" disabled="@(!HasTrans)">Remove</button>
+                                }
+                            </td>
                         </tr>
                     }
                     @if (!V.Lines.Any())
                     {
-                        <tr><td colspan="7" class="text-center text-secondary">No items added.</td></tr>
+                        <tr><td colspan="6" class="text-center text-secondary">No items added.</td></tr>
                     }
                 </tbody>
+                @if (V.Lines.Any())
+                {
+                    <tfoot>
+                        <tr class="fw-bold">
+                            <td colspan="4" class="text-end">Total Amount</td>
+                            <td class="text-end">@($"{TotalAmount:N2}")</td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
+                }
             </table>
             </div>
 
@@ -195,7 +186,7 @@
     </EditForm>
 
     <TelerikDialog Class="inv-nested-window" @bind-Visible="@showPostConfirm" Title="Post Receiving" Width="400px">
-        <DialogContent>Post this receiving? The received quantities will be added to stock and the items will be locked.</DialogContent>
+        <DialogContent>Post this receiving (@V.Lines.Count items, total @($"{TotalAmount:N2}"))? The received quantities will be added to stock and the items will be locked.</DialogContent>
         <DialogButtons>
             <TelerikButton ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@ConfirmPost">Post</TelerikButton>
             <TelerikButton OnClick="@(() => showPostConfirm = false)">Cancel</TelerikButton>
@@ -227,6 +218,78 @@
             </CascadingValue>
         </WindowContent>
     </TelerikWindow>
+    <TelerikWindow Class="inv-nested-window" Visible="@showLine" VisibleChanged="@((bool b) => showLine = b)" Modal="true" Draggable="true" Width="560px" MaxWidth="96vw">
+        <WindowTitle>@(lineReadOnly ? "Item Details" : editing == null ? "Add Item" : "Edit Item")</WindowTitle>
+        <WindowActions>
+            <WindowAction Name="Close" />
+        </WindowActions>
+        <WindowContent>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label small text-muted mb-1">Item</label>
+                    <div class="d-flex gap-2">
+                        <TelerikTextBox @bind-Value="@ItemText" Enabled="false" Placeholder="Select an item..." Class="flex-grow-1" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                        <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" OnClick="@(() => showItemLookup = true)" Enabled="@(!lineReadOnly)">Browse</TelerikButton>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-1">Qty</label>
+                    <TelerikNumericTextBox @bind-Value="@NewQty" Enabled="@(!lineReadOnly)" Format="N2" Min="0m" Class="text-end" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-1">UOM</label>
+                    <TelerikTextBox @bind-Value="@UomDisplay" Enabled="false" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-1">Unit Price</label>
+                    <TelerikNumericTextBox @bind-Value="@V.NewLine.up" Enabled="@(!lineReadOnly)" Format="N2" Min="0m" Class="text-end" />
+                </div>
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-1">Amount</label>
+                    <TelerikTextBox @bind-Value="@AmountText" Enabled="false" Class="text-end" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                </div>
+                <div class="col-12">
+                    <button type="button" class="inv-more-toggle" @onclick="@(() => showOther = !showOther)">
+                        <span class="inv-more-caret">@(showOther ? "\u25BE" : "\u25B8")</span>
+                        <span>@(showOther ? "Hide other details" : "Show other details")</span>
+                        <span class="inv-more-hint">Expiration, Lic Number, Serial No, Tag Number</span>
+                    </button>
+                </div>
+                @if (showOther)
+                {
+                <div class="col-12">
+                    <label class="form-label small text-muted mb-1">Expiration</label>
+                    <TelerikDatePicker @bind-Value="@V.NewLine.Expiration" Enabled="@(!lineReadOnly)" Format="MM/dd/yyyy" />
+                </div>
+                @if (V.NewLine.qtyRcvd == 1)
+                {
+                    <div class="col-12">
+                        <label class="form-label small text-muted mb-1">Lic Number</label>
+                        <TelerikTextBox @bind-Value="@V.NewLine.LicNo" Enabled="@(!lineReadOnly)" MaxLength="30" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small text-muted mb-1">Serial No</label>
+                        <TelerikTextBox @bind-Value="@V.NewLine.SerialNo" Enabled="@(!lineReadOnly)" MaxLength="30" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small text-muted mb-1">Tag Number</label>
+                        <TelerikTextBox @bind-Value="@V.NewLine.TagNo" Enabled="@(!lineReadOnly)" MaxLength="30" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                    </div>
+                }
+                }
+                @if (!string.IsNullOrWhiteSpace(V.LineErrorMsg)) { <div class="col-12 txt-red small">@V.LineErrorMsg</div> }
+                <div class="col-12 d-flex justify-content-end gap-2 pt-2 border-top">
+                    @if (!lineReadOnly)
+                    {
+                        <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@AddLine">@(editing == null ? "Add" : "Update")</TelerikButton>
+                    }
+                    <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" OnClick="@CloseLine">@(lineReadOnly ? "Close" : "Cancel")</TelerikButton>
+                </div>
+            </div>
+        </WindowContent>
+    </TelerikWindow>
+
+    <_InvItemLookup @bind-Visible="showItemLookup" Pisdb="@V.Pisdb" Conn="@V.Conn" OnSelected="@ItemSelected" />
 </div>
 
 @code {
@@ -248,50 +311,52 @@
     bool IsReadOnly => IsLocked || IsVoid;
     bool showVoidConfirm;
     bool headerOpen = true;
+    bool HasTrans => V.Hdr.TransNo != null;
+    decimal TotalAmount => V.Lines.Sum(l => (l.qtyRcvd ?? 0) * (l.up ?? 0));
+    string UomDisplay { get => V.UomText(V.NewLine.InvItemId, V.NewLine.qtyRcvd); set { } }
+    string AmountText { get => $"{V.NewLine.qtyRcvd.GetValueOrDefault() * V.NewLine.up.GetValueOrDefault():N2}"; set { } }
     string TransNoText { get => V.Hdr.TransNo?.ToString() ?? string.Empty; set { } }
 
-    int? SupplierId
+    string SupplierText { get => SupplierDisplay ?? string.Empty; set { } }
+
+    bool showItemLookup;
+    string ItemText { get => V.Items.FirstOrDefault(x => x.Id == V.NewLine.InvItemId)?.itemname ?? string.Empty; set { } }
+
+    private async Task LoadLineItems()
     {
-        get => V.Hdr.InvSupplierId;
-        set
-        {
-            V.Hdr.InvSupplierId = value;
-            _ = LoadPicked(value);
-        }
+        var missing = V.Lines.Select(l => l.InvItemId).Where(i => i != null && V.Items.All(x => x.Id != i)).Select(i => i!.Value).Distinct().ToList();
+        if (missing.Count > 0) V.Items.AddRange(await _items._02ByIds(missing, V.Pisdb, V.Conn));
     }
 
-    private async Task LoadPicked(int? id)
+    private void ItemSelected(InvitemsModel i)
     {
-        if (id == null || id == 0) { picked = null; return; }
-        if (picked?.Id == id) return;
-        picked = await _sup._02ById(id, V.Pisdb, V.Conn);
-        await InvokeAsync(StateHasChanged);
+        if (V.Items.All(x => x.Id != i.Id)) V.Items.Add(i);
+        V.NewLine.InvItemId = i.Id;
+        V.LineErrorMsg = string.Empty;
     }
-    string? SupplierDisplay => picked?.Id == V.Hdr.InvSupplierId && picked != null ? picked.Name : V.Hdr.SupplierName;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadLineItems();
+        if (V.Hdr.InvSupplierId is > 0) picked = await _sup._02ById(V.Hdr.InvSupplierId, V.Pisdb, V.Conn);
+    }
+
+    string? SupplierDisplay => picked != null && picked.Id == V.Hdr.InvSupplierId ? picked.Name : V.Hdr.SupplierName;
     InvsupplierModel? picked;
-    TelerikComboBox<InvsupplierModel, int?>? combo;
     V2424Model addV = new();
 
-    private async Task ReadSuppliers(ComboBoxReadEventArgs args)
+    private void ClearSupplier()
     {
-        var f = args.Request.Filters.OfType<Telerik.DataSource.FilterDescriptor>().FirstOrDefault();
-        var term = f?.Value?.ToString() ?? string.Empty;
-        var list = await _sup._02Search(term, 20, V.Pisdb, V.Conn);
-        if (picked != null && picked.Id == V.Hdr.InvSupplierId && list.All(x => x.Id != picked.Id)) list.Add(picked);
-        args.Data = list;
+        picked = null;
+        V.Hdr.InvSupplierId = null;
+        V.Hdr.SupplierName = null;
     }
-
-    private async Task<InvsupplierModel> MapSupplier(int? id)
-        => (id.HasValue ? await _sup._02ById(id, V.Pisdb, V.Conn) : null) ?? new InvsupplierModel();
-
 
     private async Task SupplierSelected(InvsupplierModel s)
     {
         picked = s;
         V.Hdr.InvSupplierId = s.Id;
         V.SupplierErrorMsg = string.Empty;
-        await Task.Yield();
-        combo?.Rebind();
     }
 
     private void OpenLookup() => showLookup = true;
@@ -316,27 +381,111 @@
         set
         {
             V.NewLine.qtyRcvd = value;
-            if (value != 1) { V.NewLine.SerialNo = string.Empty; V.NewLine.TagNo = string.Empty; }
+            if (value != 1) { V.NewLine.SerialNo = string.Empty; V.NewLine.TagNo = string.Empty; V.NewLine.LicNo = string.Empty; }
         }
     }
 
-    private void AddLine()
-    {
-        V.LineErrorMsg = string.Empty;
-        if (V.NewLine.InvItemId == null) { V.LineErrorMsg = "Select an item."; return; }
-        if ((V.NewLine.qtyRcvd ?? 0) <= 0) { V.LineErrorMsg = "Quantity must be greater than zero."; return; }
-        if ((!string.IsNullOrWhiteSpace(V.NewLine.SerialNo) || !string.IsNullOrWhiteSpace(V.NewLine.TagNo)) && V.NewLine.qtyRcvd != 1) { V.LineErrorMsg = "Serial No and Tag No can only be entered when the quantity is 1."; return; }
+    bool showLine;
+    bool showOther;
+    bool lineReadOnly;
+    InvreceivingdtlModel? editing;
 
-        V.Lines.Add(new InvreceivingdtlModel
+    private void OpenAdd()
+    {
+        editing = null;
+        lineReadOnly = false;
+        showOther = false;
+        V.LineErrorMsg = string.Empty;
+        V.NewLine = new InvreceivingdtlModel { qtyRcvd = 1, up = 0 };
+        showLine = true;
+    }
+
+    private void OpenLine(InvreceivingdtlModel l)
+    {
+        editing = l;
+        lineReadOnly = ItemsLocked;
+        showOther = false;
+        V.LineErrorMsg = string.Empty;
+        V.NewLine = new InvreceivingdtlModel
         {
-            InvItemId = V.NewLine.InvItemId, qtyRcvd = V.NewLine.qtyRcvd, up = V.NewLine.up ?? 0,
-            QtyReserved = 0, QtyIssued = 0, LocationId = 0, status = "", Expiration = V.NewLine.Expiration,
-            SerialNo = V.NewLine.SerialNo?.Trim() ?? "", LicNo = "", TagNo = V.NewLine.TagNo?.Trim() ?? ""
-        });
+            InvItemId = l.InvItemId, qtyRcvd = l.qtyRcvd, up = l.up, Expiration = l.Expiration,
+            SerialNo = l.SerialNo, LicNo = l.LicNo, TagNo = l.TagNo
+        };
+        showLine = true;
+    }
+
+    private void CloseLine()
+    {
+        showLine = false;
+        editing = null;
+        V.LineErrorMsg = string.Empty;
         V.NewLine = new InvreceivingdtlModel { qtyRcvd = 1, up = 0 };
     }
 
-    private void RemoveLine(InvreceivingdtlModel l) => V.Lines.Remove(l);
+    private async Task AddLine()
+    {
+        V.LineErrorMsg = string.Empty;
+        if (!HasTrans || ItemsLocked) return;
+        if (V.NewLine.InvItemId == null) { V.LineErrorMsg = "Select an item."; return; }
+        if ((V.NewLine.qtyRcvd ?? 0) <= 0) { V.LineErrorMsg = "Quantity must be greater than zero."; return; }
+        if ((!string.IsNullOrWhiteSpace(V.NewLine.SerialNo) || !string.IsNullOrWhiteSpace(V.NewLine.TagNo) || !string.IsNullOrWhiteSpace(V.NewLine.LicNo)) && V.NewLine.qtyRcvd != 1) { V.LineErrorMsg = "Lic Number, Serial No and Tag Number can only be entered when the quantity is 1."; return; }
+
+        if (editing != null)
+        {
+            try
+            {
+                await _dtl._03(editing.Id, new InvreceivingdtlModel
+                {
+                    ReceivingHdrId = editing.ReceivingHdrId, InvItemId = V.NewLine.InvItemId, qtyRcvd = V.NewLine.qtyRcvd, up = V.NewLine.up ?? 0,
+                    QtyReserved = editing.QtyReserved, QtyIssued = editing.QtyIssued, LocationId = editing.LocationId, status = editing.status, Expiration = V.NewLine.Expiration,
+                    SerialNo = V.NewLine.SerialNo?.Trim() ?? "", LicNo = V.NewLine.LicNo?.Trim() ?? "", TagNo = V.NewLine.TagNo?.Trim() ?? ""
+                }, V.Pisdb, V.Conn);
+                V.Lines = await _dtl._02ByParent(V.Hdr.Id, V.Pisdb, V.Conn);
+                await LoadLineItems();
+                CloseLine();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex);
+                NotificationRef?.Show("Unable to update item.", ThemeConstants.Notification.ThemeColor.Error);
+            }
+            return;
+        }
+
+        try
+        {
+            await _dtl._01(new InvreceivingdtlModel
+            {
+                ReceivingHdrId = V.Hdr.Id, InvItemId = V.NewLine.InvItemId, qtyRcvd = V.NewLine.qtyRcvd, up = V.NewLine.up ?? 0,
+                QtyReserved = 0, QtyIssued = 0, LocationId = 0, status = "", Expiration = V.NewLine.Expiration,
+                SerialNo = V.NewLine.SerialNo?.Trim() ?? "", LicNo = V.NewLine.LicNo?.Trim() ?? "", TagNo = V.NewLine.TagNo?.Trim() ?? ""
+            }, V.Pisdb, V.Conn);
+            V.Lines = await _dtl._02ByParent(V.Hdr.Id, V.Pisdb, V.Conn);
+            await LoadLineItems();
+            CloseLine();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to add item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private async Task RemoveLine(InvreceivingdtlModel l)
+    {
+        if (!HasTrans || ItemsLocked) return;
+        try
+        {
+            await _dtl._04(l.Id, V.Pisdb, V.Conn);
+            V.Lines = await _dtl._02ByParent(V.Hdr.Id, V.Pisdb, V.Conn);
+            await LoadLineItems();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to remove item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
 
     private Task SaveRecord() => SaveCore(false);
 
@@ -392,8 +541,7 @@
         V.SupplierErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
         if (V.Hdr.InvSupplierId == null || V.Hdr.InvSupplierId == 0) V.SupplierErrorMsg = "Supplier is required.";
         if (V.Hdr.DocDate == null) V.DateErrorMsg = "Doc date is required.";
-        if (!V.Lines.Any()) V.LineErrorMsg = "Add at least one item.";
-        if (!string.IsNullOrWhiteSpace(V.SupplierErrorMsg) || !string.IsNullOrWhiteSpace(V.DateErrorMsg) || !string.IsNullOrWhiteSpace(V.LineErrorMsg)) return;
+        if (!string.IsNullOrWhiteSpace(V.SupplierErrorMsg) || !string.IsNullOrWhiteSpace(V.DateErrorMsg)) return;
 
         var h = V.Hdr;
         h.PoNo = h.PoNo?.Trim() ?? ""; h.DrNo = h.DrNo?.Trim() ?? ""; h.RefNo = h.RefNo?.Trim() ?? ""; h.PayTerms = h.PayTerms?.Trim() ?? "";
@@ -402,32 +550,29 @@
         saving = true;
         try
         {
-            int? id;
-            if (V.IsEdit)
+            var dup = await _hdr._02DuplicateDr(h.InvSupplierId, h.DrNo, V.IsEdit ? h.Id : null, V.Pisdb, V.Conn);
+            if (dup != null) NotificationRef?.Show($"DR No {h.DrNo} was already used for this supplier in receiving no. {dup}.", ThemeConstants.Notification.ThemeColor.Warning);
+
+            if (!V.IsEdit)
             {
-                await _hdr._03(h.Id, h, V.Pisdb, V.Conn);
-                id = h.Id;
-                if (!ItemsLocked)
-                    foreach (var old in await _dtl._02ByParent(id, V.Pisdb, V.Conn)) await _dtl._04(old.Id, V.Pisdb, V.Conn);
-            }
-            else
-            {
-                id = (await _hdr._01(h, V.Pisdb, V.Conn))?.Id;
+                var created = await _hdr._01(h, V.Pisdb, V.Conn);
+                if (created == null) { NotificationRef?.Show("Unable to save receiving.", ThemeConstants.Notification.ThemeColor.Error); return; }
+                created.SupplierName = SupplierDisplay;
+                V.Hdr = created;
+                V.IsEdit = true;
+                V.ModalCaption = "Edit Receiving";
+                V.Lines = new();
+                V.Action = "LoadItems";
+                NotificationRef?.Show($"Receiving no. {created.TransNo} saved. You can now add items.", ThemeConstants.Notification.ThemeColor.Success);
+                await ChildAction.InvokeAsync();
+                return;
             }
 
-            if (!ItemsLocked)
-                foreach (var l in V.Lines)
-                {
-                    l.Id = null;
-                    l.ReceivingHdrId = id;
-                    await _dtl._01(l, V.Pisdb, V.Conn);
-                }
-
-            if (!V.IsEdit) h.TransNo = (await _hdr._02ById(id, V.Pisdb, V.Conn))?.TransNo;
+            await _hdr._03(h.Id, h, V.Pisdb, V.Conn);
 
             if (post)
             {
-                var r = await _hdr._05Post(id, Uc.UserId, V.Pisdb, V.Conn);
+                var r = await _hdr._05Post(h.Id, Uc.UserId, V.Pisdb, V.Conn);
                 NotificationRef?.Show(r.Ok ? r.Msg : "Saved, but not posted: " + r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
             }
             else NotificationRef?.Show($"Receiving no. {h.TransNo} saved successfully.", ThemeConstants.Notification.ThemeColor.Success);

@@ -1,0 +1,143 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRMvc.Applications.PisModules.Vars
+@using HRMvc.Applications.PisModules.Views.Blazor._2428
+@using HRMvc.Applications._00GeneralComponents
+
+@inject IInvrequesthdrDataAccess _hdr
+@inject IInvitemsDataAccess _items
+@inject IInvuomDataAccess _uom
+@inject IRdepartmentDataAccess _dept
+@inject IRdivisionDataAccess _div
+@inject IRsectionDataAccess _sec
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
+@inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
+
+<TelerikRootComponent>
+    <div class="position-relative">
+
+        <TelerikNotification @ref="@NotificationRef"
+                             HorizontalPosition="@NotificationHorizontalPosition.Right"
+                             VerticalPosition="@NotificationVerticalPosition.Top"
+                             AnimationType="@AnimationType.SlideLeft" />
+
+        <TelerikLoaderContainer Visible="@v.IsLoading"
+                                LoaderType="@LoaderType.ConvergingSpinner" />
+
+        <CascadingValue Value="@Uc">
+            <CascadingValue Value="@v">
+                <CascadingValue Value="@NotificationRef">
+                <CascadingValue Value="@rv">
+                    <_00BT_FullW HdrCaption="Item Request">
+                        <Details>
+
+                            <_02BTRep Rv="rv" ChildAction="ChildAction" />
+
+                            @if (v.ShowEntryModal == true)
+                            {
+                                <TelerikWindow Visible="@v.ShowEntryModal" VisibleChanged="@((bool b) => v.ShowEntryModal = b)"
+                                                Modal="true" Draggable="true" Width="1150px" MaxWidth="96vw">
+                                    <WindowTitle>@v.ModalCaption</WindowTitle>
+                                    <WindowActions>
+                                        <WindowAction Name="Close" />
+                                    </WindowActions>
+                                    <WindowContent>
+                                        <CascadingValue Value="@Uc">
+                                        <CascadingValue Value="@v">
+                                        <CascadingValue Value="@NotificationRef">
+                                            <_2428_InvRequestEntry ChildAction="ChildAction" />
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                    </WindowContent>
+                                </TelerikWindow>
+                            }
+
+                            <_2428_InvRequestList ChildAction="ChildAction" />
+
+                        </Details>
+                    </_00BT_FullW>
+                </CascadingValue>
+                </CascadingValue>
+            </CascadingValue>
+        </CascadingValue>
+    </div>
+</TelerikRootComponent>
+
+@code {
+    [Parameter]
+    public UserClaimsModel Uc { get; set; } = new();
+
+    V2428Model v = new();
+    HRMvc.Applications.Vars.V00_RepVars rv = new();
+
+    private TelerikNotification? NotificationRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            if (Uc?.Conn == null || Uc.OpisDb == null)
+            {
+                NotificationRef?.Show("Something went wrong. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            v.Pisdb     = Uc.OpisDb;
+            v.PisSchema = Uc.SchemaUserPis;
+            v.Conn      = Uc.Conn;
+
+            v.Items = new();
+            v.Approvers = await _hdr._02Selectable(Uc.UserId, v.Pisdb, v.PisSchema, v.Conn);
+            v.Uoms  = await _uom._02(v.Pisdb, v.Conn);
+            v.Divs  = (await _div._02(v.PisSchema, v.Conn))?.Where(x => x != null).Select(x => x!).OrderBy(x => x.Name).ToList() ?? new();
+            v.Depts = (await _dept._02(v.PisSchema, v.Conn))?.Where(x => x != null).Select(x => x!).OrderBy(x => x.Name).ToList() ?? new();
+            v.Secs  = (await _sec._02(v.PisSchema, v.Conn))?.Where(x => x != null).Select(x => x!).OrderBy(x => x.Name).ToList() ?? new();
+
+            rv.MCaption = "Item Request";
+            rv.RefreshToken = 24280000;
+            rv.ReportParams = new() { ["CoName"] = "-", ["CoAddress"] = "-", ["ReportTitle"] = "", ["RunDate"] = DateTime.Now };
+            await LoadCompanyInfo();
+
+            await LoadHdrs();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to load request records.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            v.IsLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadCompanyInfo()
+    {
+        try
+        {
+            var o = await _coinfo._02(Uc.OpisDb, Uc.Conn);
+            var r = await _rcoinfo._02(Uc.SchemaUserPis, Uc.Conn);
+            rv.ReportParams["CoName"]    = Pick(o?.CoName, r?.CoName) ?? "";
+            rv.ReportParams["CoAddress"] = Pick(o?.CoAdd, JoinAddress(o?.Add1, o?.Add2), JoinAddress(r?.Add1, r?.Add2)) ?? "";
+        }
+        catch (Exception ex) { Console.WriteLine(ex); }
+    }
+
+    static string? Pick(params string?[] values) => values.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
+    static string? JoinAddress(string? a, string? b) => string.Join(" ", new[] { a, b }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim()));
+
+    private async Task LoadHdrs() => v.Hdrs = (await _hdr._02(v.Pisdb, v.PisSchema, v.Conn)).OrderByDescending(x => x.TransNo).ToList();
+
+    private async Task ChildAction()
+    {
+        if (v.Action == "LoadItems") await LoadHdrs();
+
+        v.Action = string.Empty;
+        StateHasChanged();
+    }
+}

@@ -12,6 +12,7 @@
              Data="@V.InvSuppliers"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
+             OnRowDoubleClick="@OnRowDoubleClick"
              Pageable="true"
              @bind-PageSize="@PageSize"
              Sortable="true"
@@ -126,6 +127,11 @@
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
+    }
+
+    private async Task OnRowDoubleClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvsupplierModel rec) await EditEntry(rec);
     }
 
     private async Task EditEntry(InvsupplierModel item)

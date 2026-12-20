@@ -1,0 +1,143 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@implements IDisposable
+
+@inject IInvrequesthdrDataAccess _hdr
+@inject IInvrequestdtlDataAccess _dtl
+@inject HRMvc.StartupConfig.Library.ObligationCounter _obligation
+
+<TelerikNotification @ref="@NotificationRef"
+                     HorizontalPosition="@NotificationHorizontalPosition.Right"
+                     VerticalPosition="@NotificationVerticalPosition.Top"
+                     AnimationType="@AnimationType.SlideLeft" />
+
+<div class="card b-green">
+    <div class="card-header txt-fcolor1 small p-2 bg mb-a-blue text-dark">Item Request Approval</div>
+    @if (rows.Count == 0)
+    {
+        <div class="card-body text-center p-1 text-danger small text-opacity-75"><div>No Pending Request</div></div>
+    }
+    else
+    {
+        <div class="card-body p-2">
+            <table class="table table-sm mb-0">
+                <thead>
+                    <tr>
+                        <th class="text-end">Request No</th>
+                        <th>Date</th>
+                        <th>Requested By</th>
+                        <th>For</th>
+                        <th>Items</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in rows)
+                    {
+                        <tr>
+                            <td class="text-end">@r.TransNo</td>
+                            <td>@r.DocDate?.ToString("MM/dd/yyyy")</td>
+                            <td>@r.RequestedByName</td>
+                            <td>@r.IssuedTo</td>
+                            <td>@(lines.TryGetValue(r.Id ?? 0, out var t) ? t : "")</td>
+                            <td class="text-end text-nowrap">
+                                <button type="button" class="card p-1 px-2 mb-btn mb-btn-blue d-inline-block" disabled="@busy" @onclick="(() => Approve(r))">Approve</button>
+                                <button type="button" class="card p-1 px-2 mb-btn mb-btn-gray d-inline-block" disabled="@busy" @onclick="(() => AskReject(r))">Reject</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<TelerikDialog @bind-Visible="@showReject" Title="Reject Request" Width="420px">
+    <DialogContent>
+        <label class="form-label small text-muted mb-1">Reason for rejection</label>
+        <TelerikTextBox @bind-Value="@rejectReason" MaxLength="255" />
+    </DialogContent>
+    <DialogButtons>
+        <TelerikButton ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@ConfirmReject">Reject</TelerikButton>
+        <TelerikButton OnClick="@(() => showReject = false)">Cancel</TelerikButton>
+    </DialogButtons>
+</TelerikDialog>
+
+@code {
+    [Parameter] public UserClaimsModel? Uc { get; set; }
+
+    TelerikNotification? NotificationRef;
+    List<InvrequesthdrModel> rows = new();
+    Dictionary<int, string> lines = new();
+    bool busy;
+    bool showReject;
+    string rejectReason = string.Empty;
+    InvrequesthdrModel? rejecting;
+
+    bool HasInv => Uc != null && !string.IsNullOrWhiteSpace(Uc.OpisDb);
+
+    protected override async Task OnParametersSetAsync() => await Load();
+
+    protected override void OnInitialized() => _obligation.Changed += CountChanged;
+
+    Task CountChanged() => InvokeAsync(async () =>
+    {
+        if (_obligation.Current.ItemRequest != rows.Count) { await Load(); StateHasChanged(); }
+    });
+
+    public void Dispose() => _obligation.Changed -= CountChanged;
+
+    async Task Load()
+    {
+        rows = new();
+        lines = new();
+        if (!HasInv) return;
+        try
+        {
+            rows = await _hdr._02ForApproval(Uc!.UserId, Uc.OpisDb, Uc.SchemaUserPis, Uc.Conn);
+            foreach (var r in rows)
+            {
+                var l = await _dtl._02ByParent(r.Id, Uc.OpisDb, Uc.Conn);
+                lines[r.Id ?? 0] = string.Join(", ", l.Select(x => $"{x.ItemName?.Trim()} x {x.Qty:N2}"));
+            }
+        }
+        catch (Exception ex) { Console.Error.WriteLine($"12/102 item request approval failed: {ex.Message}"); }
+    }
+
+    async Task Approve(InvrequesthdrModel r) => await Run(() => _hdr._06Approve(r.Id, Uc!.UserId, Uc.OpisDb, Uc.SchemaUserPis, Uc.Conn));
+
+    void AskReject(InvrequesthdrModel r)
+    {
+        rejecting = r;
+        rejectReason = string.Empty;
+        showReject = true;
+    }
+
+    async Task ConfirmReject()
+    {
+        if (rejecting == null) return;
+        if (string.IsNullOrWhiteSpace(rejectReason)) { NotificationRef?.Show("Enter the reason for rejection.", ThemeConstants.Notification.ThemeColor.Error); return; }
+        showReject = false;
+        var r = rejecting;
+        await Run(() => _hdr._07Reject(r.Id, Uc!.UserId, rejectReason, Uc.OpisDb, Uc.SchemaUserPis, Uc.Conn));
+    }
+
+    async Task Run(Func<Task<(bool Ok, string Msg)>> act)
+    {
+        busy = true;
+        try
+        {
+            var res = await act();
+            NotificationRef?.Show(res.Msg, res.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            await Load();
+            await _obligation.Refresh(Uc!);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            NotificationRef?.Show("Unable to complete the action.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally { busy = false; }
+    }
+}

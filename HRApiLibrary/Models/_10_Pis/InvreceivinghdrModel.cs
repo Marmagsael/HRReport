@@ -22,5 +22,7 @@ namespace HRApiLibrary.Models._10_Pis
         public DateTime? VoidDate { get; set; }
         public int? VoidBy { get; set; }
         public string? VoidByName { get; set; }
+        public int? LineCount { get; set; }
+        public decimal? TotalAmount { get; set; }
     }
 }

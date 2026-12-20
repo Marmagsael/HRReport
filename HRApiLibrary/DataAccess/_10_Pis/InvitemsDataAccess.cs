@@ -29,6 +29,22 @@ public class InvitemsDataAccess : IInvitemsDataAccess
         return data ?? new List<InvitemsModel>();
     }
 
+    public async Task<(List<InvitemsModel> Rows, int Total)> _02Page(string? term, int skip, int take, string? schema, string? conn)
+    {
+        string? where = "(@Term = '' or itemcode like concat('%', @Term, '%') or itemname like concat('%', @Term, '%'))";
+        var p = new { Term = term?.Trim() ?? "" };
+        var rows = await _sql.FetchData<InvitemsModel, dynamic>($"select * from {schema}.InvItems where {where} order by itemname limit {skip}, {take}", p, conn);
+        var cnt = await _sql.FetchData<int, dynamic>($"select count(*) from {schema}.InvItems where {where}", p, conn);
+        return (rows ?? new List<InvitemsModel>(), cnt?.FirstOrDefault() ?? 0);
+    }
+
+    public async Task<List<InvitemsModel>> _02ByIds(List<int> ids, string? schema, string? conn)
+    {
+        if (ids == null || ids.Count == 0) return new List<InvitemsModel>();
+        var data = await _sql.FetchData<InvitemsModel, dynamic>($"select * from {schema}.InvItems where Id in @Ids", new { Ids = ids }, conn);
+        return data ?? new List<InvitemsModel>();
+    }
+
     public async Task<InvitemsModel?> _02ById(int? id, string? schema, string? conn)
     {
         string? sql = $@"select * from {schema}.InvItems where Id = @Id";
@@ -55,6 +71,8 @@ public interface IInvitemsDataAccess
 {
     Task<InvitemsModel?> _01(InvitemsModel m, string? schema, string? conn);
     Task<List<InvitemsModel>> _02(string? schema, string? conn);
+    Task<(List<InvitemsModel> Rows, int Total)> _02Page(string? term, int skip, int take, string? schema, string? conn);
+    Task<List<InvitemsModel>> _02ByIds(List<int> ids, string? schema, string? conn);
     Task<InvitemsModel?> _02ById(int? id, string? schema, string? conn);
     Task<InvitemsModel?> _03(int? id, InvitemsModel m, string? schema, string? conn);
     Task _04(int? id, string? schema, string? conn);

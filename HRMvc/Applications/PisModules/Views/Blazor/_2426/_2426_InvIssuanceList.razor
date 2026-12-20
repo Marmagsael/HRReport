@@ -1,0 +1,162 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvissuancehdrDataAccess _hdr
+@inject IInvissuancedtlDataAccess _dtl
+
+<TelerikGrid TItem="InvissuancehdrModel"
+             Data="@V.Hdrs"
+             SelectionMode="@GridSelectionMode.Single"
+             Navigable="true"
+             OnRowDoubleClick="@OnRowDoubleClick"
+             Pageable="true"
+             @bind-PageSize="@PageSize"
+             Sortable="true"
+             FilterMode="@GridFilterMode.FilterMenu"
+             Height="calc(100vh - 90px)">
+
+    <GridSettings>
+        <GridPagerSettings PageSizes="@PageSizes" />
+    </GridSettings>
+
+    <GridToolBarTemplate>
+        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
+            New Issuance
+        </button>
+    </GridToolBarTemplate>
+
+    <GridColumns>
+        <GridColumn Field="@nameof(InvissuancehdrModel.TransNo)" Title="Trans No" Width="100px" TextAlign="@ColumnTextAlign.Right" />
+        <GridColumn Field="@nameof(InvissuancehdrModel.DocDate)" Title="Doc Date" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+        <GridColumn Field="@nameof(InvissuancehdrModel.RequestTransNo)" Title="Request No" Width="110px" TextAlign="@ColumnTextAlign.Right" />
+        <GridColumn Title="Issued To" Width="360px">
+            <Template Context="c">@IssuedTo((InvissuancehdrModel)c)</Template>
+        </GridColumn>
+        <GridColumn Field="@nameof(InvissuancehdrModel.Status)" Title="Status" Width="100px" />
+        <GridColumn Field="@nameof(InvissuancehdrModel.PostedDate)" Title="Posted Date" Width="150px" DisplayFormat="{0:MM/dd/yyyy hh:mm tt}" />
+        <GridColumn Field="@nameof(InvissuancehdrModel.PostedByName)" Title="Posted By" Width="130px" />
+
+        <GridCommandColumn Title="Action" Width="300px" HeaderClass="text-center">
+            <Template Context="item">
+                @{ var rec = (InvissuancehdrModel)item; }
+                <div class="d-flex justify-content-center gap-2">
+                    @if (IsNew(rec))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => PostEntry(rec))">Post</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">Edit</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => VoidEntry(rec))">Void</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => DeleteEntry(rec))">Delete</button>
+                    }
+                    else if (Is(rec, "Posted"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => UnpostEntry(rec))">Unpost</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => VoidEntry(rec))">Void</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                </div>
+            </Template>
+        </GridCommandColumn>
+    </GridColumns>
+
+    <NoDataTemplate>
+        <div class="text-center text-secondary p-4">No records found.</div>
+    </NoDataTemplate>
+
+</TelerikGrid>
+
+@code {
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public V2426Model V { get; set; } = new();
+    [CascadingParameter] public DialogFactory? Dialogs { get; set; }
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    private int PageSize { get; set; } = 25;
+    private List<int?> PageSizes = new() { 25, 50, 75, 100, null };
+
+    private static string IssuedTo(InvissuancehdrModel r)
+        => string.Join(" / ", new[] { r.ClName?.Trim(), r.DivName?.Trim(), r.DeptName?.Trim(), r.SecName?.Trim(), r.EmpName?.Trim() }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    private static bool Is(InvissuancehdrModel r, string st) => string.Equals(r.Status?.Trim(), st, StringComparison.OrdinalIgnoreCase);
+    private static bool IsNew(InvissuancehdrModel r) => string.IsNullOrWhiteSpace(r.Status) || Is(r, "New");
+
+    private async Task PostEntry(InvissuancehdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Post issuance no. {item.TransNo}? The issued quantities will be deducted from stock and the items will be locked.", "Confirm Post")) return;
+        await Run(() => _hdr._05Post(item.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to post issuance.");
+    }
+
+    private async Task UnpostEntry(InvissuancehdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Unpost issuance no. {item.TransNo}? The issued quantities will be returned to stock.", "Confirm Unpost")) return;
+        await Run(() => _hdr._06Unpost(item.Id, V.Pisdb, V.Conn), "Unable to unpost issuance.");
+    }
+
+    private async Task VoidEntry(InvissuancehdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Void issuance no. {item.TransNo}? {(Is(item, "Posted") ? "The issued quantities will be returned to stock. " : "")}This cannot be undone.", "Confirm Void")) return;
+        await Run(() => _hdr._07Void(item.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to void issuance.");
+    }
+
+    private async Task DeleteEntry(InvissuancehdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete issuance no. {item.TransNo}?", "Confirm Issuance Deletion")) return;
+        await Run(() => _hdr._04Delete(item.Id, V.Pisdb, V.Conn), "Unable to delete issuance.");
+    }
+
+    private async Task Run(Func<Task<(bool Ok, string Msg)>> act, string failMsg)
+    {
+        try
+        {
+            var r = await act();
+            NotificationRef?.Show(r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            if (r.Ok) V.Action = "LoadItems";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show(failMsg, ThemeConstants.Notification.ThemeColor.Error);
+        }
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task NewEntry()
+    {
+        V.ModalCaption = "New Issuance";
+        V.IsEdit = false;
+        V.Hdr = new InvissuancehdrModel { DocType = "I", TransNo = null, DocDate = DateTime.Today, Remarks = "", Status = "New" };
+        V.Lines = new();
+        V.TargetErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task OnRowDoubleClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvissuancehdrModel rec) await EditEntry(rec);
+    }
+
+    private async Task EditEntry(InvissuancehdrModel item)
+    {
+        V.ModalCaption = "Edit Issuance";
+        V.IsEdit = true;
+        V.Hdr = new InvissuancehdrModel
+        {
+            Id = item.Id, DocType = item.DocType, TransNo = item.TransNo, RequestHdrId = item.RequestHdrId, RequestTransNo = item.RequestTransNo, DocDate = item.DocDate, ClNumber = string.IsNullOrWhiteSpace(item.ClNumber) ? null : item.ClNumber.Trim(),
+            DivId = item.DivId is > 0 ? item.DivId : null, DeptId = item.DeptId is > 0 ? item.DeptId : null, SecId = item.SecId is > 0 ? item.SecId : null,
+            EmpNumber = string.IsNullOrWhiteSpace(item.EmpNumber) ? null : item.EmpNumber.Trim(), Remarks = item.Remarks?.Trim(),
+            Status = item.Status?.Trim(), UserId = item.UserId, LogDate = item.LogDate,
+            PostedDate = item.PostedDate, PostedBy = item.PostedBy, PostedByName = item.PostedByName,
+            VoidDate = item.VoidDate, VoidBy = item.VoidBy, VoidByName = item.VoidByName,
+            ClName = item.ClName, DivName = item.DivName, DeptName = item.DeptName, SecName = item.SecName, EmpName = item.EmpName
+        };
+        V.Lines = await _dtl._02ByParent(item.Id, V.Pisdb, V.Conn);
+        V.TargetErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+}

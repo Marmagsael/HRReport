@@ -1,0 +1,77 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvitemsDataAccess _items
+
+<link rel="stylesheet" href="css/inv-nested-window.css" />
+<TelerikWindow Class="inv-nested-window" Visible="@Visible" VisibleChanged="@VisibleChangedInternal" Modal="true" Draggable="true" Width="700px" MaxWidth="96vw">
+    <WindowTitle>Select Item</WindowTitle>
+    <WindowActions>
+        <WindowAction Name="Close" />
+    </WindowActions>
+    <WindowContent>
+        <div class="d-flex gap-2 mb-2">
+            <TelerikTextBox @bind-Value="@term" DebounceDelay="200" OnChange="@Search" Placeholder="Search code or name..." Class="flex-grow-1" />
+            <TelerikButton OnClick="@Search" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary">Search</TelerikButton>
+        </div>
+        <TelerikGrid @ref="grid" @bind-Page="page" TItem="InvitemsModel" OnRead="@ReadRows" Pageable="true" PageSize="10" Height="400px" OnRowClick="@RowClick">
+            <GridColumns>
+                <GridColumn Field="@nameof(InvitemsModel.itemcode)" Title="Code" Width="120px" />
+                <GridColumn Field="@nameof(InvitemsModel.itemname)" Title="Item Name" />
+                <GridColumn Field="@nameof(InvitemsModel.uom)" Title="UOM" Width="80px" />
+                <GridColumn Field="@nameof(InvitemsModel.stock)" Title="On Hand" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" />
+            </GridColumns>
+            <NoDataTemplate>@(string.IsNullOrWhiteSpace(term) ? "Type a code or name, then press Search." : "No items found.")</NoDataTemplate>
+        </TelerikGrid>
+        <div class="small text-muted mt-1">Click a row to select.</div>
+    </WindowContent>
+</TelerikWindow>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string? Pisdb { get; set; }
+    [Parameter] public string? Conn { get; set; }
+    [Parameter] public EventCallback<InvitemsModel> OnSelected { get; set; }
+
+    TelerikGrid<InvitemsModel>? grid;
+    string? term = string.Empty;
+    int page = 1;
+
+    private async Task VisibleChangedInternal(bool b)
+    {
+        Visible = b;
+        if (!b) { term = string.Empty; page = 1; }
+        await VisibleChanged.InvokeAsync(b);
+    }
+
+    private async Task ReadRows(GridReadEventArgs args)
+    {
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            args.Data = new List<InvitemsModel>();
+            args.Total = 0;
+            return;
+        }
+        var pg = args.Request.Page < 1 ? 1 : args.Request.Page;
+        var res = await _items._02Page(term, (pg - 1) * args.Request.PageSize, args.Request.PageSize, Pisdb, Conn);
+        args.Data = res.Rows;
+        args.Total = res.Total;
+    }
+
+    private async Task Search()
+    {
+        page = 1;
+        grid?.Rebind();
+        await Task.CompletedTask;
+    }
+
+    private async Task RowClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvitemsModel i)
+        {
+            await OnSelected.InvokeAsync(i);
+            await VisibleChangedInternal(false);
+        }
+    }
+}

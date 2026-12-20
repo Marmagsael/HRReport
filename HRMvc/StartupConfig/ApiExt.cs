@@ -249,6 +249,13 @@ public static class ApiExt
         builder.Services.AddScoped<IInvitemsDataAccess, InvitemsDataAccess>();
         builder.Services.AddScoped<IInvitemstagsDataAccess, InvitemstagsDataAccess>();
         builder.Services.AddScoped<IInvreceivinghdrDataAccess, InvreceivinghdrDataAccess>();
+        builder.Services.AddScoped<IInvissuancehdrDataAccess, InvissuancehdrDataAccess>();
+        builder.Services.AddScoped<IInvissuancedtlDataAccess, InvissuancedtlDataAccess>();
+        builder.Services.AddScoped<IInvreturnDataAccess, InvreturnDataAccess>();
+        builder.Services.AddScoped<IInvlookupDataAccess, InvlookupDataAccess>();
+        builder.Services.AddScoped<IInvrequesthdrDataAccess, InvrequesthdrDataAccess>();
+        builder.Services.AddScoped<IInvrequestdtlDataAccess, InvrequestdtlDataAccess>();
+        builder.Services.AddScoped<IInvapproverDataAccess, InvapproverDataAccess>();
         builder.Services.AddScoped<IInvreceivingdtlDataAccess, InvreceivingdtlDataAccess>();
         builder.Services.AddScoped<IInvaccountabilityhdrDataAccess, InvaccountabilityhdrDataAccess>();
         builder.Services.AddScoped<IInvaccountabilitydtlDataAccess, InvaccountabilitydtlDataAccess>();

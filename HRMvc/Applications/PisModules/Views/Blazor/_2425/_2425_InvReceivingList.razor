@@ -8,6 +8,7 @@
              Data="@V.Hdrs"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
+             OnRowDoubleClick="@OnRowDoubleClick"
              Pageable="true"
              @bind-PageSize="@PageSize"
              Sortable="true"
@@ -33,6 +34,8 @@
         <GridColumn Field="@nameof(InvreceivinghdrModel.PoNo)" Title="PO No" Width="110px" />
         <GridColumn Field="@nameof(InvreceivinghdrModel.DrNo)" Title="DR No" Width="110px" />
         <GridColumn Field="@nameof(InvreceivinghdrModel.DelvryType)" Title="Delivery" Width="100px" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.LineCount)" Title="Items" Width="80px" TextAlign="@ColumnTextAlign.Right" />
+        <GridColumn Field="@nameof(InvreceivinghdrModel.TotalAmount)" Title="Total Amount" Width="130px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" />
         <GridColumn Field="@nameof(InvreceivinghdrModel.Status)" Title="Status" Width="100px" />
         <GridColumn Field="@nameof(InvreceivinghdrModel.PostedDate)" Title="Posted Date" Width="150px" DisplayFormat="{0:MM/dd/yyyy hh:mm tt}" />
         <GridColumn Field="@nameof(InvreceivinghdrModel.PostedByName)" Title="Posted By" Width="130px" />
@@ -84,7 +87,7 @@
 
     private async Task PostEntry(InvreceivinghdrModel item)
     {
-        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Post receiving no. {item.TransNo}? The received quantities will be added to stock and the items will be locked.", "Confirm Post")) return;
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Post receiving no. {item.TransNo} ({item.LineCount} items, total {item.TotalAmount:N2})? The received quantities will be added to stock and the items will be locked.", "Confirm Post")) return;
         await RunPost(() => _hdr._05Post(item.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to post receiving.");
     }
 
@@ -131,6 +134,11 @@
         V.SupplierErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
+    }
+
+    private async Task OnRowDoubleClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvreceivinghdrModel rec) await EditEntry(rec);
     }
 
     private async Task EditEntry(InvreceivinghdrModel item)

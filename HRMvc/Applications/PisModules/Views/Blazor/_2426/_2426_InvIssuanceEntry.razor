@@ -1,0 +1,393 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvissuancehdrDataAccess _hdr
+@inject IInvissuancedtlDataAccess _dtl
+@inject IInvrequestdtlDataAccess _req
+
+<div style="max-height:80vh; overflow:auto">
+
+    <EditForm Model="@V.Hdr" OnValidSubmit="@SaveRecord" class="h-100 d-flex flex-column">
+
+        <div class="p-2 bordered-bottom d-flex bg-lightgray flex-shrink-0">
+            @if (!IsReadOnly)
+            {
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="submit" tabindex="30" disabled="@saving">
+                    Save
+                </button>
+            }
+            @if (IsNew)
+            {
+                <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="31" disabled="@(saving || V.Hdr.TransNo == null)" @onclick="@(() => showPostConfirm = true)">
+                    Post
+                </button>
+                @if (V.IsEdit)
+                {
+                    <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="32" disabled="@saving" @onclick="@(() => showVoidConfirm = true)">
+                        Void
+                    </button>
+                }
+            }
+            else if (IsPosted)
+            {
+                <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="31" disabled="@saving" @onclick="@UnpostRecord">
+                    Unpost
+                </button>
+                <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" tabindex="32" disabled="@saving" @onclick="@(() => showVoidConfirm = true)">
+                    Void
+                </button>
+                <span class="ms-3 align-self-center text-secondary small">Posted @(V.Hdr.PostedDate?.ToString("MM/dd/yyyy hh:mm tt")) by @V.Hdr.PostedByName. Items are locked; header fields can still be edited.</span>
+            }
+            else if (IsVoid)
+            {
+                <span class="ms-1 align-self-center text-secondary small">Void @(V.Hdr.VoidDate?.ToString("MM/dd/yyyy hh:mm tt")) by @V.Hdr.VoidByName. View only.</span>
+            }
+        </div>
+
+        <link rel="stylesheet" href="css/inv-receiving.css" />
+        <link rel="stylesheet" href="css/inv-nested-window.css" />
+        <div class="px-3 pt-3 pb-1">
+
+            <div class="inv-doc-header">
+            <div class="inv-doc-title inv-doc-toggle" @onclick="@(() => headerOpen = !headerOpen)">
+                <span class="inv-doc-caret">@(headerOpen ? "\u25BE" : "\u25B8")</span> Header
+                @if (!headerOpen)
+                {
+                    <span class="inv-doc-summary">Trans No @(V.Hdr.TransNo?.ToString() ?? "-") &nbsp;|&nbsp; @(string.IsNullOrWhiteSpace(IssuedToText) ? "No recipient" : IssuedToText) &nbsp;|&nbsp; @(string.IsNullOrWhiteSpace(St) ? "New" : St)</span>
+                }
+            </div>
+            @if (headerOpen)
+            {
+            <div class="fw-bold text-primary border-bottom pb-1 mb-2">Issuance Information</div>
+            <div class="row g-3 mb-3">
+                <div class="col-6 col-md-3">
+                    <label class="form-label small text-muted mb-1">Trans No</label>
+                    <TelerikTextBox @bind-Value="@TransNoText" Enabled="false" Class="text-end" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                </div>
+                <div class="col-6 col-md-3">
+                    <label class="form-label small text-muted mb-1">Doc Date</label>
+                    <TelerikDatePicker @bind-Value="@V.Hdr.DocDate" Enabled="@(!IsReadOnly)" Format="MM/dd/yyyy" TabIndex="1" />
+                    @if (!string.IsNullOrWhiteSpace(V.DateErrorMsg)) { <div class="txt-red small">@V.DateErrorMsg</div> }
+                </div>
+                <div class="col-12 col-md-3">
+                    <label class="form-label small text-muted mb-1">Status</label>
+                    <TelerikTextBox @bind-Value="@V.Hdr.Status" Enabled="false" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                </div>
+            </div>
+
+            <div class="fw-bold text-primary border-bottom pb-1 mb-2">Request</div>
+            <div class="row g-3 mb-3">
+                <div class="col-12 col-md-6">
+                    <label class="form-label small text-muted mb-1">Approved Request</label>
+                    <TelerikDropDownList TItem="InvrequesthdrModel" TValue="int?" Data="@RequestList" TextField="Label" ValueField="Id" @bind-Value="@RequestId"
+                                         Enabled="@(!V.IsEdit)" DefaultText="Select an approved request..." Filterable="true" TabIndex="2" />
+                    @if (!string.IsNullOrWhiteSpace(V.TargetErrorMsg)) { <div class="txt-red small">@V.TargetErrorMsg</div> }
+                </div>
+                <div class="col-12 col-md-6">
+                    <label class="form-label small text-muted mb-1">Issue To</label>
+                    <div class="form-control bg-light" style="min-height:38px">@IssuedToText</div>
+                </div>
+                <div class="col-12">
+                    <label class="form-label small text-muted mb-1">Remarks</label>
+                    <TelerikTextBox @bind-Value="@V.Hdr.Remarks" Enabled="@(!IsReadOnly)" MaxLength="255" TabIndex="6" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                </div>
+            </div>
+            }
+            </div>
+
+            <div class="inv-doc-details">
+            <div class="inv-doc-title">Details @if (!HasTrans) {<span class="inv-doc-summary">Save the issuance first to add items.</span>}</div>
+            <div class="fw-bold text-primary border-bottom pb-1 mb-2">Items Issued</div>
+
+            @if (!ItemsLocked)
+            {
+            <div class="row g-2 mb-2 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small text-muted mb-1">Requested item</label>
+                    <TelerikDropDownList TItem="InvrequestdtlModel" TValue="int?" Data="@V.RequestLines" TextField="Label" ValueField="Id" @bind-Value="@NewReqDtlId" Enabled="@HasTrans"
+                                         DefaultText="Select an item..." TabIndex="9" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <label class="form-label small text-muted mb-1">Receiving lot @(newItemId != null ? $"(available {AvailableTotal:N2})" : "")</label>
+                    <TelerikDropDownList TItem="InvissuancelotModel" TValue="int?" Data="@lots" TextField="Label" ValueField="Id" @bind-Value="@newLotId" Enabled="@(HasTrans && newItemId != null)"
+                                         DefaultText="Auto (oldest first)" TabIndex="10" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small text-muted mb-1">Qty</label>
+                    <TelerikNumericTextBox @bind-Value="@newQty" Format="N2" Min="0m" Class="text-end" TabIndex="11" Enabled="@HasTrans" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray w-100" @onclick="AddLine" tabindex="12" disabled="@(!HasTrans)">Add</button>
+                </div>
+            </div>
+            }
+            @if (!string.IsNullOrWhiteSpace(V.LineErrorMsg)) { <div class="txt-red small mb-1">@V.LineErrorMsg</div> }
+
+            <table class="table table-sm mb-2">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>From Receiving</th>
+                        <th>Serial No</th>
+                        <th>Tag No</th>
+                        <th class="text-end">Qty</th>
+                        <th>UOM</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in V.Lines)
+                    {
+                        <tr>
+                            <td>@V.Items.FirstOrDefault(x => x.Id == l.InvItemId)?.itemname</td>
+                            <td>#@l.RcvTransNo</td>
+                            <td>@l.SerialNo</td>
+                            <td>@l.TagNo</td>
+                            <td class="text-end">@($"{l.Qty:N2}")</td>
+                            <td>@V.UomText(l.InvItemId, l.Qty)</td>
+                            <td class="text-end">@if (!ItemsLocked) {<button type="button" class="card p-1 px-2 mb-btn mb-btn-gray" @onclick="(() => RemoveLine(l))" disabled="@(!HasTrans)">Remove</button>}</td>
+                        </tr>
+                    }
+                    @if (!V.Lines.Any())
+                    {
+                        <tr><td colspan="7" class="text-center text-secondary">No items added.</td></tr>
+                    }
+                </tbody>
+            </table>
+            </div>
+
+        </div>
+    </EditForm>
+
+    <TelerikDialog Class="inv-nested-window" @bind-Visible="@showPostConfirm" Title="Post Issuance" Width="400px">
+        <DialogContent>Post this issuance? The issued quantities will be deducted from stock and the items will be locked.</DialogContent>
+        <DialogButtons>
+            <TelerikButton ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@ConfirmPost">Post</TelerikButton>
+            <TelerikButton OnClick="@(() => showPostConfirm = false)">Cancel</TelerikButton>
+        </DialogButtons>
+    </TelerikDialog>
+
+    <TelerikDialog Class="inv-nested-window" @bind-Visible="@showVoidConfirm" Title="Void Issuance" Width="400px">
+        <DialogContent>Void this issuance? @(IsPosted ? "The issued quantities will be returned to stock. " : "")This cannot be undone.</DialogContent>
+        <DialogButtons>
+            <TelerikButton ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@ConfirmVoid">Void</TelerikButton>
+            <TelerikButton OnClick="@(() => showVoidConfirm = false)">Cancel</TelerikButton>
+        </DialogButtons>
+    </TelerikDialog>
+</div>
+
+@code {
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public V2426Model V { get; set; } = new();
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    bool saving;
+    bool showPostConfirm;
+    bool showVoidConfirm;
+    bool headerOpen = true;
+
+    int? newItemId;
+    int? newLotId;
+    decimal? newQty = 1;
+    List<InvissuancelotModel> lots = new();
+
+    string Caption => Uc?.CoTypeCode == "SEC" ? "Client" : "Deployment";
+    string St => V.Hdr.Status?.Trim() ?? string.Empty;
+    bool IsNew => St == "" || string.Equals(St, "New", StringComparison.OrdinalIgnoreCase);
+    bool IsPosted => string.Equals(St, "Posted", StringComparison.OrdinalIgnoreCase);
+    bool IsVoid => string.Equals(St, "Void", StringComparison.OrdinalIgnoreCase);
+    bool ItemsLocked => !IsNew;
+    bool IsReadOnly => IsVoid;
+    bool HasTrans => V.Hdr.TransNo != null;
+    string TransNoText { get => V.Hdr.TransNo?.ToString() ?? string.Empty; set { } }
+    decimal AvailableTotal => lots.Sum(x => x.Available ?? 0);
+
+    string IssuedToText => string.Join(" / ", new[] { V.Hdr.ClName?.Trim(), V.Hdr.DivName?.Trim(), V.Hdr.DeptName?.Trim(), V.Hdr.SecName?.Trim(), V.Hdr.EmpName?.Trim() }.Where(x => !string.IsNullOrWhiteSpace(x)));
+
+    List<InvrequesthdrModel> RequestList
+    {
+        get
+        {
+            var l = V.Requests.ToList();
+            if (V.Hdr.RequestHdrId > 0 && !l.Any(x => x.Id == V.Hdr.RequestHdrId))
+                l.Add(new InvrequesthdrModel { Id = V.Hdr.RequestHdrId, TransNo = V.Hdr.RequestTransNo, ClName = V.Hdr.ClName, DivName = V.Hdr.DivName, DeptName = V.Hdr.DeptName, SecName = V.Hdr.SecName, EmpName = V.Hdr.EmpName });
+            return l;
+        }
+    }
+
+    int? RequestId
+    {
+        get => V.Hdr.RequestHdrId > 0 ? V.Hdr.RequestHdrId : null;
+        set
+        {
+            var r = V.Requests.FirstOrDefault(x => x.Id == value);
+            V.Hdr.RequestHdrId = value;
+            V.Hdr.RequestTransNo = r?.TransNo;
+            V.Hdr.ClName = r?.ClName; V.Hdr.DivName = r?.DivName; V.Hdr.DeptName = r?.DeptName; V.Hdr.SecName = r?.SecName; V.Hdr.EmpName = r?.EmpName;
+            _ = LoadRequestLines();
+        }
+    }
+
+    protected override async Task OnInitializedAsync() => await LoadRequestLines();
+
+    private async Task LoadRequestLines()
+    {
+        V.RequestLines = V.Hdr.RequestHdrId > 0
+            ? (await _req._02ByParent(V.Hdr.RequestHdrId, V.Pisdb, V.Conn, false)).Where(x => (x.Outstanding ?? 0) > 0).ToList()
+            : new();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    int? newReqDtlId;
+
+    int? NewReqDtlId
+    {
+        get => newReqDtlId;
+        set
+        {
+            newReqDtlId = value;
+            newLotId = null;
+            newItemId = V.RequestLines.FirstOrDefault(x => x.Id == value)?.InvItemId;
+            _ = LoadLots();
+        }
+    }
+
+    private async Task LoadLots()
+    {
+        lots = newItemId == null || !HasTrans ? new() : await _dtl._02Lots(newItemId, V.Pisdb, V.Conn);
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task AddLine()
+    {
+        V.LineErrorMsg = string.Empty;
+        if (!HasTrans || ItemsLocked) return;
+        if (newItemId == null) { V.LineErrorMsg = "Select an item."; return; }
+        if ((newQty ?? 0) <= 0) { V.LineErrorMsg = "Quantity must be greater than zero."; return; }
+
+        try
+        {
+            var r = await _dtl._01Add(V.Hdr.Id, newReqDtlId, newQty ?? 0, newLotId, V.Pisdb, V.Conn);
+            if (!r.Ok) { V.LineErrorMsg = r.Msg; return; }
+            V.Lines = await _dtl._02ByParent(V.Hdr.Id, V.Pisdb, V.Conn);
+            newLotId = null;
+            newReqDtlId = null;
+            newItemId = null;
+            newQty = 1;
+            await LoadRequestLines();
+            await LoadLots();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to add item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private async Task RemoveLine(InvissuancedtlModel l)
+    {
+        if (!HasTrans || ItemsLocked) return;
+        try
+        {
+            var r = await _dtl._04Remove(l.Id, V.Pisdb, V.Conn);
+            if (!r.Ok) { V.LineErrorMsg = r.Msg; return; }
+            V.Lines = await _dtl._02ByParent(V.Hdr.Id, V.Pisdb, V.Conn);
+            await LoadRequestLines();
+            await LoadLots();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to remove item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private Task SaveRecord() => SaveCore(false);
+
+    private async Task ConfirmPost()
+    {
+        showPostConfirm = false;
+        await SaveCore(true);
+    }
+
+    private async Task ConfirmVoid()
+    {
+        showVoidConfirm = false;
+        await RunAction(() => _hdr._07Void(V.Hdr.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to void issuance.");
+    }
+
+    private async Task UnpostRecord() => await RunAction(() => _hdr._06Unpost(V.Hdr.Id, V.Pisdb, V.Conn), "Unable to unpost issuance.");
+
+    private async Task RunAction(Func<Task<(bool Ok, string Msg)>> act, string failMsg)
+    {
+        saving = true;
+        try
+        {
+            var r = await act();
+            NotificationRef?.Show(r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            if (!r.Ok) return;
+            V.Action = "LoadItems";
+            V.ShowEntryModal = false;
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show(failMsg, ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally { saving = false; }
+    }
+
+    private async Task SaveCore(bool post)
+    {
+        V.TargetErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
+        var h = V.Hdr;
+        if ((h.RequestHdrId ?? 0) == 0) V.TargetErrorMsg = "Select an approved request.";
+        if (h.DocDate == null) V.DateErrorMsg = "Doc date is required.";
+        if (!string.IsNullOrWhiteSpace(V.TargetErrorMsg) || !string.IsNullOrWhiteSpace(V.DateErrorMsg)) return;
+
+        h.Remarks = h.Remarks?.Trim() ?? "";
+        h.UserId = Uc.UserId; h.LogDate = DateTime.Now;
+
+        saving = true;
+        try
+        {
+            if (!V.IsEdit)
+            {
+                var created = await _hdr._01(h, V.Pisdb, V.Conn);
+                if (created == null) { NotificationRef?.Show("Unable to save issuance. The request must be approved.", ThemeConstants.Notification.ThemeColor.Error); return; }
+                created.RequestTransNo = h.RequestTransNo; created.ClName = h.ClName; created.DivName = h.DivName; created.DeptName = h.DeptName; created.SecName = h.SecName; created.EmpName = h.EmpName;
+                V.Hdr = created;
+                V.IsEdit = true;
+                V.ModalCaption = "Edit Issuance";
+                V.Lines = new();
+                V.Action = "LoadItems";
+                NotificationRef?.Show($"Issuance no. {created.TransNo} saved. You can now add items.", ThemeConstants.Notification.ThemeColor.Success);
+                await ChildAction.InvokeAsync();
+                return;
+            }
+
+            await _hdr._03(h.Id, h, V.Pisdb, V.Conn);
+
+            if (post)
+            {
+                var r = await _hdr._05Post(h.Id, Uc.UserId, V.Pisdb, V.Conn);
+                NotificationRef?.Show(r.Ok ? r.Msg : "Saved, but not posted: " + r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            }
+            else NotificationRef?.Show($"Issuance no. {h.TransNo} saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            V.Action = "LoadItems";
+            V.ShowEntryModal = false;
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to save issuance.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

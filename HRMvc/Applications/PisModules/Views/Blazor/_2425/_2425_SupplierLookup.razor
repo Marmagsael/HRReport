@@ -20,7 +20,7 @@
                 <GridColumn Field="@nameof(InvsupplierModel.Name)" Title="Supplier Name" />
                 <GridColumn Field="@nameof(InvsupplierModel.Tin)" Title="TIN" Width="140px" />
             </GridColumns>
-            <NoDataTemplate>No suppliers found.</NoDataTemplate>
+            <NoDataTemplate>@(string.IsNullOrWhiteSpace(term) ? "Type a code or name, then press Search." : "No suppliers found.")</NoDataTemplate>
         </TelerikGrid>
         <div class="small text-muted mt-1">Click a row to select.</div>
     </WindowContent>
@@ -40,11 +40,18 @@
     private async Task VisibleChangedInternal(bool b)
     {
         Visible = b;
+        if (!b) { term = string.Empty; page = 1; }
         await VisibleChanged.InvokeAsync(b);
     }
 
     private async Task ReadRows(GridReadEventArgs args)
     {
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            args.Data = new List<InvsupplierModel>();
+            args.Total = 0;
+            return;
+        }
         var pg = args.Request.Page < 1 ? 1 : args.Request.Page;
         var res = await _sup._02Page(term, (pg - 1) * args.Request.PageSize, args.Request.PageSize, Pisdb, Conn);
         args.Data = res.Rows;

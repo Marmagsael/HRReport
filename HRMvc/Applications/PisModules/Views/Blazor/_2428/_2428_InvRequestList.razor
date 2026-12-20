@@ -1,0 +1,197 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvrequesthdrDataAccess _hdr
+@inject HRMvc.StartupConfig.CompanyLogoService _logo
+@inject IInvrequestdtlDataAccess _dtl
+
+<TelerikGrid TItem="InvrequesthdrModel"
+             Data="@V.Hdrs"
+             SelectionMode="@GridSelectionMode.Single"
+             Navigable="true"
+             OnRowDoubleClick="@OnRowDoubleClick"
+             Pageable="true"
+             @bind-PageSize="@PageSize"
+             Sortable="true"
+             FilterMode="@GridFilterMode.FilterMenu"
+             Height="calc(100vh - 90px)">
+
+    <GridSettings>
+        <GridPagerSettings PageSizes="@PageSizes" />
+    </GridSettings>
+
+    <GridToolBarTemplate>
+        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
+            New Request
+        </button>
+    </GridToolBarTemplate>
+
+    <GridColumns>
+        <GridColumn Field="@nameof(InvrequesthdrModel.TransNo)" Title="Trans No" Width="100px" TextAlign="@ColumnTextAlign.Right" />
+        <GridColumn Field="@nameof(InvrequesthdrModel.DocDate)" Title="Doc Date" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+        <GridColumn Field="@nameof(InvrequesthdrModel.RequestedByName)" Title="Requested By" Width="130px" />
+        <GridColumn Title="For" Width="320px">
+            <Template Context="c">@(((InvrequesthdrModel)c).IssuedTo)</Template>
+        </GridColumn>
+        <GridColumn Field="@nameof(InvrequesthdrModel.ApproverName)" Title="Approver" Width="170px" />
+        <GridColumn Field="@nameof(InvrequesthdrModel.Status)" Title="Status" Width="110px" />
+        <GridColumn Field="@nameof(InvrequesthdrModel.ApprovedByName)" Title="Approved By" Width="130px" />
+        <GridColumn Field="@nameof(InvrequesthdrModel.ApprovedDate)" Title="Date" Width="150px" DisplayFormat="{0:MM/dd/yyyy hh:mm tt}" />
+
+        <GridCommandColumn Title="Action" Width="380px" HeaderClass="text-center">
+            <Template Context="item">
+                @{ var rec = (InvrequesthdrModel)item; }
+                <div class="d-flex justify-content-center gap-2">
+                    <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => PrintEntry(rec))">Print</button>
+                    @if (Is(rec, "New") || Is(rec, "Rejected"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => SubmitEntry(rec))">Submit</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">Edit</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => CancelEntry(rec))">Cancel</button>
+                        @if (Is(rec, "New"))
+                        {
+                            <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => DeleteEntry(rec))">Delete</button>
+                        }
+                    }
+                    else if (Is(rec, "For Approval"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => CancelEntry(rec))">Cancel</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                    else if (Is(rec, "Approved"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => CancelEntry(rec))">Cancel</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                </div>
+            </Template>
+        </GridCommandColumn>
+    </GridColumns>
+
+    <NoDataTemplate>
+        <div class="text-center text-secondary p-4">No records found.</div>
+    </NoDataTemplate>
+
+</TelerikGrid>
+
+@code {
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public V2428Model V { get; set; } = new();
+    [CascadingParameter] public DialogFactory? Dialogs { get; set; }
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [CascadingParameter] public HRMvc.Applications.Vars.V00_RepVars Rv { get; set; } = new();
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    byte[]? companyLogo;
+    public class ReportRow { public byte[]? Logo { get; set; } public string? ItemName { get; set; } public decimal? Qty { get; set; } public string? Uom { get; set; } }
+
+    private async Task PrintEntry(InvrequesthdrModel item)
+    {
+        try
+        {
+            var lines = await _dtl._02ByParent(item.Id, V.Pisdb, V.Conn);
+            if (!lines.Any()) { NotificationRef?.Show("This request has no items to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+
+            companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
+            var needed = new List<string>();
+            void Add(string label, string? v) { if (!string.IsNullOrWhiteSpace(v)) needed.Add($"{label}: {v.Trim()}"); }
+            Add(Uc?.CoTypeCode == "SEC" ? "Client" : "Deployment", item.ClName); Add("Division", item.DivName); Add("Department", item.DeptName); Add("Section", item.SecName); Add("Person", item.EmpName);
+
+            Rv.RelativePath = "";
+            Rv.ReportData = lines.Select(l => new ReportRow { Logo = companyLogo, ItemName = l.ItemName?.Trim(), Qty = l.Qty, Uom = V.UomTextByCode(l.ItemUom, l.Qty) }).ToList();
+            Rv.ReportParams["ReportTitle"] = "Item Request";
+            Rv.ReportParams["RunDate"]     = DateTime.Now;
+            Rv.ReportParams["TransNo"]     = item.TransNo?.ToString() ?? "";
+            Rv.ReportParams["DocDate"]     = item.DocDate?.ToString("MM/dd/yyyy") ?? "";
+            Rv.ReportParams["RequestedBy"] = item.RequestedByName?.Trim() ?? "";
+            Rv.ReportParams["Status"]      = item.Status?.Trim() ?? "";
+            Rv.ReportParams["NeededBy"]    = string.Join("   |   ", needed);
+            Rv.ReportParams["Approver"]    = item.ApproverName?.Trim() ?? "";
+            Rv.ReportParams["Remarks"]     = item.Remarks?.Trim() ?? "";
+            Rv.RelativePath   = "Reports/_01Pis/J_2428_RQ.trdp";
+            Rv.SelectedFormat = "PDF";
+            Rv.ShowModal = true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to print the request.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        await ChildAction.InvokeAsync();
+    }
+
+    private int PageSize { get; set; } = 25;
+    private List<int?> PageSizes = new() { 25, 50, 75, 100, null };
+
+    private static bool Is(InvrequesthdrModel r, string st) => string.Equals(r.Status?.Trim(), st, StringComparison.OrdinalIgnoreCase);
+
+    private async Task SubmitEntry(InvrequesthdrModel item)
+        => await Run(() => _hdr._05Submit(item.Id, V.Pisdb, V.PisSchema, V.Conn), "Unable to submit request.");
+
+    private async Task CancelEntry(InvrequesthdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Cancel request no. {item.TransNo}? This cannot be undone.", "Confirm Cancel")) return;
+        await Run(() => _hdr._08Cancel(item.Id, V.Pisdb, V.Conn), "Unable to cancel request.");
+    }
+
+    private async Task DeleteEntry(InvrequesthdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete request no. {item.TransNo}?", "Confirm Request Deletion")) return;
+        await Run(() => _hdr._04Delete(item.Id, V.Pisdb, V.Conn), "Unable to delete request.");
+    }
+
+    private async Task Run(Func<Task<(bool Ok, string Msg)>> act, string failMsg)
+    {
+        try
+        {
+            var r = await act();
+            NotificationRef?.Show(r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            if (r.Ok) V.Action = "LoadItems";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show(failMsg, ThemeConstants.Notification.ThemeColor.Error);
+        }
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task NewEntry()
+    {
+        V.ModalCaption = "New Request";
+        V.IsEdit = false;
+        V.Hdr = new InvrequesthdrModel { TransNo = null, DocDate = DateTime.Today, Remarks = "", Status = "New", RequestedByName = Uc.UserName };
+        V.Lines = new();
+        V.TargetErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task OnRowDoubleClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvrequesthdrModel rec) await EditEntry(rec);
+    }
+
+    private async Task EditEntry(InvrequesthdrModel item)
+    {
+        V.ModalCaption = "Edit Request";
+        V.IsEdit = true;
+        V.Hdr = new InvrequesthdrModel
+        {
+            Id = item.Id, TransNo = item.TransNo, DocDate = item.DocDate, ClNumber = string.IsNullOrWhiteSpace(item.ClNumber) ? null : item.ClNumber.Trim(),
+            DivId = item.DivId is > 0 ? item.DivId : null, DeptId = item.DeptId is > 0 ? item.DeptId : null, SecId = item.SecId is > 0 ? item.SecId : null,
+            EmpNumber = string.IsNullOrWhiteSpace(item.EmpNumber) ? null : item.EmpNumber.Trim(), Remarks = item.Remarks?.Trim(), ApproverId = item.ApproverId is > 0 ? item.ApproverId : null, ApproverName = item.ApproverName,
+            Status = item.Status?.Trim(), RequestedBy = item.RequestedBy, LogDate = item.LogDate, RequestedByName = item.RequestedByName,
+            ApprovedBy = item.ApprovedBy, ApprovedDate = item.ApprovedDate, ApprovedByName = item.ApprovedByName, RejectReason = item.RejectReason?.Trim(),
+            ClName = item.ClName, DivName = item.DivName, DeptName = item.DeptName, SecName = item.SecName, EmpName = item.EmpName
+        };
+        V.Lines = await _dtl._02ByParent(item.Id, V.Pisdb, V.Conn);
+        V.TargetErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+}

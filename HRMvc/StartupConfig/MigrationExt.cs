@@ -200,6 +200,22 @@ public static class MigrationExt
         new(10, "Inventory : VoidDate and VoidBy columns in InvReceivingHdr, InvTags seed",
             (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
             async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(11, "Inventory : InvIssuanceHdr and InvIssuanceDtl tables in OPis",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(12, "Inventory : Accountability (DocType, QtyReturned, InvReturn) in OPis",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(13, "Inventory : ApproverId column in InvRequestHdr",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(14, "Inventory : DivId column in InvRequestHdr and InvIssuanceHdr",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
     ];
 
     // -- appsettings "MigrationRun" : empty = only the steps not yet stamped; "2" or "2,3" = run these steps again; "all" = step 1 (everything) and all the steps --

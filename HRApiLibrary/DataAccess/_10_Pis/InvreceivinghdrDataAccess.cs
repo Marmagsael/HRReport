@@ -30,9 +30,11 @@ public class InvreceivinghdrDataAccess : IInvreceivinghdrDataAccess
     public async Task<List<InvreceivinghdrModel>> _02(string? schema, string? conn)
     {
         string? sql = $@"select h.Id, h.TransNo, h.PoNo, h.InvSupplierId, h.DocDate,
-                                case when h.Status = 'Posted' and exists (select 1 from {schema}.InvReceivingDtl d where d.ReceivingHdrId = h.Id and coalesce(d.QtyIssued, 0) > 0) then 'Locked' else h.Status end Status,
+                                case when h.Status = 'Posted' and exists (select 1 from {schema}.InvReceivingDtl d where d.ReceivingHdrId = h.Id and (coalesce(d.QtyIssued, 0) > 0 or coalesce(d.QtyReserved, 0) > 0)) then 'Locked' else h.Status end Status,
                                 h.DelvryType, h.PayTerms, h.DrNo, h.InvDateRcvd, h.RefNo, h.UserId, h.LogDate, h.PostedDate, h.PostedBy, h.VoidDate, h.VoidBy,
-                                s.Name SupplierName, u.LoginName PostedByName, v.LoginName VoidByName
+                                s.Name SupplierName, u.LoginName PostedByName, v.LoginName VoidByName,
+                                (select count(*) from {schema}.InvReceivingDtl x where x.ReceivingHdrId = h.Id) LineCount,
+                                (select coalesce(sum(x.qtyRcvd * x.up), 0) from {schema}.InvReceivingDtl x where x.ReceivingHdrId = h.Id) TotalAmount
                          from {schema}.InvReceivingHdr h
                          left join {schema}.InvSupplier s on s.Id = h.InvSupplierId
                          left join main.users u on u.Id = h.PostedBy
@@ -40,6 +42,14 @@ public class InvreceivinghdrDataAccess : IInvreceivinghdrDataAccess
                          order by h.Id";
         var data = await _sql.FetchData<InvreceivinghdrModel, dynamic>(sql, new { }, conn);
         return data ?? new List<InvreceivinghdrModel>();
+    }
+
+    public async Task<int?> _02DuplicateDr(int? supplierId, string? drNo, int? excludeId, string? schema, string? conn)
+    {
+        if (supplierId == null || string.IsNullOrWhiteSpace(drNo)) return null;
+        string? sql = $@"select TransNo from {schema}.InvReceivingHdr where InvSupplierId = @SupplierId and trim(DrNo) = @DrNo and Id <> @ExcludeId and coalesce(Status, '') <> 'Void' order by Id limit 1";
+        var data = await _sql.FetchData<int?, dynamic>(sql, new { SupplierId = supplierId, DrNo = drNo.Trim(), ExcludeId = excludeId ?? 0 }, conn);
+        return data?.FirstOrDefault();
     }
 
     public async Task<InvreceivinghdrModel?> _02ById(int? id, string? schema, string? conn)
@@ -82,8 +92,8 @@ public class InvreceivinghdrDataAccess : IInvreceivinghdrDataAccess
         if (status == null) return (false, "Receiving not found.");
         if (status != "Posted") return (false, "This receiving is not posted.");
 
-        var issued = await cn.ExecuteScalarAsync<int>($"select count(*) from {schema}.InvReceivingDtl where ReceivingHdrId = @Id and coalesce(QtyIssued, 0) > 0", new { Id = id }, tx);
-        if (issued > 0) return (false, "Cannot unpost: items from this receiving were already issued.");
+        var issued = await cn.ExecuteScalarAsync<int>($"select count(*) from {schema}.InvReceivingDtl where ReceivingHdrId = @Id and (coalesce(QtyIssued, 0) > 0 or coalesce(QtyReserved, 0) > 0)", new { Id = id }, tx);
+        if (issued > 0) return (false, "Cannot unpost: items from this receiving were already issued or reserved.");
 
         var short_ = await cn.ExecuteScalarAsync<int>($@"select count(*) from {schema}.InvItems i
                                  join (select InvItemId, sum(qtyRcvd) q from {schema}.InvReceivingDtl where ReceivingHdrId = @Id group by InvItemId) d on d.InvItemId = i.Id
@@ -112,8 +122,8 @@ public class InvreceivinghdrDataAccess : IInvreceivinghdrDataAccess
 
         if (status == "Posted")
         {
-            var issued = await cn.ExecuteScalarAsync<int>($"select count(*) from {schema}.InvReceivingDtl where ReceivingHdrId = @Id and coalesce(QtyIssued, 0) > 0", new { Id = id }, tx);
-            if (issued > 0) return (false, "Cannot void: items from this receiving were already issued.");
+            var issued = await cn.ExecuteScalarAsync<int>($"select count(*) from {schema}.InvReceivingDtl where ReceivingHdrId = @Id and (coalesce(QtyIssued, 0) > 0 or coalesce(QtyReserved, 0) > 0)", new { Id = id }, tx);
+            if (issued > 0) return (false, "Cannot void: items from this receiving were already issued or reserved.");
 
             var short_ = await cn.ExecuteScalarAsync<int>($@"select count(*) from {schema}.InvItems i
                                  join (select InvItemId, sum(qtyRcvd) q from {schema}.InvReceivingDtl where ReceivingHdrId = @Id group by InvItemId) d on d.InvItemId = i.Id
@@ -152,6 +162,7 @@ public interface IInvreceivinghdrDataAccess
     Task<InvreceivinghdrModel?> _01(InvreceivinghdrModel m, string? schema, string? conn);
     Task<List<InvreceivinghdrModel>> _02(string? schema, string? conn);
     Task<InvreceivinghdrModel?> _02ById(int? id, string? schema, string? conn);
+    Task<int?> _02DuplicateDr(int? supplierId, string? drNo, int? excludeId, string? schema, string? conn);
     Task<(bool Ok, string Msg)> _05Post(int? id, int? userId, string? schema, string? conn);
     Task<(bool Ok, string Msg)> _06Unpost(int? id, string? schema, string? conn);
     Task<(bool Ok, string Msg)> _07Void(int? id, int? userId, string? schema, string? conn);

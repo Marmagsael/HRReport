@@ -1,0 +1,75 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvlookupDataAccess _lk
+
+<link rel="stylesheet" href="css/inv-nested-window.css" />
+<TelerikWindow Class="inv-nested-window" Visible="@Visible" VisibleChanged="@VisibleChangedInternal" Modal="true" Draggable="true" Width="640px" MaxWidth="96vw">
+    <WindowTitle>Select Person</WindowTitle>
+    <WindowActions>
+        <WindowAction Name="Close" />
+    </WindowActions>
+    <WindowContent>
+        <div class="d-flex gap-2 mb-2">
+            <TelerikTextBox @bind-Value="@term" DebounceDelay="200" OnChange="@Search" Placeholder="Search employee no. or name..." Class="flex-grow-1" />
+            <TelerikButton OnClick="@Search" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary">Search</TelerikButton>
+        </div>
+        <TelerikGrid @ref="grid" @bind-Page="page" TItem="InvlookupModel" OnRead="@ReadRows" Pageable="true" PageSize="10" Height="400px" OnRowClick="@RowClick">
+            <GridColumns>
+                <GridColumn Field="@nameof(InvlookupModel.Code)" Title="Emp No" Width="110px" />
+                <GridColumn Field="@nameof(InvlookupModel.Name)" Title="Name" />
+            </GridColumns>
+            <NoDataTemplate>@(string.IsNullOrWhiteSpace(term) ? "Type an employee no. or name, then press Search." : "No employees found.")</NoDataTemplate>
+        </TelerikGrid>
+        <div class="small text-muted mt-1">Click a row to select.</div>
+    </WindowContent>
+</TelerikWindow>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public string? Pisdb { get; set; }
+    [Parameter] public string? Conn { get; set; }
+    [Parameter] public EventCallback<InvlookupModel> OnSelected { get; set; }
+
+    TelerikGrid<InvlookupModel>? grid;
+    string? term = string.Empty;
+    int page = 1;
+
+    private async Task VisibleChangedInternal(bool b)
+    {
+        Visible = b;
+        if (!b) { term = string.Empty; page = 1; }
+        await VisibleChanged.InvokeAsync(b);
+    }
+
+    private async Task ReadRows(GridReadEventArgs args)
+    {
+        if (string.IsNullOrWhiteSpace(term))
+        {
+            args.Data = new List<InvlookupModel>();
+            args.Total = 0;
+            return;
+        }
+        var all = await _lk._02Employees(term, 200, Pisdb, Conn);
+        var pg = args.Request.Page < 1 ? 1 : args.Request.Page;
+        args.Total = all.Count;
+        args.Data = all.Skip((pg - 1) * args.Request.PageSize).Take(args.Request.PageSize).ToList();
+    }
+
+    private async Task Search()
+    {
+        page = 1;
+        grid?.Rebind();
+        await Task.CompletedTask;
+    }
+
+    private async Task RowClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvlookupModel e)
+        {
+            await OnSelected.InvokeAsync(e);
+            await VisibleChangedInternal(false);
+        }
+    }
+}

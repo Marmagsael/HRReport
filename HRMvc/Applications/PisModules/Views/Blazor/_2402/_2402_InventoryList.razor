@@ -8,6 +8,7 @@
              Data="@V.Items"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
+             OnRowDoubleClick="@OnRowDoubleClick"
              Pageable="true"
              @bind-PageSize="@PageSize"
              Sortable="true"
@@ -77,6 +78,11 @@
         V.CodeErrorMsg = V.NameErrorMsg = V.BarcodeErrorMsg = V.SkuErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
+    }
+
+    private async Task OnRowDoubleClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvitemsModel rec) await EditEntry(rec);
     }
 
     private async Task EditEntry(InvitemsModel item)

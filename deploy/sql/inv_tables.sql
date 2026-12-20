@@ -156,3 +156,98 @@ INSERT  IGNORE INTO `invusage` VALUES (1,'FIU','For Internal Use'),(2,'FS','For 
 INSERT IGNORE INTO `invuom` VALUES ('pc','pcs'),('box','boxes'),('pack','packs'),('set','sets'),('pair','pairs'),('roll','rolls'),('ream','reams'),('lot','lots');
 
 INSERT IGNORE INTO `invtags` (`Code`, `Name`) VALUES ('SOLD','Can be sold'),('ACCT','For accountability'),('ADMIN','For admin use'),('OFFICE','For office use');
+CREATE TABLE IF NOT EXISTS `invapprover` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `EmpNumber` varchar(5) DEFAULT NULL,
+  `Active` tinyint(1) DEFAULT '1',
+  `UserId` int(10) unsigned DEFAULT '0',
+  `LogDate` datetime DEFAULT NULL,
+  PRIMARY KEY (`Id`),
+  KEY `idx_emp` (`EmpNumber`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+CREATE TABLE IF NOT EXISTS `invrequesthdr` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `TransNo` int(10) unsigned DEFAULT '0',
+  `DocDate` date DEFAULT NULL,
+  `ClNumber` varchar(5) DEFAULT NULL,
+  `DeptId` int(10) unsigned DEFAULT '0',
+  `SecId` int(10) unsigned DEFAULT '0',
+  `EmpNumber` varchar(5) DEFAULT NULL,
+  `Remarks` varchar(255) DEFAULT '',
+  `Status` char(15) DEFAULT 'New',
+  `RequestedBy` int(10) unsigned DEFAULT '0',
+  `LogDate` datetime DEFAULT NULL,
+  `SubmittedDate` datetime DEFAULT NULL,
+  `ApprovedBy` int(10) unsigned DEFAULT '0',
+  `ApprovedDate` datetime DEFAULT NULL,
+  `RejectReason` varchar(255) DEFAULT '',
+  `ApproverId` int(10) unsigned DEFAULT '0',
+  `DivId` int(10) unsigned DEFAULT '0',
+  PRIMARY KEY (`Id`),
+  KEY `idx_transno` (`TransNo`),
+  KEY `idx_status` (`Status`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+CREATE TABLE IF NOT EXISTS `invrequestdtl` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `RequestHdrId` int(10) unsigned DEFAULT '0',
+  `InvItemId` int(10) unsigned DEFAULT '0',
+  `Qty` decimal(18,2) DEFAULT '0.00',
+  `QtyIssued` decimal(18,2) DEFAULT '0.00',
+  PRIMARY KEY (`Id`),
+  KEY `idx_hdr` (`RequestHdrId`),
+  KEY `idx_item` (`InvItemId`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+CREATE TABLE IF NOT EXISTS `invissuancehdr` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `TransNo` int(10) unsigned DEFAULT '0',
+  `RequestHdrId` int(10) unsigned DEFAULT '0',
+  `DocDate` date DEFAULT NULL,
+  `ClNumber` varchar(5) DEFAULT NULL,
+  `DeptId` int(10) unsigned DEFAULT '0',
+  `SecId` int(10) unsigned DEFAULT '0',
+  `EmpNumber` varchar(5) DEFAULT NULL,
+  `Remarks` varchar(255) DEFAULT '',
+  `Status` char(15) DEFAULT 'New',
+  `UserId` int(10) unsigned DEFAULT '0',
+  `LogDate` datetime DEFAULT NULL,
+  `PostedDate` datetime DEFAULT NULL,
+  `PostedBy` int(10) unsigned DEFAULT '0',
+  `VoidDate` datetime DEFAULT NULL,
+  `VoidBy` int(10) unsigned DEFAULT '0',
+  `DocType` char(1) DEFAULT 'I',
+  `DivId` int(10) unsigned DEFAULT '0',
+  PRIMARY KEY (`Id`),
+  KEY `idx_transno` (`TransNo`),
+  KEY `idx_cl` (`ClNumber`),
+  KEY `idx_emp` (`EmpNumber`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+CREATE TABLE IF NOT EXISTS `invissuancedtl` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `IssuanceHdrId` int(10) unsigned DEFAULT '0',
+  `InvItemId` int(10) unsigned DEFAULT '0',
+  `ReceivingDtlId` int(10) unsigned DEFAULT '0',
+  `RequestDtlId` int(10) unsigned DEFAULT '0',
+  `Qty` decimal(18,2) DEFAULT '0.00',
+  `up` decimal(18,2) DEFAULT '0.00',
+  `SerialNo` varchar(30) DEFAULT '',
+  `TagNo` varchar(30) DEFAULT '',
+  `QtyReturned` decimal(18,2) DEFAULT '0.00',
+  PRIMARY KEY (`Id`),
+  KEY `idx_hdr` (`IssuanceHdrId`),
+  KEY `idx_rcvdtl` (`ReceivingDtlId`),
+  KEY `idx_reqdtl` (`RequestDtlId`),
+  KEY `idx_item` (`InvItemId`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+CREATE TABLE IF NOT EXISTS `invreturn` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `IssuanceDtlId` int(10) unsigned DEFAULT '0',
+  `DocDate` date DEFAULT NULL,
+  `Qty` decimal(18,2) DEFAULT '0.00',
+  `ItemCondition` varchar(20) DEFAULT 'Good',
+  `Remarks` varchar(255) DEFAULT '',
+  `Status` char(10) DEFAULT 'Active',
+  `UserId` int(10) unsigned DEFAULT '0',
+  `LogDate` datetime DEFAULT NULL,
+  PRIMARY KEY (`Id`),
+  KEY `idx_dtl` (`IssuanceDtlId`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
