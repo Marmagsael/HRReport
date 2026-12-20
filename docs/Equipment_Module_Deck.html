@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Equipment Module</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&family=Inter:wght@400;600&display=swap">
+<style>
+html,body{margin:0;height:100%;background:#0b1220;overflow:hidden}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center}
+#stage section{position:absolute;left:0;top:0;width:1920px;height:1080px;box-sizing:border-box;overflow:hidden;display:none}
+#stage section.on{display:block}
+x-shape{display:block}
+x-shape[kind="arrow-right"]{clip-path:polygon(0 30%,60% 30%,60% 0,100% 50%,60% 100%,60% 70%,0 70%)}
+.tbl{border-collapse:collapse}.tbl td,.tbl th{padding:20px 24px;text-align:left;border-bottom:2px solid #E2DFD5}
+.tbl tr:first-child th{font-size:30px}
+#nav{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;color:#8FA0BD;font:14px Inter,Arial,sans-serif;z-index:9}
+#nav button{background:#1c2a44;color:#F6F4EE;border:0;border-radius:8px;padding:8px 16px;font:600 14px Inter,Arial,sans-serif;cursor:pointer}
+#nav button:hover{background:#27385a}
+body { font-family: 'Inter', Arial, sans-serif; color: #12203A; }
+section { padding: 128px 128px 160px; background: #F6F4EE; counter-increment: page; }
+section.dk { background: #12203A; color: #F6F4EE; }
+section.tl { background: #0B6E69; color: #F6F4EE; }
+h1, h2, h3 { font-family: 'Space Grotesk', Arial, sans-serif; margin: 0; }
+h1 { font-size: 120px; line-height: 1.02; font-weight: 700; }
+h2 { font-size: 64px; line-height: 1.1; font-weight: 700; }
+h3 { font-size: 40px; line-height: 1.15; font-weight: 600; }
+p { margin: 0; }
+.eyebrow { font-size: 24px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: #0B6E69; margin-bottom: 24px; }
+.dk .eyebrow { color: #E8A23B; }
+.tl .eyebrow { color: #F2C77B; }
+.lead { font-size: 32px; line-height: 1.4; color: #4B5563; }
+.dk .lead { color: #C3CDDD; }
+.tl .lead { color: #D5ECEA; }
+.body { font-size: 28px; line-height: 1.4; color: #4B5563; }
+.dk .body { color: #C3CDDD; }
+.tl .body { color: #D5ECEA; }
+.foot { position: absolute; left: 128px; bottom: 64px; font-size: 24px; color: #6B7280; }
+.dk .foot { color: #8FA0BD; }
+.tl .foot { color: #A9D4D1; }
+.pg { position: absolute; right: 128px; bottom: 64px; font-size: 24px; color: #6B7280; }
+.pg::after { content: counter(page); }
+.dk .pg { color: #8FA0BD; }
+.tl .pg { color: #A9D4D1; }
+.head { display: flex; flex-direction: column; margin-bottom: 56px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 32px; }
+.card { background: #FFFFFF; border: 2px solid #E2DFD5; border-radius: 20px; padding: 36px; display: flex; flex-direction: column; gap: 14px; }
+.card .num { font-family: 'Space Grotesk', Arial, sans-serif; font-size: 56px; font-weight: 700; line-height: 1; color: #0B6E69; }
+.card h3 { font-size: 36px; }
+.card .body { font-size: 28px; }
+.cols { display: flex; gap: 72px; align-items: flex-start; }
+.col-l { width: 640px; display: flex; flex-direction: column; gap: 28px; }
+.col-r { flex: 1; display: flex; flex-direction: column; gap: 24px; }
+.row { display: flex; flex-direction: column; gap: 8px; background: #FFFFFF; border: 2px solid #E2DFD5; border-left: 10px solid #0B6E69; border-radius: 16px; padding: 28px 36px; }
+.row.am { border-left-color: #E8A23B; }
+.row h3 { font-size: 36px; }
+.chips { display: flex; align-items: center; gap: 24px; margin-bottom: 48px; }
+.chip { flex: 1; background: #12203A; color: #F6F4EE; border-radius: 16px; padding: 28px 24px; text-align: center; font-family: 'Space Grotesk', Arial, sans-serif; font-size: 36px; font-weight: 600; }
+.chip.ok { background: #0B6E69; }
+.chip.am { background: #E8A23B; color: #12203A; }
+.rules { display: flex; flex-direction: column; gap: 20px; }
+.rule { display: flex; gap: 24px; align-items: flex-start; font-size: 32px; line-height: 1.35; }
+.rule b { color: #0B6E69; font-family: 'Space Grotesk', Arial, sans-serif; font-size: 40px; width: 48px; }
+.tbl { font-size: 30px; color: #12203A; width: 1664px; }
+.call { background: #12203A; color: #F6F4EE; border-radius: 20px; padding: 32px 40px; font-size: 32px; line-height: 1.35; }
+.mini { background: #FFFFFF; border: 2px solid #E2DFD5; border-radius: 16px; padding: 30px 34px; display: flex; flex-direction: column; gap: 10px; }
+.mini h3 { font-size: 34px; }
+.mini .body { font-size: 28px; }
+.nx { display: flex; flex-direction: column; gap: 6px; border-top: 2px solid rgba(255,255,255,.35); padding-top: 24px; }
+.nx h3 { font-size: 40px; }
+
+section{position:relative}
+</style></head><body>
+<div id="stage">
+<section id="cover" class="dk">
+<div style="position:absolute; left:128px; top:128px; width:96px; height:12px; background:#E8A23B; border-radius:6px"></div>
+<p class="eyebrow" style="position:absolute; left:128px; top:200px; width:1200px">HR Series · Inventory</p>
+<h1 style="position:absolute; left:128px; top:290px; width:1400px">Equipment Module</h1>
+<p class="lead" style="position:absolute; left:128px; top:580px; width:1250px; font-size:40px">Items, receiving, requests, approval, issuance and accountability. One traceable flow, from stock in to item returned.</p>
+<p class="foot">Equipment Module</p>
+
+</section>
+<section id="flow">
+<div class="head"><p class="eyebrow">Overview</p><h2>One flow from stock in to item returned</h2></div>
+<div class="grid3">
+<div class="card"><p class="num">1</p><h3>Items</h3><p class="body">Every item is set up once, with its type, category, make, model and unit.</p></div>
+<div class="card"><p class="num">2</p><h3>Receiving</h3><p class="body">Deliveries from a supplier are posted and added to On Hand stock.</p></div>
+<div class="card"><p class="num">3</p><h3>Request</h3><p class="body">Someone asks for items for a client, division, department, section or person.</p></div>
+<div class="card"><p class="num">4</p><h3>Approval</h3><p class="body">The approver the requestor chose approves or rejects the request.</p></div>
+<div class="card"><p class="num">5</p><h3>Issue or Assign</h3><p class="body">Disposable items are issued. Durable items are assigned as accountability.</p></div>
+<div class="card"><p class="num">6</p><h3>Return</h3><p class="body">Accountable items come back to stock, with a history of every return.</p></div>
+</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="items">
+<div class="cols">
+<div class="col-l">
+<div class="head" style="margin-bottom:0"><p class="eyebrow">Stock in · Items</p><h2>The item type decides the route</h2></div>
+<p class="lead">Each item carries a type. That one setting tells the system how the item leaves stock.</p>
+<p class="body">Set up once: Category, Type, Make, Model, Usage, Tags and Unit of Measurement, with singular and plural names.</p>
+</div>
+<div class="col-r">
+<div class="row"><h3>Expendable</h3><p class="body">Disposable, used up. Leaves stock through Issuance.</p></div>
+<div class="row am"><h3>Semi-Expendable</h3><p class="body">Kept and tracked. Leaves stock through Accountability.</p></div>
+<div class="row am"><h3>Non-Expendable</h3><p class="body">Kept and tracked. Leaves stock through Accountability.</p></div>
+</div>
+</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="receiving">
+<div class="head"><p class="eyebrow">Stock in · Supplier and Receiving</p><h2>Receive once, and stock follows</h2></div>
+<div class="chips">
+<div class="chip">Save</div><x-shape kind="arrow-right" style="width:56px; height:28px; background:#0B6E69"></x-shape>
+<div class="chip ok">Post</div><x-shape kind="arrow-right" style="width:56px; height:28px; background:#0B6E69"></x-shape>
+<div class="chip am">Unpost or Void</div>
+</div>
+<div class="grid3">
+<div class="mini"><h3>Supplier lookup</h3><p class="body">Suppliers are kept in their own list and picked from a lookup.</p></div>
+<div class="mini"><h3>Header and details</h3><p class="body">One receiving document with its items. A Trans No is assigned on save.</p></div>
+<div class="mini"><h3>Serial and Tag</h3><p class="body">Asked only when the quantity is 1, so each unit is identifiable.</p></div>
+</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="request">
+<div class="cols">
+<div class="col-l">
+<div class="head" style="margin-bottom:0"><p class="eyebrow">Stock out · Request</p><h2>Say who needs it, and who approves</h2></div>
+<p class="lead">The request names the requestor from the employee master. It prints as a PDF for signing.</p>
+</div>
+<div class="col-r">
+<div class="row"><h3>Needed by</h3><p class="body">Client / Deployment, Division, Department, Section or Person. Use any one or a combination.</p></div>
+<div class="row"><h3>Items</h3><p class="body">Add item, quantity and unit. Edit the quantity on the line.</p></div>
+<div class="row am"><h3>Approver</h3><p class="body">Chosen by the requestor from the list of active approvers, never themselves.</p></div>
+</div>
+</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="approval">
+<div class="head"><p class="eyebrow">Stock out · Approval</p><h2>A single, clear approval step</h2></div>
+<div class="chips">
+<div class="chip">New</div><x-shape kind="arrow-right" style="width:56px; height:28px; background:#0B6E69"></x-shape>
+<div class="chip">For Approval</div><x-shape kind="arrow-right" style="width:56px; height:28px; background:#0B6E69"></x-shape>
+<div class="chip ok">Approved</div><x-shape kind="arrow-right" style="width:56px; height:28px; background:#0B6E69"></x-shape>
+<div class="chip am">Issued</div>
+</div>
+<div class="rules">
+<div class="rule"><b>1</b><p>The requestor picks the approver before submitting.</p></div>
+<div class="rule"><b>2</b><p>Nobody can approve or reject their own request.</p></div>
+<div class="rule"><b>3</b><p>It appears only for the assigned approver, under My Obligation in the Employee Portal.</p></div>
+<div class="rule"><b>4</b><p>An approver can approve or reject. Only approved requests can be issued.</p></div>
+</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="compare">
+<div class="head"><p class="eyebrow">Stock out · Issuance and Accountability</p><h2>Two ways out, one rule: from an approved request</h2></div>
+<table class="tbl">
+<tr style="background:#12203A"><th style="width:22%; color:#F6F4EE"></th><th style="width:39%; color:#F6F4EE">Issuance</th><th style="width:39%; color:#F6F4EE">Accountability</th></tr>
+<tr><td><b>Items</b></td><td>Expendable (disposable)</td><td>Semi-Expendable and Non-Expendable</td></tr>
+<tr><td><b>Source</b></td><td>Approved Request only</td><td>Approved Request only</td></tr>
+<tr><td><b>Stock</b></td><td>Reduced when posted</td><td>Reduced when posted</td></tr>
+<tr><td><b>Comes back?</b></td><td>No</td><td>Yes, through Return</td></tr>
+<tr><td><b>Record</b></td><td>Issue record</td><td>Issue record plus return history</td></tr>
+</table>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="return">
+<div class="head"><p class="eyebrow">Accountability · Return</p><h2>Items come back, and the history stays</h2></div>
+<div class="grid3">
+<div class="card"><p class="num">1</p><h3>Post</h3><p class="body">The item is assigned and leaves On Hand stock.</p></div>
+<div class="card"><p class="num">2</p><h3>Return</h3><p class="body">Enter date, quantity, condition (Good or Damaged) and remarks. Stock goes back up.</p></div>
+<div class="card"><p class="num">3</p><h3>Void a return</h3><p class="body">A wrong return can be voided, and stock and balance are restored.</p></div>
+</div>
+<div class="call" style="margin-top:40px">The list shows <b style="color:#E8A23B">Not Yet Returned</b> for each document. Unposting or voiding is blocked once anything has been returned.</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="controls">
+<div class="head"><p class="eyebrow">Safeguards</p><h2>Built-in controls, no manual policing</h2></div>
+<div class="grid3">
+<div class="mini"><h3>No self-approval</h3><p class="body">A requestor can never approve or reject their own request.</p></div>
+<div class="mini"><h3>Assigned approver only</h3><p class="body">A request is visible only to the approver it was assigned to.</p></div>
+<div class="mini"><h3>Right item, right screen</h3><p class="body">Expendable items go to Issuance, durable items to Accountability.</p></div>
+<div class="mini"><h3>Quantity limits</h3><p class="body">A return cannot exceed what is still outstanding.</p></div>
+<div class="mini"><h3>Stock stays true</h3><p class="body">Posting, returning and voiding always adjust On Hand together.</p></div>
+<div class="mini"><h3>Locked after use</h3><p class="body">Posted, voided and returned documents cannot be edited or undone casually.</p></div>
+</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+<section id="next" class="tl">
+<div class="head"><p class="eyebrow">Planned next</p><h2>Where the module goes from here</h2></div>
+<div class="grid3" style="gap:48px">
+<div class="nx"><h3>Pull-out</h3><p class="body">Taking equipment out of service. Flow to be defined together.</p></div>
+<div class="nx"><h3>Sales</h3><p class="body">Selling items out of stock. Flow to be defined together.</p></div>
+<div class="nx"><h3>Transfer</h3><p class="body">Moving accountability from one person to another.</p></div>
+</div>
+<p class="foot">Equipment Module</p><p class="pg"></p>
+
+</section>
+</div>
+<div id="nav"><button id="pv">Previous</button><span id="ct"></span><button id="nx">Next</button><button id="fs">Full screen</button></div>
+<script>
+const S=[...document.querySelectorAll('#stage section')];let i=0;
+function fit(){const k=Math.min(innerWidth/1920,(innerHeight-48)/1080);document.getElementById('stage').style.transform='translate(-50%,-50%) scale('+k+')'}
+function show(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,j)=>s.classList.toggle('on',j==i));
+S.forEach((s,j)=>{s.style.counterReset='page '+j});ct.textContent=(i+1)+' / '+S.length;location.hash='#'+(i+1)}
+document.getElementById('pv').onclick=()=>show(i-1);document.getElementById('nx').onclick=()=>show(i+1);
+document.getElementById('fs').onclick=()=>document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();
+addEventListener('keydown',e=>{if(['ArrowRight','PageDown',' '].includes(e.key))show(i+1);if(['ArrowLeft','PageUp'].includes(e.key))show(i-1)});
+addEventListener('resize',fit);fit();show((parseInt(location.hash.slice(1))||1)-1);
+</script></body></html>
