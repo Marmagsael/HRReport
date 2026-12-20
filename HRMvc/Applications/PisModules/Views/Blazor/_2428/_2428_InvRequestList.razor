@@ -4,6 +4,7 @@
 @inject IInvrequesthdrDataAccess _hdr
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IInvrequestdtlDataAccess _dtl
+@inject IInvlookupDataAccess _lk
 
 <TelerikGrid TItem="InvrequesthdrModel"
              Data="@V.Hdrs"
@@ -164,7 +165,7 @@
     {
         V.ModalCaption = "New Request";
         V.IsEdit = false;
-        V.Hdr = new InvrequesthdrModel { TransNo = null, DocDate = DateTime.Today, Remarks = "", Status = "New", RequestedByName = Uc.UserName };
+        V.Hdr = new InvrequesthdrModel { TransNo = null, DocDate = DateTime.Today, Remarks = "", Status = "New", RequestedByName = await _lk._02EmployeeNameByUserId(Uc.UserId, V.Pisdb, V.PisSchema, V.Conn) ?? Uc.UserName };
         V.Lines = new();
         V.TargetErrorMsg = V.DateErrorMsg = V.LineErrorMsg = string.Empty;
         V.ShowEntryModal = true;

@@ -13,9 +13,13 @@ public class InvrequesthdrDataAccess : IInvrequesthdrDataAccess
         _sql = sql;
     }
 
+    private static string EmpNameOfUser(string? schema, string? pisSchema, string col, string fallback) => $@"coalesce((select trim(concat_ws(' ', trim(o.EMPLASTNM), trim(o.EMPFIRSTNM)))
+                                    from {pisSchema}.empmas p join {schema}.empmas o on trim(o.EMPNUMBER) = trim(p.EmpNumber)
+                                    where p.SystemId = {col} limit 1), {fallback})";
+
     private static string Select(string? schema, string? pisSchema) => $@"select h.*, c.CLNAME ClName, dv.Name DivName, d.Name DeptName, s.Name SecName,
                                 trim(concat_ws(' ', trim(e.EMPFIRSTNM), trim(e.EMPLASTNM))) EmpName,
-                                u.LoginName RequestedByName, a.LoginName ApprovedByName,
+                                {EmpNameOfUser(schema, pisSchema, "h.RequestedBy", "u.LoginName")} RequestedByName, {EmpNameOfUser(schema, pisSchema, "h.ApprovedBy", "a.LoginName")} ApprovedByName,
                                 trim(concat_ws(' ', trim(ae.EMPLASTNM), trim(ae.EMPFIRSTNM))) ApproverName
                          from {schema}.InvRequestHdr h
                          left join {schema}.client c on c.CLNUMBER = h.ClNumber
