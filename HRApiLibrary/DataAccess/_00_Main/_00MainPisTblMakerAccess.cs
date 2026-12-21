@@ -1878,7 +1878,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
     {
         string? sql = $@"CREATE TABLE  if not exists {schema}.RDivision (
                           Id int unsigned NOT NULL AUTO_INCREMENT,
-                          SName         Char(10)      Default NULL, 
+                          SName         Char(5)      Default NULL, 
                           Name          varchar(65)   Default NULL, 
                           SupervisorId  int           Default 0, 
                           PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=latin1; ";
