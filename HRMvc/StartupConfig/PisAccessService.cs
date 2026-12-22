@@ -92,6 +92,16 @@ public class PisAccessService
         return menus.Any(m => m?.Id == menuId);
     }
 
+    // -- The menu row is found by its Action ('14/2308', '02/0234'); a page without a menu row is not restricted --
+    public async Task<bool> CanOpenPathAsync(ClaimsPrincipal user, string path)
+    {
+        var uc     = PayClaimsHelper.UserToClaims(user);
+        var schema = Module == "pis" ? "MainPis" : "MainPay";
+        var row    = (await _menu._02(schema, uc.Conn ?? "") ?? []).FirstOrDefault(m => string.Equals(m?.Action?.Trim(), path, StringComparison.OrdinalIgnoreCase));
+        if (row == null) return true;
+        return await CanOpenAsync(user, row.Id ?? 0);
+    }
+
     public async Task<bool> CanOpenAsync(ClaimsPrincipal user, int menuId)
     {
         if (!await IsForCompanyTypeAsync(user, menuId)) return false;

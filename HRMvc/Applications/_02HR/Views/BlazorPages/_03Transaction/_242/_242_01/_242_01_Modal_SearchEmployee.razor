@@ -1,0 +1,43 @@
+﻿@using HRMvc.Applications._02HR._02Library
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._242._242_01
+@inject NotificationService _NotificationService;
+@inject DialogService       _DialogService; 
+
+<div class="msds-modal" >
+    <div class="msds-modal-content" style="max-width: 980px;">
+        <div class="modal-content  bg-opacity-75">
+            <div class="modal-header  bg-opacity-75">
+                <h1 class="modal-title fs-5" >Qualified Employees for Deployment</h1>
+                <button type="button" class="btn-close" @onclick="@(()=>ShowHideSearchModal(false))" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <_242_01_SearchEmployee V="@V" ChildAction="ChildAction"/>
+                <_242_01_EmployeeGrid  V="@V" ChildAction="ChildAction"/>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+
+
+@code{
+    [Parameter] public V242?                V               { get; set; } = new();
+    [Parameter] public UserClaimsModel?     UserClaims      { get; set; } = new();
+    [Parameter] public EventCallback        ChildAction     { get; set; }
+
+
+
+    async void ShowHideSearchModal(bool action){
+
+        if(action==false)
+        {
+            V.ShowSearchModal = false;
+            V.EmpmasListGrid = V.EmpmasList;
+            V.EmpmasGrid.Reload();
+        }
+        await ChildAction.InvokeAsync(); 
+    }
+}

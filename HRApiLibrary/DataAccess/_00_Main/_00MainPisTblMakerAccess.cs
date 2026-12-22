@@ -213,6 +213,8 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         await _01TranReinstatement(schema, connName);
         await _01TranReinstatementAppr(schema, connName);
         await _01TranReinstatementApprHistory(schema, connName);
+        await _01RecreateTranReinstatement(schema, connName);
+        await _01TranRecall(schema, connName);
 
 
         await _01EmpTranMovement(schema, connName);
@@ -2682,7 +2684,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
     {
         string? sql = $@"CREATE TABLE if not exists {schema}.Deviation (
                             Id          int unsigned NOT NULL AUTO_INCREMENT,
-                            Control_No  varchar(10) DEFAULT NULL,
+                            Control_No  varchar(12) DEFAULT NULL,
                             Prep_ById   int         DEFAULT 0,
                             Prep_Dt     date        DEFAULT NULL,
                             CoId        int         DEFAULT NULL,
@@ -2697,6 +2699,8 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                             DevEnd      date        DEFAULT NULL,
                         PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, conn);
+
+        await _sql.ExecuteCmd($@"ALTER TABLE {schema}.Deviation MODIFY Control_No varchar(12) DEFAULT NULL;", new { }, conn);
 
     }
     private async Task _01Emergency(string? schema, string? conn)
@@ -2827,6 +2831,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         string? sql = $@"CREATE TABLE IF NOT EXISTS  {schema}.TranDeployment (
                       `Id`                  int(10)     unsigned NOT NULL  AUTO_INCREMENT,
                       `IdEmpmas`            int(10)     unsigned    DEFAULT '0',
+                      `EmpNumber`           varchar(10)             DEFAULT NULL,
                       `TranNumber`          char(12)                DEFAULT NULL,
                       `PrepDate`            date                    DEFAULT NULL,
                       `DepStart`            date                    DEFAULT NULL,
@@ -2855,7 +2860,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         string? descPara = $@"DESC {schema}.TranDeployment";
         var columns = await _sql.FetchData<dynamic, dynamic>(descPara, new { }, conn);
 
-        var columnNames = new List<string> { "IdDeployment" };
+        var columnNames = new List<string> { "IdDeployment", "EmpNumber" };
 
         foreach (var columnName in columnNames)
         {
@@ -2867,12 +2872,15 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                 string? fieldDesc = "";
 
                 if (columnName == "IdDeployment") fieldDesc = "`IdDeployment`        int(10)     unsigned    DEFAULT '0' AFTER IdPayrollGrp";
+                if (columnName == "EmpNumber") fieldDesc = "`EmpNumber`           varchar(10) DEFAULT NULL AFTER IdEmpmas";
 
                 string? sql = $@"ALTER TABLE {schema}.TranDeployment ADD COLUMN {fieldDesc}";
 
                 await _sql.ExecuteCmd(sql, new { }, conn);
             }
         }
+
+        await _sql.ExecuteCmd($@"UPDATE {schema}.TranDeployment t JOIN {schema}.empmas e ON e.Id = t.IdEmpmas SET t.EmpNumber = e.EmpNumber WHERE t.EmpNumber IS NULL;", new { }, conn);
     }
 
     private async Task _01RecreateTranDeploymentApproval(string? schema, string? conn)
@@ -2880,7 +2888,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         string? descPara = $@"DESC {schema}.trandeploymentapproval";
         var columns = await _sql.FetchData<dynamic, dynamic>(descPara, new { }, conn);
 
-        var columnNames = new List<string> { "IdDeployment" };
+        var columnNames = new List<string> { "IdDeployment", "EmpNumber" };
 
         foreach (var columnName in columnNames)
         {
@@ -2892,12 +2900,15 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                 string? fieldDesc = "";
 
                 if (columnName == "IdDeployment") fieldDesc = "`IdDeployment`        int(10)     unsigned    DEFAULT '0' AFTER IdPayrollGrp";
+                if (columnName == "EmpNumber") fieldDesc = "`EmpNumber`           varchar(10) DEFAULT NULL AFTER IdEmpmas";
 
                 string? sql = $@"ALTER TABLE {schema}.trandeploymentapproval ADD COLUMN {fieldDesc}";
 
                 await _sql.ExecuteCmd(sql, new { }, conn);
             }
         }
+
+        await _sql.ExecuteCmd($@"UPDATE {schema}.trandeploymentapproval t JOIN {schema}.empmas e ON e.Id = t.IdEmpmas SET t.EmpNumber = e.EmpNumber WHERE t.EmpNumber IS NULL;", new { }, conn);
     }
 
     private async Task _01TranDeploymentApproval(string? schema, string? conn)
@@ -2905,6 +2916,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         string? sql = $@"CREATE TABLE IF NOT EXISTS  {schema}.TranDeploymentApproval (
                       `Id`                  int(10)     unsigned NOT NULL AUTO_INCREMENT,
                       `IdEmpmas`            int(10)     unsigned    DEFAULT '0',
+                      `EmpNumber`           varchar(10)             DEFAULT NULL,
                       `TranNumber`          char(12)                DEFAULT NULL,
                       `PrepDate`            date                    DEFAULT NULL,
                       `DepStart`            date                    DEFAULT NULL,
@@ -3264,11 +3276,57 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         await _sql.ExecuteCmd(sql, new { }, conn);
     }
 
+    private async Task _01RecreateTranReinstatement(string? schema, string? conn)
+    {
+        foreach (var table in new[] { "TranReinstatement", "TranReinstatementApproval" })
+        {
+            var columns = await _sql.FetchData<dynamic, dynamic>($@"DESC {schema}.{table}", new { }, conn);
+            if (!columns.Any(c => c.Field == "EmpNumber"))
+                await _sql.ExecuteCmd($@"ALTER TABLE {schema}.{table} ADD COLUMN `EmpNumber` varchar(10) DEFAULT NULL AFTER IdEmpmas", new { }, conn);
+
+            await _sql.ExecuteCmd($@"UPDATE {schema}.{table} t JOIN {schema}.empmas e ON e.Id = t.IdEmpmas SET t.EmpNumber = e.EmpNumber WHERE t.EmpNumber IS NULL;", new { }, conn);
+        }
+    }
+
+    private async Task _01TranRecall(string? schema, string? conn)
+    {
+        foreach (var table in new[] { "Tranrecall", "Tranrecallapproval" })
+        {
+            string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.{table} (
+                      `Id`            int(10)     unsigned NOT NULL AUTO_INCREMENT,
+                      `TranNumber`    char(12)                DEFAULT NULL,
+                      `IdEmpmas`      int(10)     unsigned    DEFAULT '0',
+                      `EmpNumber`     varchar(10)             DEFAULT NULL,
+                      `Mode`          char(3)                 DEFAULT NULL,
+                      `TrnDate`       date                    DEFAULT NULL,
+                      `ReportOn`      date                    DEFAULT NULL,
+                      `IdDeployment`  int(10)     unsigned    DEFAULT '0',
+                      `Reason`        varchar(250)            DEFAULT NULL,
+                      `Prep_ById`     int(10)     unsigned    DEFAULT '0',
+                      PRIMARY KEY (`Id`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+            await _sql.ExecuteCmd(sql, new { }, conn);
+        }
+
+        string? hist = $@"CREATE TABLE IF NOT EXISTS {schema}.Tranrecallapprovalhistory (
+                      `Id`                int(10)     unsigned NOT NULL AUTO_INCREMENT,
+                      `TranNumber`        char(12)             DEFAULT NULL,
+                      `Date`              datetime             DEFAULT NULL,
+                      `UserId`            int(10)     unsigned DEFAULT NULL,
+                      `Status`            char(12)             DEFAULT NULL,
+                      `ApproverId`        int(10)     unsigned DEFAULT NULL,
+                      `ApproverRemarks`   char(150)            DEFAULT NULL,
+                      PRIMARY KEY (`Id`)
+                    ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(hist, new { }, conn);
+    }
+
     private async Task _01TranReinstatement(string? schema, string? conn)
     {
         string? sql = $@"CREATE TABLE IF NOT EXISTS  {schema}.TranReinstatement (
                       `Id`                  int(10)     unsigned NOT NULL  AUTO_INCREMENT,
                       `IdEmpmas`            int(10)     unsigned    DEFAULT '0',
+                      `EmpNumber`           varchar(10)             DEFAULT NULL,
                       `TranNumber`          char(12)                DEFAULT NULL,
                       `PrepDate`            date                    DEFAULT NULL,
                       `DepStart`            date                    DEFAULT NULL,
@@ -3298,6 +3356,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         string? sql = $@"CREATE TABLE IF NOT EXISTS  {schema}.TranReinstatementApproval (
                       `Id`                  int(10)     unsigned NOT NULL AUTO_INCREMENT,
                       `IdEmpmas`            int(10)     unsigned    DEFAULT '0',
+                      `EmpNumber`           varchar(10)             DEFAULT NULL,
                       `TranNumber`          char(12)                DEFAULT NULL,
                       `PrepDate`            date                    DEFAULT NULL,
                       `DepStart`            date                    DEFAULT NULL,
@@ -3348,6 +3407,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                           `EmpmasId`    int(10) unsigned NULL,
                           `MovDate`     date         NULL,
                           `MovNumber`   varchar(12)  NULL,
+                          `EmpNumber`   varchar(10)  NULL,
                           `TranStart`   date         NULL,
                           `TranEnd`     date         NULL,
                           `Remarks`     varchar(180) NULL,
@@ -3365,7 +3425,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         string? desc = $@"DESC {schema}.emptranmovement;";
         var existingColumn = await _sql.FetchData<dynamic, dynamic>(desc, new { }, conn);
 
-        var newColumn = new List<string> { "UserId", "DateRecorded" };
+        var newColumn = new List<string> { "UserId", "DateRecorded", "EmpNumber" };
 
         foreach (var item in newColumn)
         {
@@ -3376,6 +3436,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
 
                 if (item == "UserId") columnDesc = "UserId int(10) unsigned DEFAULT NULL AFTER MovNumber";
                 if (item == "DateRecorded") columnDesc = "DateRecorded datetime default null AFTER UserId";
+                if (item == "EmpNumber") columnDesc = "EmpNumber varchar(10) DEFAULT NULL AFTER MovNumber";
 
 
                 string? sql = $@"ALTER TABLE {schema}.emptranmovement ADD COLUMN {columnDesc}";
@@ -3383,7 +3444,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
             }
         }
 
-
+        await _sql.ExecuteCmd($@"UPDATE {schema}.emptranmovement m JOIN {schema}.empmas e ON e.Id = m.EmpmasId SET m.EmpNumber = e.EmpNumber WHERE m.EmpNumber IS NULL;", new { }, conn);
     }
 
     private async Task _01Para(string? schema, string? conn)

@@ -1,0 +1,106 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+@using Telerik.SvgIcons
+
+@inject IInvmovementDataAccess _da
+
+<link rel="stylesheet" href="css/inv-movement.css" />
+
+<TelerikRootComponent>
+    <div class="invmv">
+        <h5 class="invmv-title">Accountability Report</h5>
+
+        <div class="invmv-bar">
+            <TelerikButton OnClick="@Load" ThemeColor="primary" Icon="@SvgIcon.Search" Enabled="@(!busy)">Refresh</TelerikButton>
+            <div class="invmv-field">
+                <label>Show</label>
+                <TelerikDropDownList Data="@views" Value="@view" ValueChanged="@((string v) => { view = v; Filter(); })" Width="200px" />
+            </div>
+            <div class="invmv-field">
+                <label>Search</label>
+                <TelerikTextBox Value="@search" ValueChanged="@((string v) => { search = v; Filter(); })" DebounceDelay="250" Placeholder="Holder, item, serial or tag" Width="260px" />
+            </div>
+            <div class="invmv-summary">@summary</div>
+        </div>
+        <div class="invmv-note">Posted Accountability documents. Outstanding is the quantity issued minus the quantity returned.</div>
+
+        @if (error != null)
+        {
+            <div class="alert alert-danger py-2">@error</div>
+        }
+
+        <TelerikLoaderContainer Visible="@busy" />
+
+        <TelerikGrid Data="@shown" TItem="InvaccountrepModel" Pageable="true" PageSize="50" Sortable="true" Resizable="true" Height="65vh" Size="@ThemeConstants.Grid.Size.Small">
+            <GridToolBarTemplate>
+                <GridCommandButton Command="ExcelExport" Icon="@SvgIcon.FileExcel" Enabled="@(shown.Count > 0)">Export to Excel</GridCommandButton>
+            </GridToolBarTemplate>
+            <GridExport>
+                <GridExcelExport FileName="AccountabilityReport" AllPages="true" />
+            </GridExport>
+            <GridSettings>
+                <GridPagerSettings PageSizes="@pageSizes" />
+            </GridSettings>
+            <GridColumns>
+                <GridColumn Field="@nameof(InvaccountrepModel.DocDate)" Title="Date" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+                <GridColumn Field="@nameof(InvaccountrepModel.TransNo)" Title="Trans No" Width="90px" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvaccountrepModel.EmpNumber)" Title="Emp No." Width="90px" />
+                <GridColumn Field="@nameof(InvaccountrepModel.Holder)" Title="Accountable Person" Width="220px" />
+                <GridColumn Field="@nameof(InvaccountrepModel.ItemCode)" Title="Item Code" Width="110px" />
+                <GridColumn Field="@nameof(InvaccountrepModel.ItemName)" Title="Item" Width="220px" />
+                <GridColumn Field="@nameof(InvaccountrepModel.SerialNo)" Title="Serial No" Width="130px" />
+                <GridColumn Field="@nameof(InvaccountrepModel.TagNo)" Title="Tag No" Width="110px" />
+                <GridColumn Field="@nameof(InvaccountrepModel.Qty)" Title="Issued" Width="90px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvaccountrepModel.Returned)" Title="Returned" Width="90px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvaccountrepModel.Outstanding)" Title="Outstanding" Width="110px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+            </GridColumns>
+            <NoDataTemplate>
+                <div class="text-center text-secondary p-4">No records found.</div>
+            </NoDataTemplate>
+        </TelerikGrid>
+    </div>
+</TelerikRootComponent>
+
+@code {
+    [Parameter] public HRApiLibrary.Models._00_Main.UserClaimsModel Uc { get; set; } = new();
+
+    List<InvaccountrepModel> rows = [], shown = [];
+    List<int?> pageSizes = [25, 50, 100, 500, null];
+    string[] views = ["Outstanding only", "All issued"];
+    string view = "Outstanding only", search = "", summary = "";
+    string? error;
+    bool busy;
+
+    string Opis => (Uc.OpisDb ?? "").Trim();
+    string Conn => Uc.Conn ?? "";
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        error = null;
+        busy = true;
+        try { rows = await _da._02Accountability(Opis, Conn); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2444 failed (OpisDb={Opis}): {ex}");
+            rows = [];
+            error = "Unable to load the accountability report.";
+        }
+        finally { busy = false; }
+        Filter();
+    }
+
+    void Filter()
+    {
+        var text = (search ?? "").Trim();
+        shown = rows.Where(r => (view == "All issued" || r.Outstanding > 0)
+                             && (text == "" || (r.Holder ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.EmpNumber ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.ItemName ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.ItemCode ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.SerialNo ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.TagNo ?? "").Contains(text, StringComparison.OrdinalIgnoreCase))).ToList();
+        summary = $"Lines: {shown.Count}    Outstanding: {shown.Sum(r => r.Outstanding):N2}";
+    }
+}

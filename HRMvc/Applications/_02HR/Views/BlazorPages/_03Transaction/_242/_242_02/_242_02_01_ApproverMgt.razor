@@ -1,0 +1,222 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+
+<div>Module : @Module</div>
+
+<div class="mb-3 w-100 bordered  ">
+    <div class="w-100 text-start p-1 mt-1 bg-dark text-white d-flex justify-content-between">
+        <div class="p-2"><h6>@Hdrname</h6></div>
+        <div class="px-3 py-1">
+            <button @onclick="HideEntry" class="btn btn-sm  btn-outline-warning">Exit</button>
+        </div>
+    </div>
+
+    @if (!showNewEntry)
+    {
+        <div class="w-100 bg-secondary bg-opacity-10 p-1 d-flex float-start ">
+            <button @onclick="(()=>showNewEntry=true)" class="btn btn-outline-secondary btn-sm">Add Approver</button>
+        </div>
+    }
+
+    @if (showNewEntry)
+    {
+        <div class="w-100 float-start ">
+            <div class="w-100 text-start p-1 mt-1 d-flex justify-content-between bordered-top border-bottom">
+
+                <div class="p-2 d-flex gap-2 ">
+
+                    <div >
+                        <RadzenTextBox @bind-Value="lname" Placeholder="Lastname or Firstname" />
+                    </div>
+                    
+                    <div class="py-1">
+                        <button @onclick="SearchPisEmpmas" class="btn btn-secondary">Search</button>
+                    </div>
+
+                </div>
+
+                <div class="px-3 py-2 ">
+                    <button @onclick="(()=>showNewEntry=false)" class="btn text-info bordered btn-sm ">Exit</button>
+                </div>
+            </div>
+        </div>
+
+        @if(pisEmpmass?.Count > 0 ) 
+        { 
+            <_242_02_01_01_Emplist 
+                V           ="@V" 
+                ChildAction ="ChildActionCatcher" 
+                PisEmpmass  ="@pisEmpmass" 
+                Module      ="@Module" /> 
+        }
+        
+    }
+
+    <div class="w-100 float-start mt-4">
+        <div class="w-100 bg-secondary d-flex float-start p-1 px-2 text-white ">Approver List</div>
+        @{
+            var rdApprovers = V.RDepApproverDeps; 
+
+            switch (Module)
+            {
+                case "DEV":
+                    rdApprovers = V.RDepApproverDivs;
+                    break; 
+                
+
+                case "DICIP":
+                    rdApprovers = V.RDepApproverDicips;
+                    break;
+
+                case "REINS":
+                    rdApprovers = V.RDepApproverReinss;
+                    break; 
+                
+                case "CE":
+                    rdApprovers = V.RDepApproverCEs;
+                    break;    
+
+                default:
+                    break; 
+            }
+        }
+
+        <_242_02_01_02_ApproverList 
+            Module="@Module" 
+            V="@V" 
+            RdepApprovers="@rdApprovers" 
+            ChildAction="ChildActionCatcher" />
+
+    </div>
+
+
+
+    
+</div>
+
+
+
+
+@inject IRdepapproverDataAccess _rdepapprover; 
+@inject IPisEmpmasDataAccess    _pisempmas; 
+@inject IEmpmasInternalDataAccess _empmas; 
+
+
+@code {
+    bool                        showNewEntry    = false;
+    string                      lname           = string.Empty;
+    List<PisEmpmasModel?>?      pisEmpmass      = new();
+
+    [Parameter] public V242         V               { get; set; } = new();
+    [Parameter] public string?      Module          { get; set; } = "DEP";
+
+    [Parameter] public string?      Hdrname         { get; set; } = "Deployment Approver";
+    [Parameter] public EventCallback ChildAction    { get; set; }
+
+    async Task SearchPisEmpmas()
+    {
+        pisEmpmass = new();
+
+        var result = await _pisempmas._02FilterByName(lname, V.pisdb!, V.conn!);
+
+        var rDepApprovers = V.RDepApproverDeps; 
+        switch (Module)
+        {
+            
+            case "DEV":
+                rDepApprovers = V.RDepApproverDivs;
+                break;
+
+            case "DICIP":
+                rDepApprovers = V.RDepApproverDicips;
+                break;
+
+            case "REINS":
+                rDepApprovers = V.RDepApproverReinss;
+                break;
+
+            case "CE":
+                rDepApprovers = V.RDepApproverCEs;
+                break;
+
+            default:
+                break;
+        }
+
+
+        if (rDepApprovers != null && result != null)
+        {
+            var res = result.Where(p => !rDepApprovers.Any(appr => appr?.Systemid == p!.SystemId)).ToList();
+
+            if (res.Count > 0)
+            {
+                pisEmpmass = res; 
+            }
+        }
+
+        await ChildAction.InvokeAsync(); 
+        StateHasChanged();
+    }
+
+    async Task HideEntry()
+    {
+        V.Action = "HideEntry"; 
+        await ChildAction.InvokeAsync(); 
+    }
+
+    async Task ChildActionCatcher()
+    {
+        if (V.Action == "SaveApprover")     await SaveApprover(); 
+        if (V.Action == "RemoveApprover")   await RemoveApprover();
+
+        await ChildAction.InvokeAsync();
+        StateHasChanged(); 
+    }
+
+    async Task SaveApprover()
+    {
+        await FetchApprover(); 
+        await SearchPisEmpmas();
+    }
+    
+    async Task RemoveApprover()
+    {
+        await FetchApprover(); 
+        await SearchPisEmpmas();
+    }
+
+    async Task FetchApprover()
+    {
+
+        switch (Module)
+        {
+            case "DEP":
+                V.RDepApproverDeps = await _rdepapprover._02ByModule(Module!, V.pisdb!, V.conn!);
+                break;
+
+            case "DEV":
+                V.RDepApproverDivs = await _rdepapprover._02ByModule(Module!, V.pisdb!, V.conn!);
+                break;
+
+            case "DICIP":
+                V.RDepApproverDicips = await _rdepapprover._02ByModule(Module!, V.pisdb!, V.conn!);
+                break;
+
+            case "REINS":
+                V.RDepApproverReinss = await _rdepapprover._02ByModule(Module!, V.pisdb!, V.conn!);
+                break;
+
+            case "CE":
+                V.RDepApproverCEs = await _rdepapprover._02ByModule(Module!, V.pisdb!, V.conn!);
+                break;
+
+
+            default:
+                break;
+        }
+    }
+
+
+}

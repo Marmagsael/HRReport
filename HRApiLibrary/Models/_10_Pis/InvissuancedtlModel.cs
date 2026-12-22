@@ -26,7 +26,7 @@ namespace HRApiLibrary.Models._10_Pis
         public decimal? Available { get; set; }
         public decimal? up { get; set; }
 
-        public string Label => $"Receiving #{RcvTransNo}  |  Avail {Available:N2}"
+        public string Label => $"{(RcvTransNo == null ? "Adjustment" : "Receiving #" + RcvTransNo)}  |  Avail {Available:N2}"
             + (string.IsNullOrWhiteSpace(SerialNo) ? "" : $"  |  SN {SerialNo!.Trim()}")
             + (string.IsNullOrWhiteSpace(TagNo) ? "" : $"  |  Tag {TagNo!.Trim()}");
     }

@@ -975,6 +975,14 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
                             (2427, 'Dtl-Report', 2401, 1, 'fa-solid fa-user-check', 'Approvers', '14/2427', 2403),
                             (2429, 'Dtl-Report', 2401, 1, 'fa-solid fa-user-shield', 'Accountability', '14/2429', 2402);", new { }, connName);
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Odr = 2403 WHERE Id = 2427 AND Odr = 2402", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2430, 'SHdr-Report', 2000, 1, 'fa-solid fa-right-left', 'Inventory Transaction', NULL, 2430)", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET IdParent = 2430 WHERE Id IN (2425, 2426, 2428, 2429) AND IdParent = 2401", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2431, 'Dtl-Report', 2430, 1, 'fa-solid fa-scale-balanced', 'Adjustment', '14/2431', 2404)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2440, 'SHdr-Report', 2000, 1, 'fa-solid fa-chart-column', 'Inventory Report', NULL, 2440)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2441, 'Dtl-Report', 2440, 1, 'fa-solid fa-arrow-right-arrow-left', 'Inventory Movement', '14/2441', 2441)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2442, 'Dtl-Report', 2440, 1, 'fa-solid fa-address-card', 'Stock Card', '14/2442', 2442)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2443, 'Dtl-Report', 2440, 1, 'fa-solid fa-boxes-stacked', 'Stock On Hand', '14/2443', 2443)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2444, 'Dtl-Report', 2440, 1, 'fa-solid fa-user-shield', 'Accountability Report', '14/2444', 2444)", new { }, connName);
 
         // -- Old Equipment Entry / Summary / Quick Deployment / Memorandum Receipt pages were removed --
         await _sql.ExecuteCmd("DELETE FROM MainPis.Menu WHERE IdParent = 2401 AND Id IN (2403, 2404, 2405, 2406)", new { }, connName);

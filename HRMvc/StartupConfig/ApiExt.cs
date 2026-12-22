@@ -117,6 +117,7 @@ public static class ApiExt
         builder.Services.AddScoped<ITranreinstatementDataAccess, TranreinstatementDataAccess>();
         builder.Services.AddScoped<ITranreinstatementapprovalDataAccess, TranreinstatementapprovalDataAccess>();
         builder.Services.AddScoped<ITranreinstatementapprovalhistoryDataAccess, TranreinstatementapprovalhistoryDataAccess>();
+        builder.Services.AddScoped<ITranrecallDataAccess, TranrecallDataAccess>();
 
         builder.Services.AddScoped<IEmptranmovementDataAccess, EmptranmovementDataAccess>();
         builder.Services.AddScoped<IParaDataAccess, ParaDataAccess>();
@@ -254,6 +255,9 @@ public static class ApiExt
         builder.Services.AddScoped<IInvreturnDataAccess, InvreturnDataAccess>();
         builder.Services.AddScoped<IInvlookupDataAccess, InvlookupDataAccess>();
         builder.Services.AddScoped<IInvrequesthdrDataAccess, InvrequesthdrDataAccess>();
+        builder.Services.AddScoped<IInvadjustmentDataAccess, InvadjustmentDataAccess>();
+        builder.Services.AddScoped<IInvmovementDataAccess, InvmovementDataAccess>();
+        builder.Services.AddScoped<IAsghistDataAccess, AsghistDataAccess>();
         builder.Services.AddScoped<IInvrequestdtlDataAccess, InvrequestdtlDataAccess>();
         builder.Services.AddScoped<IInvapproverDataAccess, InvapproverDataAccess>();
         builder.Services.AddScoped<IInvreceivingdtlDataAccess, InvreceivingdtlDataAccess>();

@@ -1,0 +1,517 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.DataAccess._90_Utils
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@using HRMvc.Applications._02HR.Views.BlazorPages._00Library
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._242._242_02
+
+@inject NotificationService _NotificationService;
+@inject DialogService _DialogService;
+
+
+<RadzenDialog />
+<RadzenNotification />
+
+
+
+@if (V == null || V.TrandeviationAppr == null) return;
+
+@if (isLoading)
+{
+    <div class="loading-overlay">
+        @*<RadzenIcon Icon="pending" Style="font-size: 48px; color: gray;" />*@
+    </div>
+}
+    <div class="w-100 background-div ">
+    <div class="w-100 p-1 bg-secondary bg-opacity-10 border-bottom d-flex gap-2">
+        <RadzenButton Text="Save"  class="btn-gray" Disabled=@V.SaveDisabled  Click="@SaveDeviation"/>
+        <RadzenButton Text="Post"  class="btn-gray" Disabled=@V.PostDisabled  Click="@PostDeviation" />
+        <RadzenButton Text="Print" class="btn-gray" Disabled=@V.PrintDisabled />
+    </div>
+
+    <div class="p-1">
+        <div class="w-100  py-1 ">
+
+            @if (V.ShowErrorMessage)
+            {
+                <div class="px-2">
+                    <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="false" Variant="Variant.Flat" Shade="Shade.Lighter">
+                        Please enter values for the required fields below.
+                    </RadzenAlert>
+                </div>
+            }
+
+
+            <div class="p-2">
+                <RadzenFieldset Text="Transaction">
+                    @*--- TRN Number *@
+                    <div class="d-flex gap-2 py-1">
+                        <div class="@lwidth p-2">TRN Number </div>
+                        <div class="w-100">
+                            <RadzenTextBox @bind-Value="@V.TrandeviationAppr.TranNumber" Name="TranNumber" class="w-200p" Disabled />
+                        </div>
+                    </div>
+
+                    @*--- TRN Date *@
+                    <div class="d-flex gap-2 pt-1">
+                        <div class="@lwidth p-2">TRN Date <span class="text-danger">*</span></div>
+                        <div class="w-100">
+                            <RadzenDatePicker @bind-Value="@V.TrandeviationAppr.PrepDate" DateFormat="MM / dd / yyyy " Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=@V.SaveDisabled />
+                        </div>
+                    </div>
+                </RadzenFieldset>
+
+                <RadzenFieldset Text="Details" class="fw-bold">
+                    <div class="fw-normal">
+                        <div class="w-100  py-1">
+
+                            <div class=" bordered py-1 bg-secondary bg-opacity-10 br-5">
+                                @*--- Deployment Mode *@
+                                <div class="d-flex gap-2 py-1 ">
+                                    <div class="@lwidth p-2">Movement  </div>
+                                    <div class="w-100 ">
+                                        <RadzenTextBox Value="For Deviation" Style="width: 100%; max-width: 200px;" Disabled=true />
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            @*--- Report Date *@
+                            <div class="d-flex gap-2 py-1 pt-2">
+                                <div class="@lwidth p-2">Date To Report <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <div class="">
+                                        <RadzenDatePicker @bind-Value="@V.TrandeviationAppr.ReportDate" DateFormat="MM / dd / yyyy " Name="reportDate" class="w-200p" Disabled=@V.SaveDisabled />
+                                        @* <RadzenDatePicker @bind-Value="@V!.TrandeviationAppr.ReportDate" DateFormat="hh:mm tt" HourFormat="12" Name="reportTime" class="w-200p pt-2 pt-lg-0" Placeholder="Report Time" PopupRenderMode="PopupRenderMode.Initial" ShowTime="true" ShowTimeOkButton="true" TimeOnly="true" Disabled=@V.SaveDisabled /> *@
+                                    </div>
+                                </div>
+                            </div>
+
+                            @*--- Reason or Instruction *@
+                            <div class="d-flex gap-2 py-1  ">
+                                <div class="@lwidth p-2">Reason/Instruction <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <RadzenTextArea @bind-Value="@V.TrandeviationAppr.Remarks" Rows="3" Cols="49" MaxLength="180" class="max-width: 450px;" Disabled=@V.SaveDisabled />
+                                </div>
+                            </div>
+                            @*--- Attachment *@
+                            <div class="d-flex gap-2  border-bottom ">
+                                <div class="@lwidth p-2">Attachment <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <RadzenTextArea @bind-Value="@V.TrandeviationAppr.Link" Placeholder="https://example.com" Rows="1" Cols="49" MaxLength="180" class="max-width: 450px;" Disabled=@V.SaveDisabled />
+                                </div>
+                            </div>
+
+
+
+                            @*--- Allegation *@
+                            <div class="d-flex gap-2 py-1">
+                                <div class="@lwidth p-2">Allegation <span class="text-danger">*</span></div>
+                                <div class="w-100">
+
+                                    <RadzenDropDown TValue="string"
+                                    @bind-Value="@V.TrandeviationAppr.Allegation"
+                                    Data="@V.AllegationList"
+                                    ValueProperty="DEV_NO"
+                                    TextProperty="DEV_NAME"
+                                    Style="width: 100%; max-width: 405px;"
+                                    Name="ddAllegation"
+                                    Disabled=@V.SaveDisabled 
+                                    Change="AllegationChange"/>
+                                </div>
+                            </div>
+
+                            @*--- Frequency *@
+                            <div class="d-flex gap-2 py-1 ">
+                                <div class="@lwidth p-2">Times Committed <span class="text-danger">*</span></div>
+                                <div class="w-100 ">
+                                    <RadzenNumeric @bind-Value="@V.TrandeviationAppr.TimesCommitted" Disabled=true class="w-200p" />
+                                </div>
+                            </div>
+
+                            @*--- Occur Date *@
+                            <div class="d-flex gap-2 py-1 pt-2  border-bottom">
+                                <div class="@lwidth p-2">Date Committed <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <div class="">
+                                        <RadzenDatePicker @bind-Value="@V.TrandeviationAppr.OccurDate" DateFormat="MM / dd / yyyy " Name="occurDate" class="w-200p" Disabled=@V.SaveDisabled Max="DateTime.Today" />
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            @* Set Status To *@
+                            @*--- Status *@
+                            <div class="d-flex gap-2 py-1 pt-2">
+                                <div class="@lwidth p-2">Set Status To <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <div class="">
+                                        <RadzenDropDown TValue="int?"
+                                        @bind-Value="@V.TrandeviationAppr.EmpStatusId"
+                                        Data="@V.RempStatusList"
+                                        ValueProperty="Id"
+                                        TextProperty="Name"
+                                        Style="width: 100%; max-width: 405px;"
+                                        Name="ddRempStat"
+                                        Disabled=@V.SaveDisabled
+                                        /> 
+                                        @* modal, check the status to display in the dd *@
+                                        @* <button class="btn btn-sm b-btn-black-outline" @onclick="ShowStatusSettingModal" disabled=@V.SaveDisabled>...</button>  *@
+                                    </div>
+                                </div>
+                            </div>
+
+                            @*--- Mark as Approve ---------------- *@
+                            <div class="d-flex gap-2 py-2 d-none">
+                                <div class="@lwidth p-2"> &nbsp; </div>
+                                <div class="w-100 d-flex gap-2">
+                                    <div class="p-1"><RadzenCheckBox @bind-Value="markAsApproved" class="my-checkbox"  /> </div>
+                                    <div class="p-1">Mark As Approved</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </RadzenFieldset>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+
+@inject IParaDataAccess _para;
+@inject ITrandeviationapprovalDataAccess _trandevappr;
+@inject ITrandeviationDataAccess _trandev;
+@inject ITrandeviationapprovalhistoryDataAccess _trandevhist;
+@inject ITrandeviationotherDataAccess _trandevother;
+@inject IDeviationDataAccess _deviation;
+@inject IDeprecDataAccess _deprec;
+@inject IEmptranmovementDataAccess _emptrnmov;
+
+@code {
+
+
+    string  lwidth = "w-200p";
+    bool    markAsApproved        = true;
+    bool    isLoading               = false;
+    string  notifMessage            = string.Empty;
+    string  status                  = string.Empty;
+
+
+    [Parameter] public V243?                 V          { get; set; } = new();
+    [Parameter] public UserClaimsModel?      UserClaims { get; set; } = new();
+    [Parameter] public EventCallback        ChildAction { get; set; }
+
+
+    void ChildActionCatcher()
+    {
+    }
+
+    private bool IsDeviationObjectReady()
+    {
+        return V != null && V.TrandeviationAppr != null;
+    }
+
+
+    private async Task SaveDeviation()
+    {
+        if (!IsDeviationObjectReady() || !IsValidField()) return;
+        
+        isLoading = true;
+        StateHasChanged();          
+        await Task.Yield();         
+
+        if ((V?.TrandeviationAppr?.Id ?? 0) == 0)  await InsertDeviation();
+        else  await UpdateDeviation();
+
+        NotifyUpdate(status, notifMessage);
+        V.PostDisabled = false;
+        isLoading = false;
+         StateHasChanged();   
+    }
+
+
+    private async Task InsertDeviation()
+    {
+        if (V.TrandeviationAppr == null && V.Employee == null) return;
+
+        //1. Generate TRN Number
+        string trnno = await MsdsDataAccess.GenerateTrnNumber(V.Mode ?? "Dev", _para, V.pisdb!, V.conn!);
+
+        V.TrandeviationAppr!.TranNumber  = trnno;
+        V.TrandeviationAppr.IdEmpmas    = V.Employee!.EmpmasId;
+        V.TrandeviationAppr.Mode        = V.Mode ?? "Dev";
+
+
+        //2. Insert record into trandevappr
+        var insertRes = await _trandevappr._01(V.TrandeviationAppr, V.pisdb!, V.conn!);
+        if (insertRes == null)
+        {
+            status          = "Failed!";
+            notifMessage    = "Failed to save the record.";
+            return;
+        }
+        V.TrandeviationAppr.Id = insertRes.Id;
+
+        //3. Check if status has changed
+        await UpdateDeprecAndMovement("Save");
+
+        status          = "Success!";
+        notifMessage    = "The record has been saved successfully.";
+
+
+    }
+
+    private async Task UpdateDeviation()
+    {
+        if (V.TrandeviationAppr == null && V.Employee == null) return;
+
+        //1. Update record into trandevappr
+        var updateRes = await _trandevappr._03(V.TrandeviationAppr.Id, V.TrandeviationAppr, V.pisdb!, V.conn!);
+        if (updateRes == null)
+        {
+            status          = "Failed!";
+            notifMessage    = "Failed to update the record.";
+            return;
+        }
+
+        //2. Check if status has changed
+        await UpdateDeprecAndMovement("Save");
+
+        status          = "Success!";
+        notifMessage    = "The record has been updated successfully.";
+    }
+
+
+    private async Task PostDeviation()
+    {
+        
+
+        if (!IsDeviationObjectReady() || !IsValidField()) return;
+        isLoading = true;
+         StateHasChanged();   
+
+        //1. Check if Status has change
+        await UpdateDeprecAndMovement("Save");
+
+        //2. Insert record in Trandevappr
+        var trandev = ConvertToTrandev(V.TrandeviationAppr!);
+        var insertRes = await _trandev._01(trandev, V.pisdb!, V.conn!);
+        if (insertRes == null)
+        {
+            status          = "Failed!";
+            notifMessage    = "Failed to post the record.";
+            return;
+        }
+
+        //3. Remove trandevappr
+        var deleteRes = await _trandevappr._04(V.TrandeviationAppr!.Id, V.pisdb!, V.conn!);
+        if (deleteRes != null)
+        {
+            status = "Failed!";
+            notifMessage = "Failed to post the record.";
+            return;
+        }
+
+        int userId = UserClaims!.UserId ?? -1;
+
+        //4. Log in History 
+        var history = new TrandeviationapprovalhistoryModel()
+            {
+                TranNumber  = V.TrandeviationAppr!.TranNumber!,
+                Date        = DateTime.Now,
+                UserId      = userId,
+                Status      = "Posted",
+                ApproverId  = 0,
+                ApproverRemarks = string.Empty
+            };
+
+        var insertHisRes = await _trandevhist._01(history, V.pisdb!, V.conn!);
+        if(insertHisRes == null)
+        {
+            status = "Failed!";
+            notifMessage = "Failed to post the record.";
+            return;
+        }
+
+        //5. Update Deviation 
+        var deviation = new DeviationModel()
+        {
+            Control_no = V.TrandeviationAppr.TranNumber,
+            Prep_byid   = userId, 
+            Prep_dt     = V.TrandeviationAppr.PrepDate, 
+            Coid        = V.Employee!.IdDeployment, 
+            Empnumber   = V.Employee.Empnumber, 
+            Dev_no      = V.TrandeviationAppr.Allegation, 
+            Occur_dt    = V.TrandeviationAppr.OccurDate ?? DateTime.MinValue, 
+            Penalty_no  = string.Empty, 
+            Appr_byid   = 0, 
+            Appr_dt     = DateTime.MinValue, 
+            Devstart    = V.TrandeviationAppr.PrepDate, 
+            Devend      = DateTime.MinValue
+        };
+
+        var inserDeviationRes = await _deviation._01(deviation, V.pisdb!, V.conn!);
+
+        if (deviation == null)
+        {
+            status = "Failed!";
+            notifMessage = "Failed to post the record.";
+            return;
+        }
+
+        V.Deviation = inserDeviationRes;
+        await UpdateDeprecAndMovement("Post");
+
+       
+        status = "Success!";
+        notifMessage = "The record has been posted successfully.";
+        NotifyUpdate(status, notifMessage);
+
+        V.SaveDisabled = true;
+        V.PostDisabled = true;
+        V.PrintDisabled = false;
+        isLoading = false;
+        StateHasChanged();   
+    }
+
+    private async Task UpdateDeprecAndMovement(string actionType)
+    {
+        if (!IsDeviationObjectReady()) return;
+        if (V!.Employee == null) return;
+
+        //1. Get Status in Deprec
+        var deprec = await _deprec._02ByEmpnumber(V.Employee!.Empnumber!, V.pisdb!, V.conn!);
+        if (deprec == null) return;
+
+        if (actionType == "Save" && deprec.Empstatusid == V.TrandeviationAppr!.EmpStatusId) return;
+
+        int userId      = UserClaims!.UserId ?? -1;
+        string remarks  = "Deviation: Changed Status";
+
+        //2. Update record in Deprec
+        deprec.Empstatusid = V.TrandeviationAppr!.EmpStatusId;
+        if (actionType == "Post")
+        {
+            deprec.IsOnDeviation    = 1;
+            deprec.IdDeviation      = V.Deviation!.Id;
+            remarks = "Deviation: Posted";
+        }
+
+        await _deprec._03(deprec, V.pisdb!, V.conn!);
+
+
+        //3. Insert record in Emptranmovement
+        var emptranmov = new EmptranmovementModel
+        {
+            EmpmasId        = V.TrandeviationAppr.IdEmpmas,
+            MovDate         = V.TrandeviationAppr.PrepDate,
+            MovNumber       = V.TrandeviationAppr.TranNumber,
+            UserId          = userId,
+            DateRecorded    = DateTime.Now,
+            TranStart       = V.TrandeviationAppr.PrepDate,
+            TranEnd         = DateTime.MinValue,
+            Remarks         = remarks,
+            EmpStatusId     = V.TrandeviationAppr.EmpStatusId
+        };
+
+        var emptrnmovInsertRes = await _emptrnmov._01(emptranmov, V.pisdb!, V.conn!);
+        if (emptrnmovInsertRes != null)
+        {
+            V.Employee.Empstatusid = V.TrandeviationAppr.EmpStatusId;
+        }
+    }
+
+
+    TrandeviationModel ConvertToTrandev(TrandeviationapprovalModel data)
+    {
+        return new TrandeviationModel()
+            {
+                Id = data.Id,
+                IdEmpmas = data.IdEmpmas,
+                TranNumber = data.TranNumber,
+                PrepDate = data.PrepDate,
+                Mode = data.Mode,
+                ReportDate = data.ReportDate,
+                OccurDate = data.OccurDate,
+                Allegation = data.Allegation,
+                EmpStatusId = data.EmpStatusId,
+                IdApprover = data.IdApprover,
+                MarkApprove = data.MarkApprove,
+                Remarks    = data.Remarks,
+                Link        = data.Link
+
+            };
+    }
+    private bool IsValidField()
+    {
+        if (V == null || V.TrandeviationAppr == null)
+            return false;
+
+        var td = V.TrandeviationAppr;
+        if (td.PrepDate == null || td.PrepDate == DateTime.MinValue) return ShowValidationError();
+        if (td.ReportDate == null || td.ReportDate == DateTime.MinValue) return ShowValidationError();
+        if (td.OccurDate == null || td.OccurDate == DateTime.MinValue) return ShowValidationError();
+        if (string.IsNullOrWhiteSpace(td.Allegation)) return ShowValidationError();
+        if (td.EmpStatusId == 0) return ShowValidationError();
+        if (string.IsNullOrWhiteSpace(td.Remarks)) return ShowValidationError();
+        if (string.IsNullOrWhiteSpace(td.Link)) return ShowValidationError();
+
+         V.ShowErrorMessage = false;
+        return true;
+    }
+
+    private bool ShowValidationError()
+    {
+
+        V!.ShowErrorMessage = true;
+        return false;
+    }
+
+    private async Task AllegationChange()
+    {
+        if (V!.TrandeviationAppr == null) return;
+
+        V.Action = "OnAllegationChange";
+        await ChildAction.InvokeAsync();
+    }
+
+
+    void NotifyUpdate(string summary = "Update Status", string details = "Complete")
+    {
+        NotificationMessage msg = new();
+        
+        msg.Severity = status == "Success!" ? NotificationSeverity.Success : NotificationSeverity.Error;
+        msg.Summary = @summary;
+        msg.Detail = @details;
+        msg.Duration = 4000;
+
+        _NotificationService.Notify(msg);
+        StateHasChanged();
+    }
+}
+
+
+<style>
+    .btn-gray {
+        color: #fff;
+        background-color: #6c757d !important;
+        border-color: #6c757d;
+    }
+
+    .loading-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background-color: rgba(255, 255, 255, 0.7);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 9999;
+}
+
+</style>

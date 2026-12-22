@@ -1,0 +1,440 @@
+﻿@using HRApiLibrary.DataAccess._90_Utils
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+
+
+@inject NotificationService _NotificationService;
+@inject DialogService _DialogService;
+
+
+<RadzenDialog />
+<RadzenNotification />
+
+@if (V.TranexonerateAppr == null) return;
+
+<div>
+    <_244_00_03_DeviationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+    <div class="pb-2">
+        <div class="d-block d-lg-flex align-items-stretch">
+
+            <div class="col-12 col-lg-6 align-items-stretch">
+                @*------ Allegations -----*@
+                <_244_00_04_AllegationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+                @*------ Investigation -----*@
+                <_244_00_05_InvestigationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+            </div>
+           
+          
+
+            @*------ Exonerate -----*@
+            <div class="col-12 col-lg-6 background-div p-2 ps-lg-1 ">
+                <div class="bordered mt-1 br-5 h-100">
+                    <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
+                        <h6> Action Taken</h6>
+                    </div>
+
+                    @if (V.ExoShowErrorMessage)
+                    {
+                        <div class="px-2">
+                            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="false" Variant="Variant.Flat" Shade="Shade.Lighter">
+                                Please enter values for the required fields below.
+                            </RadzenAlert>
+                        </div>
+                    }
+
+                    <div class="w-100 p-2  bg-opacity-10 border-bottom d-flex gap-2">
+                        <RadzenButton Text="Save" class="btn-gray"  Click=SaveExonerate Disabled="V.ExoSaveDisabled" />
+                        <RadzenButton Text="Post" class="btn-gray"  Click=PostTranexonerate Disabled ="V.ExoPostDisabled" />
+                    </div>
+
+                    <div class="p-2">
+                        @{var minDate = V.DeviatedEmployee.IdInvestigate == 0 ? V.Trandeviation.PrepDate?.Date : V.TraninvestigatedDtls?.StartDate?.Date;}
+
+                        <RadzenFieldset Text="Transaction">
+                            @*--- TRN Number *@
+                            <div class="d-flex gap-2 py-1">
+                                <div class="@lwidth p-2">TRN Number </div>
+                                <div class="w-100">
+                                    <RadzenTextBox @bind-Value="@V.TranexonerateAppr.TranNumber" Name="TranNumber" class="w-200p" Disabled />
+                                </div>
+                            </div>
+
+                            @*--- TRN Date  *@
+                            <div class="d-flex gap-2 py-1 pb-2 border-bottom">
+                                <div class="@lwidth p-2">TRN Date <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                   
+                                        <RadzenDatePicker @bind-Value="@V.TranexonerateAppr.PrepDate" DateFormat="MM / dd / yyyy " Min="@minDate" Max="DateTime.Now" Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=@V.ExoSaveDisabled />
+                                    
+                                </div>
+                            </div>
+
+                            @*--- Date Reported  *@
+                            <div class="d-flex gap-2 pt-2">
+                                <div class="@lwidth p-2"> Date Reported <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    @if (V.DeviatedEmployee.IdInvestigate == 0)
+                                    {
+                                        <RadzenDatePicker @bind-Value="@V.Trandeviation.DateReported" DateFormat="MM / dd / yyyy " Min=@V.Trandeviation?.PrepDate?.Date Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=@V.ExoSaveDisabled />
+                                    }
+                                    else
+                                    {
+                                        <RadzenDatePicker @bind-Value="@V.Trandeviation.DateReported" DateFormat="MM / dd / yyyy " Min="@minDate" Max="DateTime.Now" Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=true />
+                                    }
+
+                                </div>
+                            </div>
+                        </RadzenFieldset>
+
+                        <RadzenFieldset Text="Details" class="fw-bold">
+                            <div class="fw-normal">
+                                <div class="w-100  py-1 ">
+
+                                    <div class=" bordered py-1 bg-secondary bg-opacity-10 br-5">
+                                        @*--- Disciplinary Mode *@
+                                        <div class="d-flex gap-2 py-1 ">
+                                            <div class="@lwidth p-2">Movement  </div>
+                                            <div class="w-100 ">
+                                                <RadzenTextBox Value="For Exoneration " Style="width: 100%; max-width: 200px;" Disabled=true />
+                                            </div>
+                                        </div>
+                                    </div>
+
+
+                                    @* --- Set Employee Status --- *@
+                                    <div class="d-flex gap-2 py-1 pt-2">
+                                        <div class="@lwidth p-2">Set Status To  <span class="text-danger">*</span></div>
+                                        <div class="w-100">
+                                            <RadzenDropDown TValue="int?"
+                                            @bind-Value="@V.TranexonerateAppr.EmpStatusId"
+                                            Data="@V.ExoRempStatusList"
+                                            ValueProperty="Id"
+                                            TextProperty="Name"
+                                            Style="width: 100%; max-width: 200px;"
+                                            Name="ddEmpStat"
+                                            Disabled=@V.ExoSaveDisabled />
+
+                                            <button class="btn btn-sm b-btn-black-outline" @onclick="ShowExoStatusSettingModal" disabled="@V.ExoSaveDisabled">...</button>
+
+                                        </div>
+                                    </div>
+
+
+                                    @* --- Remarks --- *@
+                                    <div class="d-flex gap-2 py-1 ">
+                                        <div class="@lwidth p-2">Remarks  <span class="text-danger"></span></div>
+                                        <div class="w-100">
+                                            <RadzenTextArea @bind-Value="@V.TranexonerateAppr.Remarks" Rows="3" class="w-100" MaxLength="180" Disabled=@V.ExoSaveDisabled />
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </RadzenFieldset>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+@inject IParaDataAccess _para;
+@inject ITranexonerateapprovalDataAccess _tranexoappr
+@inject ITranexonerateapprovalhistoryDataAccess _tranexoapprhist
+@inject ITranexonerateDataAccess _tranexo
+@inject IDeprecDataAccess _deprec
+@inject IEmptranmovementDataAccess _emptrnmov
+
+
+@code {
+
+    string col1Width = "w-150p";
+    string lwidth    = "w-200p";
+
+    private string notifMessage = string.Empty;
+    private string status       = string.Empty;
+
+    [Parameter]
+    public V244? V { get; set; } = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+    private async Task SaveExonerate()
+    {
+        if (!IsObjectReady() || !AreFieldsValid()) return;
+        status = "Failed!";
+
+        if ((V.TranexonerateAppr!.Id ?? 0) == 0) await InsertTranexonerate();
+        else await UpdateTranexonerate();
+
+
+        V.Action = "OnDateReportedChanged";
+        await ChildAction.InvokeAsync();
+
+        NotifyUpdate(status, notifMessage);
+
+    }
+
+    private async Task  InsertTranexonerate()
+    {
+        if (!IsObjectReady()) return;
+
+        //1. Generate TRN NO.
+        var mode = "EXO";
+        var trnNo = await MsdsDataAccess.GenerateTrnNumber(mode, _para, V.pisdb!, V.conn!);
+        int userId = 0;
+        if (UserClaims != null) userId = UserClaims.UserId ?? -1;
+
+        V.TranexonerateAppr!.IdEmpmas = V.Trandeviation!.IdEmpmas;
+        V.TranexonerateAppr.TranNumber = trnNo;
+        V.TranexonerateAppr.Mode = mode;
+        V.TranexonerateAppr.Prep_ById = userId;
+
+        //2. Insert record into Tranexonerate Approval
+        var insertRes = await _tranexoappr._01(V!.TranexonerateAppr!, V.pisdb!, V.conn!);
+        if (insertRes == null)
+        {
+
+            notifMessage    = "Failed to saved record.";
+            return;
+        }
+
+        V.TranexonerateAppr!.Id = insertRes.Id;
+
+        //3. If Status changed, update deprec and emptranmovement
+        await UpdateDeprecAndMovement("Save");
+
+        status          = "Success!";
+        notifMessage    = "The record has been saved successfully.";
+        V.ExoPostDisabled  = false;
+    }
+
+
+    private async Task UpdateTranexonerate()
+    {
+        if (!IsObjectReady()) return;
+        var updateRes = await _tranexoappr._03(V.TranexonerateAppr!.Id, V.TranexonerateAppr, V.pisdb!, V.conn!);
+        if (updateRes == null)
+        {
+
+            notifMessage = "Failed to update record.";
+            return;
+        }
+
+        //2. If Status changed, update deprec and emptranmovement
+        await UpdateDeprecAndMovement("Save");
+
+        status = "Success!";
+        notifMessage = "The record has been updated successfully.";
+
+    }
+
+    private async Task PostTranexonerate()
+    {
+        if (!IsObjectReady() || !AreFieldsValid()) return;
+        status = "Failed!";
+
+        //1. Update if status changed
+        await UpdateDeprecAndMovement("Save");
+
+        //2. Insert record in Tranexonerate Table
+        var tranexo = ConvertToTranExo(V!.TranexonerateAppr);
+        var insertRes = await _tranexo._01(tranexo, V.pisdb!, V.conn!);
+        if(insertRes == null)
+        {
+            notifMessage = "Failed to post record.";
+            return;
+        }
+
+        //2. Delete corersponding record from Tranexonerate Appr Table
+        var deleteRes = await _tranexoappr._04(V.TranexonerateAppr!.Id, V.pisdb!, V.conn!);
+        if(deleteRes != null)
+        {
+            notifMessage = "Failed to post record.";
+            return;
+        }
+
+        int userId = 0;
+        if (UserClaims != null) userId = UserClaims.UserId ?? -1;
+
+        //3. Log History
+        var history = new TranexonerateapprovalhistoryModel()
+            {
+                TranNumber = V.TranexonerateAppr.TranNumber,
+                Date = DateTime.Now,
+                UserId = userId,
+                Status = "Posted",
+                ApproverId = 0,
+                ApproverRemarks = string.Empty,
+            };
+
+        var insertHisRes = await _tranexoapprhist._01(history, V.pisdb!, V.conn!);
+        if (insertHisRes == null)
+        {
+            notifMessage = "Failed to post record.";
+            return;
+        };
+
+        // Update Deprec and Emptranmovement
+        await UpdateDeprecAndMovement("Post");
+
+
+        V.Action = "OnDateReportedChanged";
+        await ChildAction.InvokeAsync();
+
+        status = "Success!";
+        notifMessage = "The record has been posted successfully.";
+        NotifyUpdate(status, notifMessage);
+
+        V.ExoSaveDisabled = true;
+        V.ExoPostDisabled = true;
+
+        if(V.DeviatedEmployee.IdInvestigate == 0)
+        {
+            if (V.DeviationLineUp != null)
+            {
+                V.DeviationLineUp.Remove(V.DeviatedEmployee);
+                if (V.DeviationLineUpGrid != null)
+                {
+                    await V.DeviationLineUpGrid.Reload();
+                    StateHasChanged();
+                }
+            }
+        }else
+        {
+            if (V.InvestigationLineUp != null)
+            {
+                V.InvestigationLineUp.Remove(V.DeviatedEmployee);
+                if (V.InvestigationLineUpGrid != null)
+                {
+                    await V.InvestigationLineUpGrid.Reload();
+                    StateHasChanged();
+                }
+            }
+        }
+
+
+    }
+
+     private async Task UpdateDeprecAndMovement(string actionType)
+    {
+        if (!IsObjectReady()) return;
+
+        var deprec = await _deprec._02(V.Trandeviation!.IdEmpmas, V.pisdb!, V.conn!);
+        if (deprec == null) return;
+
+
+        if (actionType == "Save" && deprec.Empstatusid == V.TranexonerateAppr?.EmpStatusId) return;
+
+
+        int userId = UserClaims!.UserId ?? -1;
+        string remarks = actionType == "Save" ? "Exonerate Action: Changed Status" : "Exonerate Action: Posted";
+
+        // Update deprec
+        deprec.Empstatusid = V.TranexonerateAppr!.EmpStatusId;
+        if (actionType == "Post")
+        {
+            deprec.IsOnDeviation    = 0;
+            deprec.IdDeviation      = 0;
+            deprec.IsOnDiciplinary    = 0;
+            deprec.IsOnInvestigation  = 0;
+            deprec.IdInvestigate     = 0;
+        }
+
+        await _deprec._03(deprec, V.pisdb!, V.conn!);
+
+        // Insert movement record
+        var emptranmov = new EmptranmovementModel
+            {
+                EmpmasId        = V.TranexonerateAppr.IdEmpmas,
+                MovDate         = V.TranexonerateAppr.PrepDate,
+                MovNumber       = V.TranexonerateAppr.TranNumber,
+                UserId          = userId,
+                DateRecorded    = DateTime.Now,
+                TranStart       = V.TranexonerateAppr.PrepDate,
+                TranEnd         = DateTime.MinValue,
+                Remarks         = remarks,
+                EmpStatusId     = V.TranexonerateAppr.EmpStatusId
+            };
+
+        var emptrnmovInsertRes = await _emptrnmov._01(emptranmov, V.pisdb!, V.conn!);
+        if (emptrnmovInsertRes != null)
+        {
+            V.Empmas.EmpStatId = V.TranexonerateAppr.EmpStatusId;
+        }
+    }
+
+    TranexonerateModel ConvertToTranExo(TranexonerateapprovalModel? rec){
+        return new TranexonerateModel()
+        {
+            Id              = rec.Id, 
+            IdEmpmas        = rec.IdEmpmas, 
+            TranNumber      = rec.TranNumber, 
+            PrepDate        = rec.PrepDate, 
+            Prep_ById       = rec.Prep_ById, 
+            Mode            = rec.Mode, 
+            EmpStatusId     = rec.EmpStatusId, 
+            IdApprover      = rec.IdApprover, 
+            MarkApprove     = rec.MarkApprove,
+            Remarks         = rec.Remarks
+        };
+    }
+
+    private bool  IsObjectReady()
+    {
+        return V != null && V.TranexonerateAppr != null;
+    }
+
+    private bool AreFieldsValid()
+    {
+        if (!IsObjectReady()) return ShowValidationError();
+
+        var tx = V!.TranexonerateAppr;
+        var tv = V!.Trandeviation;
+
+        if (tx!.PrepDate        == DateTime.MinValue) return ShowValidationError();
+        if (tv?.DateReported    == null || tv.DateReported == DateTime.MinValue) return ShowValidationError();
+        if (tx.EmpStatusId      == 0 ) return ShowValidationError();
+
+
+        V!.ExoShowErrorMessage = false;
+        return true;
+    }
+
+    private bool ShowValidationError()
+    {
+        V!.ExoShowErrorMessage = true;
+        return false;
+    }
+
+
+    private async Task ShowExoStatusSettingModal()
+    {
+        if (V == null) return;
+        V.ShowStatusSettingModalForExonerate = true;
+        await ChildAction.InvokeAsync();
+    }
+
+    void NotifyUpdate(string summary = "Update Status", string details = "Complete")
+    {
+        NotificationMessage msg = new();
+
+        msg.Severity = status == "Success!" ? NotificationSeverity.Success : NotificationSeverity.Error;
+        msg.Summary = @summary;
+        msg.Detail = @details;
+        msg.Duration = 4000;
+
+        _NotificationService.Notify(msg);
+        StateHasChanged();
+    }
+}

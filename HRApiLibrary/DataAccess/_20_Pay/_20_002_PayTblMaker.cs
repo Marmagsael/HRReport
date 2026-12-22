@@ -1115,7 +1115,10 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
                         DELETE FROM MainPis.Menu WHERE Id = 2004 AND DispText = 'Attendance Management';
                         UPDATE MainPis.Menu SET Type = 'Dtl-Report', IdParent = 2301, Indent = 1, Icon = 'report_problem', DispText = 'Deviation Penalty', Action = '14/2309', Odr = 2310, CoTypeCode = 'SEC' WHERE Id = 2309 AND Type = 'Type';
                         UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2303, 2304, 2305, 2307, 2309, 2392, 2393, 2202, 2204, 2205, 2206, 2207, 2208, 2209, 2210, 2211, 2212, 2214, 2215, 2216, 2217) AND CoTypeCode = 'ALL';
-                        UPDATE MainPis.Menu SET CoTypeCode = 'ALL' WHERE Id = 2308 AND CoTypeCode = 'SEC';";
+                        UPDATE MainPis.Menu SET CoTypeCode = 'ALL' WHERE Id = 2308 AND CoTypeCode = 'SEC';
+                        UPDATE MainPis.Menu SET DispText = 'Assignment Order Entry' WHERE Id = 2308 AND DispText = 'Deployment';
+                        INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr, CoTypeCode) VALUES (2313, 'Dtl-Report', 2301, 1, 'fa-solid fa-user-tag', 'Employee Deployment', '02/0232', 2320, 'NOTSEC'), (2314, 'Dtl-Report', 2301, 1, 'fa-solid fa-triangle-exclamation', 'Deviation', '02/0233', 2321, 'NOTSEC'), (2312, 'Dtl-Report', 2301, 1, 'fa-solid fa-gavel', 'Disciplinary Action', '02/0234', 2322, 'NOTSEC'), (2315, 'Dtl-Report', 2301, 1, 'fa-solid fa-user-check', 'Reinstatement', '02/0235', 2323, 'NOTSEC'), (2316, 'Dtl-Report', 2301, 1, 'fa-solid fa-people-arrows', 'Change Deployment', '02/0236', 2324, 'NOTSEC'), (2317, 'Dtl-Report', 2301, 1, 'fa-solid fa-user-clock', 'Recall Employee', '02/0237', 2325, 'NOTSEC'), (2318, 'Dtl-Report', 2301, 1, 'fa-solid fa-users', 'Group Recall', '02/0238', 2326, 'NOTSEC');
+                        UPDATE MainPis.Menu SET Odr = 2322 WHERE Id = 2312 AND Odr = 2314;";
         await _sql.ExecuteCmd(sql, new { }, connName);
     }
 

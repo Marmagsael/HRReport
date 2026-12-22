@@ -252,3 +252,41 @@ CREATE TABLE IF NOT EXISTS `invreturn` (
   PRIMARY KEY (`Id`),
   KEY `idx_dtl` (`IssuanceDtlId`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+CREATE TABLE IF NOT EXISTS `invadjustmenthdr` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `TransNo` int(10) unsigned DEFAULT '0',
+  `DocDate` date DEFAULT NULL,
+  `Reason` varchar(20) DEFAULT 'Physical Count',
+  `CountType` varchar(10) DEFAULT 'Non-blind',
+  `Remarks` varchar(255) DEFAULT '',
+  `Status` char(15) DEFAULT 'New',
+  `ApproverId` int(10) unsigned DEFAULT '0',
+  `CreatedBy` int(10) unsigned DEFAULT '0',
+  `LogDate` datetime DEFAULT NULL,
+  `SubmittedDate` datetime DEFAULT NULL,
+  `ApprovedBy` int(10) unsigned DEFAULT '0',
+  `ApprovedDate` datetime DEFAULT NULL,
+  `RejectReason` varchar(255) DEFAULT '',
+  `PostedDate` datetime DEFAULT NULL,
+  `PostedBy` int(10) unsigned DEFAULT '0',
+  `VoidDate` datetime DEFAULT NULL,
+  `VoidBy` int(10) unsigned DEFAULT '0',
+  PRIMARY KEY (`Id`),
+  KEY `idx_transno` (`TransNo`),
+  KEY `idx_status` (`Status`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;
+CREATE TABLE IF NOT EXISTS `invadjustmentdtl` (
+  `Id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `AdjustmentHdrId` int(10) unsigned DEFAULT '0',
+  `InvItemId` int(10) unsigned DEFAULT '0',
+  `Qty` decimal(18,2) DEFAULT '0.00',
+  `QtyBefore` decimal(18,2) DEFAULT '0.00',
+  `ReceivingDtlId` int(10) unsigned DEFAULT '0',
+  `up` decimal(18,2) DEFAULT '0.00',
+  `SerialNo` varchar(30) DEFAULT '',
+  `TagNo` varchar(30) DEFAULT '',
+  PRIMARY KEY (`Id`),
+  KEY `idx_hdr` (`AdjustmentHdrId`),
+  KEY `idx_item` (`InvItemId`),
+  KEY `idx_rcvdtl` (`ReceivingDtlId`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1;

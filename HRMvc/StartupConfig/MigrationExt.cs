@@ -220,6 +220,10 @@ public static class MigrationExt
         new(15, "Inventory : RequestedEmpNumber column in InvRequestHdr",
             (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
             async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(16, "Inventory : Adjustment (InvAdjustmentHdr, InvAdjustmentDtl)",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
+            async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
     ];
 
     // -- appsettings "MigrationRun" : empty = only the steps not yet stamped; "2" or "2,3" = run these steps again; "all" = step 1 (everything) and all the steps --

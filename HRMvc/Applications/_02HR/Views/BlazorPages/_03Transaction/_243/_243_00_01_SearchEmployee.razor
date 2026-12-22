@@ -1,0 +1,66 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@inject NotificationService _NotificationService;
+@inject DialogService       _DialogService; 
+
+<div class="px-2">
+
+    <div class="w-100 d-flex  bordered-bottom-darkgreen  py-2 px-1 mb-3">
+        <div class="w-100 fw-bold ">
+            <div class="d-flex  bordered p-0 align-items-center">
+                <div class="w-50 p-1">
+                    <RadzenTextBox Placeholder="Employee Name" class="w-100" @bind-Value="searchValue"/>
+                </div>
+                <div class="w-25 p-1">
+                    <RadzenButton Shade="Shade.Lighter" Click=@SearchUser Text="Search" ButtonStyle="ButtonStyle.Light"  />
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@inject IPisEmpmasDataAccess _pisEmpmas; 
+
+@code{
+
+
+
+    [Parameter] public V243?                V               { get; set; } = new();
+    [Parameter] public UserClaimsModel?     UserClaims      { get; set; } = new();
+    [Parameter] public EventCallback        ChildAction     { get; set; }
+
+    string searchValue           = String.Empty;
+
+
+    async void ShowHideModal(bool action){
+
+        if(action==false)
+        {
+            V!.ShowSearchModal = false;
+        }
+        await ChildAction.InvokeAsync(); 
+    }
+
+
+    private async void SearchUser()
+    {
+        if (string.IsNullOrWhiteSpace(searchValue))
+         {
+             V!.QualifiedEmployeeList = V.QualifiedEmployeeList;
+         }
+         else
+         {
+
+             string keyword = searchValue.Trim().ToLower();
+             V!.QualifiedEmployeeListGrid = V.QualifiedEmployeeList?
+                 .Where(e =>
+                     (e?.Empname?.ToLower().Contains(keyword) ?? false))
+                 .ToList();
+         }
+
+         V.QualifiedEmployeesGrid?.Reload();
+         StateHasChanged();
+         await ChildAction.InvokeAsync();
+    }
+}

@@ -1,7 +1,11 @@
 @using HRMvc.Applications.PisReport.Vars
 @using HRMvc.Applications.PisReport.Views.Blazor._2209
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+@using ClosedXML.Excel
 
-@* Mockup: search window and layout only, no data access yet *@
+@inject IAsghistDataAccess _da
+@inject IJSRuntime _js
 
 <TelerikRootComponent>
     <div class="position-relative">
@@ -39,8 +43,7 @@
                         <WindowTitle>Search Employee</WindowTitle>
                         <WindowContent>
                             <div class="d-flex gap-2 mb-2">
-                                <TelerikTextBox @bind-Value="@v.SearchText" Placeholder="Emp. No., last name or first name" Class="flex-fill"
-                                                OnChange="@(_ => SearchEmployees())" />
+                                <TelerikTextBox Value="@v.SearchText" ValueChanged="@((string t) => SearchFor(t))" Placeholder="Emp. No., last name or first name" Class="flex-fill" />
                                 <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="SearchEmployees">Search</button>
                             </div>
                             <div class="ao-note mb-2" style="color:#6c757d; font-size:12px;">Click an employee to view their history.</div>
@@ -79,9 +82,12 @@
 
     V2209Model  v  = new();
     V00_RepVars rv = new();
-    string outputFormat = "PDF";
-    List<string> outputFormats = ["PDF", "Excel"];
+    string outputFormat = "Excel";
+    List<string> outputFormats = ["Excel"];
     TelerikNotification? NotificationRef;
+
+    string Opis => (Uc.OpisDb ?? "").Trim();
+    string Conn => Uc.Conn ?? "";
 
     protected override void OnInitialized() => v.IsLoading = false;
 
@@ -89,16 +95,124 @@
 
     void OpenSearch() => v.ShowSearch = true;
 
-    void NotYet(string what) =>
-        NotificationRef?.Show($"{what} is not available yet.", ThemeConstants.Notification.ThemeColor.Info);
+    void Notify(string msg, string color = ThemeConstants.Notification.ThemeColor.Info) =>
+        NotificationRef?.Show(msg, color);
 
-    void SearchEmployees() => NotYet("Employee search");
-
-    void SelectEmployee(R2209Employee e)
+    async Task SearchFor(string t)
     {
-        v.Employee   = e;
-        v.ShowSearch = false;
+        v.SearchText = t;
+        await SearchEmployees();
     }
 
-    void Generate() => NotYet("Personnel Assignment History report");
+    async Task SearchEmployees()
+    {
+        if (string.IsNullOrWhiteSpace(v.SearchText)) { Notify("Type an employee number or a name."); return; }
+        try
+        {
+            var r = await _da._02Search(v.SearchText, Opis, Conn);
+            v.SearchResults = r.Select(x => new R2209Employee { EmpNumber = x.EmpNumber, EmpName = x.EmpName, Status = x.Status }).ToList();
+            if (r.Count == 0) Notify("No employee found.");
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2209 search failed (OpisDb={Opis}): {ex}");
+            Notify("Unable to search the employees.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    async Task SelectEmployee(R2209Employee e)
+    {
+        v.ShowSearch = false;
+        v.IsLoading = true;
+        try
+        {
+            var emp = await _da._02Employee(e.EmpNumber, Opis, Conn);
+            v.Employee = emp == null ? e : new R2209Employee { EmpNumber = emp.EmpNumber, EmpName = emp.EmpName, Status = emp.Status, ClName = emp.ClName };
+            var moves = await _da._02Moves(e.EmpNumber, Opis, Conn);
+            v.Histories = BuildHistory(moves);
+            try
+            {
+                var leaves = await _da._02Leaves(e.EmpNumber, Opis, Conn);
+                v.Leaves = leaves.Select(l => new R2209Leave { ControlNo = l.ControlNo, DateFiled = l.DateFiled, LeaveType = l.LeaveType, DateStart = l.DateStart, DateEnd = l.DateEnd, NoOfDays = l.NoOfDays, Reason = l.Reason }).ToList();
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"14/2209 leave history failed (OpisDb={Opis}): {ex}");
+                v.Leaves = [];
+                Notify("Unable to load the leave history.", ThemeConstants.Notification.ThemeColor.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2209 load failed (OpisDb={Opis}): {ex}");
+            Notify("Unable to load the history of this employee.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally { v.IsLoading = false; }
+    }
+
+    static List<R2209History> BuildHistory(List<AsghistMoveModel> moves)
+    {
+        var rows = moves.Where(m => m.Mode == "A").OrderBy(m => m.PrepDate)
+            .Select(m => new R2209History { ClName = m.ClName, ClNumber = m.ClNumber, AsgControlNo = m.Number, AsgDate = m.PrepDate }).ToList();
+        foreach (var r in moves.Where(m => m.Mode is "R" or "T").OrderByDescending(m => m.PrepDate))
+        {
+            var match = rows.Where(x => x.ClNumber == r.ClNumber && x.AsgDate <= r.PrepDate && x.RecControlNo == "")
+                            .OrderBy(x => x.AsgDate).LastOrDefault();
+            if (match != null)
+            {
+                match.RecControlNo = r.Number; match.RecDate = r.PrepDate; match.ReportOn = r.SaDate; match.Reason = r.Reason;
+            }
+            else
+            {
+                rows.Add(new R2209History { ClName = r.ClName, ClNumber = r.ClNumber, RecControlNo = r.Number, RecDate = r.PrepDate, ReportOn = r.SaDate, Reason = r.Reason });
+            }
+        }
+        return rows.OrderByDescending(x => x.AsgDate ?? x.RecDate).ToList();
+    }
+
+    async Task Generate()
+    {
+        if (v.Employee == null) { Notify("Search and select an employee first."); return; }
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Assignment History");
+        ws.Cell(1, 1).Value = "Personnel Assignment History";
+        ws.Cell(2, 1).Value = $"{v.Employee.EmpNumber}  {v.Employee.EmpName}  ({v.Employee.Status})";
+        ws.Cell(3, 1).Value = v.Employee.ClName;
+        string[] h = ["Client Name", "Assignment No.", "Assignment Date", "Recall / RTU No.", "Recall / RTU Date", "Report on Date", "Reason"];
+        for (int c = 0; c < h.Length; c++) ws.Cell(5, c + 1).Value = h[c];
+        int row = 6;
+        foreach (var x in v.Histories)
+        {
+            ws.Cell(row, 1).Value = x.ClName; ws.Cell(row, 2).Value = x.AsgControlNo;
+            if (x.AsgDate != null) ws.Cell(row, 3).Value = x.AsgDate.Value;
+            ws.Cell(row, 4).Value = x.RecControlNo;
+            if (x.RecDate != null) ws.Cell(row, 5).Value = x.RecDate.Value;
+            if (x.ReportOn != null) ws.Cell(row, 6).Value = x.ReportOn.Value;
+            ws.Cell(row, 7).Value = x.Reason; row++;
+        }
+        ws.Range(6, 3, row, 3).Style.DateFormat.Format = "mm/dd/yyyy";
+        ws.Range(6, 5, row, 6).Style.DateFormat.Format = "mm/dd/yyyy";
+        ws.Range(5, 1, 5, 7).Style.Font.Bold = true;
+        var ls = wb.AddWorksheet("Leave History");
+        string[] lh = ["Control No.", "Date Filed", "Leave Type", "Date Start", "Date End", "Number of Days", "Reason"];
+        for (int c = 0; c < lh.Length; c++) ls.Cell(1, c + 1).Value = lh[c];
+        row = 2;
+        foreach (var l in v.Leaves)
+        {
+            ls.Cell(row, 1).Value = l.ControlNo;
+            if (l.DateFiled != null) ls.Cell(row, 2).Value = l.DateFiled.Value;
+            ls.Cell(row, 3).Value = l.LeaveType;
+            if (l.DateStart != null) ls.Cell(row, 4).Value = l.DateStart.Value;
+            if (l.DateEnd != null) ls.Cell(row, 5).Value = l.DateEnd.Value;
+            if (l.NoOfDays != null) ls.Cell(row, 6).Value = l.NoOfDays.Value;
+            ls.Cell(row, 7).Value = l.Reason; row++;
+        }
+        ls.Range(2, 2, row, 2).Style.DateFormat.Format = "mm/dd/yyyy";
+        ls.Range(2, 4, row, 5).Style.DateFormat.Format = "mm/dd/yyyy";
+        ls.Range(1, 1, 1, 7).Style.Font.Bold = true;
+        ws.Columns().AdjustToContents(); ls.Columns().AdjustToContents();
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        await _js.InvokeVoidAsync("downloadFile", $"AssignmentHistory_{v.Employee.EmpNumber}.xlsx", Convert.ToBase64String(ms.ToArray()));
+    }
 }

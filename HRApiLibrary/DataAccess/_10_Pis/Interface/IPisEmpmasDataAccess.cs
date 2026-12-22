@@ -8,6 +8,11 @@ public interface IPisEmpmasDataAccess
     Task<PisEmpmasModel?>           _02ByEmpnumber(string? empnumber, string? schema, string? conn);
     Task<List<PisEmpmasModel?>?>   _02EmpByStatus(List<int> empstatusId, string? schema, string? conn);
     Task<List<PisEmpmasModel?>?>   _02ByStatus(List<int> empstatusId, string? schema, string? conn); // Detailed
+    Task<List<PisEmpmasModel?>?>   _02Deployed(string? schema, string? conn);
+    Task<List<PisEmpmasModel?>?>   _02DeployedSearch(string? text, string? schema, string? conn);
+    Task<List<PisEmpmasModel?>?>   _02DeployedByDeployment(int? idDeployment, string? schema, string? conn);
+    Task<List<PisEmpmasModel?>?> _02Search(string? text, string? schema, string? conn);
+    Task<List<PisEmpmasModel?>?> _02ForDeployment(string? schema, string? conn);
     Task<PisEmpmasModel?>           _02BySystemId(int? systemId, string? schema, string? conn);
     Task<List<PisEmpmasModel?>?>    _02BySystemIds(int? systemId, string? schema, string? conn);
     Task<List<PisEmpmasModel?>?>    _02BySystemIdLst(int? systemId, string? schema, string? conn);

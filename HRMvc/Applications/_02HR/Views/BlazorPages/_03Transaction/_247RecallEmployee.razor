@@ -1,0 +1,546 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.OPis
+@using HRApiLibrary.DataAccess._90_Utils
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+@inject NotificationService _NotificationService
+@inject IPisEmpmasDataAccess _pisEmpmas
+@inject IRempstatDataAccess _status
+@inject IRdeploymentDataAccess _rdeployment
+@inject IDeprecDataAccess _deprec
+@inject IEmptranmovementDataAccess _emptranmovement
+@inject IParaDataAccess _para
+@inject ITranrecallDataAccess _recall
+@inject IJSRuntime _js
+@inject IOCoinfoDataAccess _coinfo
+@inject IRCoInfoDataAccess _rcoinfo
+
+<RadzenNotification />
+
+<HRMvc.Applications._02HR.Views.BlazorPages._00Library._02PageHdr pageTitle="@(GroupMode ? "Group Recall" : "Recall Employee")" />
+
+@if (showList)
+{
+    <div class="msds-modal">
+        <div class="msds-modal-content" style="max-width: 720px;">
+            <div class="modal-content bg-opacity-75">
+                <div class="modal-header bg-opacity-75">
+                    <h1 class="modal-title fs-5">Search Employee</h1>
+                    <button type="button" class="btn-close" @onclick="CloseList" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input class="form-control form-control-sm mb-2" placeholder="Search by Emp. No. or name (at least 2 characters)"
+                           @bind="searchText" @bind:event="oninput" @bind:after="Search" />
+                    @if (!string.IsNullOrEmpty(searchMessage))
+                    {
+                        <div class="text-muted mb-2">@searchMessage</div>
+                    }
+                    <div class="list-group" style="max-height: 340px; overflow-y: auto;">
+                        @foreach (var r in results)
+                        {
+                            <button type="button" class="list-group-item list-group-item-action py-1" @onclick="() => PickAsync(r)">
+                                <span class="fw-bold me-2">@r.EmpNumber</span>@r.Fullname
+                                <span class="text-muted ms-2">@r.DeploymentName</span>
+                            </button>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (showTrans)
+{
+    <div class="msds-modal">
+        <div class="msds-modal-content" style="max-width: 860px;">
+            <div class="modal-content bg-opacity-75">
+                <div class="modal-header bg-opacity-75">
+                    <h1 class="modal-title fs-5">@(GroupMode ? "Group Recall Transactions" : "Recall Transactions")</h1>
+                    <button type="button" class="btn-close" @onclick="CloseTrans" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <input class="form-control form-control-sm mb-2" placeholder="Search by TRN, Emp. No. or name (at least 2 characters)"
+                           @bind="transText" @bind:event="oninput" @bind:after="SearchTrans" />
+                    <div class="border">
+                        <div class="d-flex fw-bold border-bottom bg-light">
+                            <div class="col-3 p-1">TRN Number</div>
+                            <div class="col-2 p-1">TRN Date</div>
+                            <div class="col-2 p-1">Report On</div>
+                            <div class="col-2 p-1">Employees</div>
+                            <div class="col-3 p-1">Status</div>
+                        </div>
+                        <div style="max-height: 340px; overflow-y: auto;">
+                            @if (!string.IsNullOrEmpty(transMessage))
+                            {
+                                <div class="p-2 text-muted">@transMessage</div>
+                            }
+                            @foreach (var t in transactions)
+                            {
+                                <div class="d-flex border-bottom align-items-center load-row" style="cursor: pointer;" @onclick="() => LoadTransaction(t)">
+                                    <div class="col-3 p-1">@t.TranNumber</div>
+                                    <div class="col-2 p-1">@t.TrnDate?.ToString("MM/dd/yyyy")</div>
+                                    <div class="col-2 p-1">@t.ReportOn?.ToString("MM/dd/yyyy")</div>
+                                    <div class="col-2 p-1">@t.EmpCount</div>
+                                    <div class="col-3 p-1">
+                                        @if (t.Status == "Saved") { <span class="status-saved">Saved (not posted)</span> }
+                                        else { <span class="status-posted">Posted</span> }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="w-100 overflow-auto">
+
+    <div class="bordered br-5 mb-2">
+        <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
+            <h6 class="mb-0">EMPLOYEE DETAILS</h6>
+        </div>
+        <div class="p-3" style="max-width: 900px;">
+            @if (!GroupMode)
+            {
+                <div class="row mb-2 align-items-center">
+                    <div class="col-3">Employee No.</div>
+                    <div class="col-9 d-flex gap-2 align-items-center">
+                        <input class="form-control form-control-sm" style="max-width: 200px;" placeholder="XXXXXXXXXX" maxlength="10"
+                               @bind="empNo" @bind:after="OnEmpNoChanged" disabled="@empLocked" />
+                        <RadzenButton Text="View List" Icon="search" Click="OpenList" Disabled="@empLocked" class="btn-gray" Size="ButtonSize.Small" />
+                    </div>
+                </div>
+            }
+
+            @if (GroupMode)
+            {
+                <div class="row mb-2 align-items-center">
+                    <div class="col-3">@deploymentCaption</div>
+                    <div class="col-9">
+                        <RadzenDropDown TValue="int" Data="@deployments" TextProperty="Name" ValueProperty="Id" AllowClear="true" AllowFiltering="true"
+                                        Placeholder="@("Select " + deploymentCaption.ToLower())" Value="@deploymentFilter" ValueChanged="@OnDeploymentChanged"
+                                        Disabled="@empLocked" Style="width: 360px;" />
+                    </div>
+                </div>
+
+                <div class="border mt-3">
+                    <div class="d-flex fw-bold border-bottom bg-light">
+                        <div class="col-1 p-1 text-center">
+                            <input type="checkbox" class="form-check-input" checked="@(selected.Count > 0 && excluded.Count == 0)" disabled="@locked" @onchange="ToggleAll" />
+                        </div>
+                        <div class="col-2 p-1">Emp. No.</div>
+                        <div class="col-4 p-1">Employee Name</div>
+                        <div class="col-3 p-1">Deployment</div>
+                        <div class="col-2 p-1">Status</div>
+                    </div>
+                    @if (selected.Count == 0)
+                    {
+                        <div class="p-2 text-muted">Select a @deploymentCaption.ToLower() to list its employees.</div>
+                    }
+                    @foreach (var e in selected)
+                    {
+                        <div class="d-flex border-bottom align-items-center">
+                            <div class="col-1 p-1 text-center">
+                                <input type="checkbox" class="form-check-input" checked="@(!excluded.Contains(e.Id ?? 0))" disabled="@locked" @onchange="@(() => Toggle(e))" />
+                            </div>
+                            <div class="col-2 p-1">@e.EmpNumber</div>
+                            <div class="col-4 p-1">@e.Fullname</div>
+                            <div class="col-3 p-1">@e.DeploymentName</div>
+                            <div class="col-2 p-1">
+                                @if (isPosted) { <span class="status-posted">Posted</span> }
+                                else if (!string.IsNullOrEmpty(trnNumber)) { <span class="status-saved">Saved</span> }
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="mt-1 text-muted">@included.Count() of @selected.Count employee(s) selected</div>
+            }
+            else
+            {
+                var emp = selected.FirstOrDefault();
+                <div class="row mb-1"><div class="col-3">Emp. Name</div><div class="col-9 fw-bold">@emp?.Fullname</div></div>
+                <div class="row mb-1"><div class="col-3">Deployment</div><div class="col-9 fw-bold">@emp?.DeploymentName</div></div>
+                <div class="row mb-1"><div class="col-3">Dep. Date</div><div class="col-9 fw-bold">@(emp?.DeploymentDate?.ToString("MM/dd/yyyy"))</div></div>
+            }
+        </div>
+    </div>
+
+    <div class="bordered br-5">
+        <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
+            <h6 class="mb-0">@(GroupMode ? "GROUP RECALL" : "RECALL")</h6>
+        </div>
+        <div class="p-2 d-flex gap-2 border-bottom">
+            <RadzenButton Text="Save" Icon="save" Click="Save" Disabled="@saveDisabled" class="btn-gray" />
+            <RadzenButton Text="Post" Icon="check_circle" Click="Post" Disabled="@postDisabled" class="btn-gray" />
+            <RadzenButton Text="Print" Icon="print" Click="PrintOrder" Disabled="@(string.IsNullOrEmpty(trnNumber))" class="btn-gray" />
+            <RadzenButton Text="Load" Icon="folder_open" Click="OpenTrans" class="btn-gray" />
+            <RadzenButton Text="New" Icon="add" Click="New" class="btn-gray" />
+        </div>
+        <div class="p-3" style="max-width: 720px;">
+            <div class="row mb-2 align-items-center">
+                <div class="col-3">TRN Number</div>
+                <div class="col-5"><RadzenTextBox Value="@trnNumber" Disabled="true" Style="width: 100%;" /></div>
+            </div>
+            <div class="row mb-2 align-items-center">
+                <div class="col-3">TRN Date <span class="text-danger">*</span></div>
+                <div class="col-5"><RadzenDatePicker TValue="DateTime?" @bind-Value="trnDate" DateFormat="MM/dd/yyyy" Disabled="@locked" Style="width: 100%;" /></div>
+            </div>
+            <div class="row mb-2 align-items-center">
+                <div class="col-3">Report On <span class="text-danger">*</span></div>
+                <div class="col-5"><RadzenDatePicker TValue="DateTime?" @bind-Value="reportOn" DateFormat="MM/dd/yyyy" Disabled="@locked" Style="width: 100%;" /></div>
+            </div>
+            <div class="row mb-2">
+                <div class="col-3 pt-1">Reason / Instruction <span class="text-danger">*</span></div>
+                <div class="col-9"><RadzenTextArea @bind-Value="reason" Rows="3" MaxLength="250" Disabled="@locked" Style="width: 100%;" /></div>
+            </div>
+            <div class="row mb-2 align-items-center">
+                <div class="col-3">Set Status To</div>
+                <div class="col-5"><RadzenDropDown TValue="int" Data="@floatingList" TextProperty="Name" ValueProperty="Id" @bind-Value="floatingId" Disabled="@locked" Style="width: 100%;" /></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public UserClaimsModel? UserClaims { get; set; } = new();
+    [Parameter] public bool GroupMode { get; set; }
+
+    List<PisEmpmasModel> selected = new();
+    List<PisEmpmasModel> results = new();
+    List<RdeploymentModel?> deployments = new();
+    List<RempstatModel> floatingList = new();
+    HashSet<int> resignedIds = new();
+    List<TranrecallModel> printRows = new();
+    HashSet<int> excluded = new();
+    IEnumerable<PisEmpmasModel> included => selected.Where(e => !excluded.Contains(e.Id ?? 0));
+
+    bool loaded;
+    bool showList;
+    string searchText = string.Empty;
+    string searchMessage = string.Empty;
+    string empNo = string.Empty;
+    int deploymentFilter;
+    string trnNumber = string.Empty;
+    DateTime? trnDate = DateTime.Today;
+    DateTime? reportOn;
+    string reason = string.Empty;
+    bool isPosted;
+    bool saveDisabled => isPosted;
+    bool postDisabled => string.IsNullOrEmpty(trnNumber) || isPosted;
+    bool locked => isPosted;
+    bool empLocked => !string.IsNullOrEmpty(trnNumber);
+    bool showTrans;
+    string transText = string.Empty;
+    string transMessage = string.Empty;
+    List<TranrecallModel> transactions = new();
+    int floatingId;
+    string? floatingName => floatingList.FirstOrDefault(f => f.Id == floatingId)?.Name;
+
+    string? pisdb => UserClaims?.SchemaUserPis;
+    string? conn => UserClaims?.Conn;
+    string mode => GroupMode ? "GRC" : "RCL";
+    string deploymentCaption => UserClaims?.CoTypeCode == "SEC" ? "Client" : "Deployment";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loaded || string.IsNullOrEmpty(pisdb)) return;
+        loaded = true;
+
+        deployments = (await _rdeployment._02(pisdb, conn) ?? new()).Where(d => d != null).ToList();
+        var statuses = (await _status._02(pisdb, conn) ?? new()).Where(s => s != null).ToList();
+        resignedIds = statuses.Where(s => s!.Isresigned == 1).Select(s => s!.Id ?? 0).ToHashSet();
+        floatingList = statuses.Where(s => s!.Isfloating == 1).Select(s => { s!.Name = s.Name?.Trim(); return s; }).ToList()!;
+        floatingId = floatingList.FirstOrDefault()?.Id ?? 0;
+    }
+
+    void OpenList()
+    {
+        searchText = string.Empty;
+        searchMessage = string.Empty;
+        results = new();
+        showList = true;
+    }
+
+    void CloseList() => showList = false;
+
+    async Task Search()
+    {
+        var t = (searchText ?? string.Empty).Trim();
+        if (t.Length < 2) { results = new(); searchMessage = string.Empty; return; }
+
+        results = (await _pisEmpmas._02DeployedSearch(t, pisdb, conn) ?? new()).Where(e => e != null).Select(e => e!).ToList();
+        searchMessage = results.Count == 0 ? "No deployed employee found." : string.Empty;
+    }
+
+    async Task OnEmpNoChanged()
+    {
+        var n = (empNo ?? string.Empty).Trim();
+        if (n.Length == 0) return;
+
+        var found = (await _pisEmpmas._02DeployedSearch(n, pisdb, conn) ?? new())
+            .FirstOrDefault(e => e != null && string.Equals(e.EmpNumber?.Trim(), n, StringComparison.OrdinalIgnoreCase));
+        if (found == null) { Warn("The employee is not a candidate for recall (not deployed, resigned, or does not exist)."); return; }
+
+        await PickAsync(found);
+    }
+
+    async Task PickAsync(PisEmpmasModel? emp)
+    {
+        if (emp == null || empLocked) return;
+
+        var pendingRow = await _recall._02ApprovalByEmpmasId(emp.Id, pisdb, conn);
+        if (pendingRow != null && pendingRow.Mode == mode && string.IsNullOrEmpty(trnNumber))
+        {
+            await LoadSaved(pendingRow.TranNumber);
+            showList = false;
+            return;
+        }
+
+        selected = new List<PisEmpmasModel> { emp };
+        empNo = emp.EmpNumber?.Trim() ?? string.Empty;
+        showList = false;
+    }
+
+    async Task OnDeploymentChanged(int id)
+    {
+        deploymentFilter = id;
+        selected = new List<PisEmpmasModel>();
+        excluded.Clear();
+        if (id == 0) return;
+
+        var list = (await _pisEmpmas._02DeployedByDeployment(id, pisdb, conn) ?? new()).Where(e => e != null).Select(e => e!).ToList();
+        if (list.Count == 0) { Warn("No deployed employees in that " + deploymentCaption.ToLower() + "."); return; }
+
+        var pendingRow = await _recall._02ApprovalByEmpmasId(list[0].Id, pisdb, conn);
+        if (pendingRow != null && pendingRow.Mode == mode && string.IsNullOrEmpty(trnNumber))
+        {
+            await LoadSaved(pendingRow.TranNumber);
+            return;
+        }
+
+        selected = list;
+    }
+
+    async Task LoadSaved(string? trn)
+    {
+        var rows = await _recall._02ApprovalByTrn(trn, pisdb, conn);
+        if (rows.Count == 0) return;
+
+        trnNumber = trn ?? string.Empty;
+        trnDate = rows[0].TrnDate;
+        reportOn = rows[0].ReportOn;
+        reason = rows[0].Reason ?? string.Empty;
+        printRows = rows;
+        excluded.Clear();
+
+        isPosted = false;
+        selected = rows.Select(r => new PisEmpmasModel
+        {
+            Id = r.IdEmpmas, EmpNumber = r.EmpNumber, Fullname = r.Fullname, DeploymentName = r.DeploymentName, DeploymentId = r.IdDeployment
+        }).ToList();
+        if (GroupMode)
+        {
+            deploymentFilter = rows[0].IdDeployment ?? 0;
+            var all = (await _pisEmpmas._02DeployedByDeployment(deploymentFilter, pisdb, conn) ?? new()).Where(e => e != null).Select(e => e!).ToList();
+            var savedIds = rows.Select(r => r.IdEmpmas).ToHashSet();
+            foreach (var r in selected.Where(x => !all.Any(a => a.Id == x.Id)).ToList()) all.Add(r);
+            selected = all;
+            excluded = selected.Where(e => !savedIds.Contains(e.Id)).Select(e => e.Id ?? 0).ToHashSet();
+        }
+        else
+        {
+            empNo = rows[0].EmpNumber?.Trim() ?? string.Empty;
+            var current = (await _pisEmpmas._02DeployedSearch(rows[0].EmpNumber, pisdb, conn) ?? new()).FirstOrDefault(e => e != null && e.Id == rows[0].IdEmpmas);
+            if (current != null) selected = new List<PisEmpmasModel> { current };
+        }
+    }
+
+    async Task LoadPosted(string? trn)
+    {
+        var rows = await _recall._02TranByTrn(trn, pisdb, conn);
+        if (rows.Count == 0) return;
+
+        trnNumber = trn ?? string.Empty;
+        trnDate = rows[0].TrnDate;
+        reportOn = rows[0].ReportOn;
+        reason = rows[0].Reason ?? string.Empty;
+        printRows = rows;
+        excluded.Clear();
+        isPosted = true;
+        deploymentFilter = GroupMode ? rows[0].IdDeployment ?? 0 : 0;
+        empNo = GroupMode ? string.Empty : rows[0].EmpNumber?.Trim() ?? string.Empty;
+        selected = rows.Select(r => new PisEmpmasModel
+        {
+            Id = r.IdEmpmas, EmpNumber = r.EmpNumber, Fullname = r.Fullname, DeploymentName = r.DeploymentName, DeploymentId = r.IdDeployment
+        }).ToList();
+    }
+
+    async Task OpenTrans()
+    {
+        transText = string.Empty;
+        transactions = new();
+        transMessage = string.Empty;
+        showTrans = true;
+        await Task.CompletedTask;
+    }
+
+    void CloseTrans() => showTrans = false;
+
+    async Task SearchTrans()
+    {
+        var t = (transText ?? string.Empty).Trim();
+        if (t.Length < 2) { transactions = new(); transMessage = string.Empty; return; }
+
+        transactions = await _recall._02Transactions(t, mode, pisdb, conn);
+        transMessage = transactions.Count == 0 ? "No transactions found." : string.Empty;
+    }
+
+    async Task LoadTransaction(TranrecallModel t)
+    {
+        New();
+        if (t.Status == "Saved") await LoadSaved(t.TranNumber);
+        else await LoadPosted(t.TranNumber);
+        showTrans = false;
+    }
+
+    void Toggle(PisEmpmasModel e)
+    {
+        var id = e.Id ?? 0;
+        if (!excluded.Remove(id)) excluded.Add(id);
+    }
+
+    void ToggleAll()
+    {
+        if (excluded.Count == 0) excluded = selected.Select(e => e.Id ?? 0).ToHashSet();
+        else excluded.Clear();
+    }
+
+    void New()
+    {
+        trnNumber = string.Empty;
+        trnDate = DateTime.Today;
+        reportOn = null;
+        reason = string.Empty;
+        printRows = new();
+        selected = new List<PisEmpmasModel>();
+        excluded.Clear();
+        empNo = string.Empty;
+        deploymentFilter = 0;
+        isPosted = false;
+        StateHasChanged();
+    }
+
+    bool Valid()
+    {
+        if (floatingId == 0) return Warn("No status is flagged as Floating (IsFloating) in the status list.");
+        if (!included.Any()) return Warn(GroupMode ? "Select a " + deploymentCaption.ToLower() + "." : "Select an employee.");
+        if (trnDate == null) return Warn("TRN Date is required.");
+        if (reportOn == null) return Warn("Report On date is required.");
+        if (reportOn < trnDate) return Warn("Report On must not be earlier than the TRN Date.");
+        if (string.IsNullOrWhiteSpace(reason)) return Warn("Reason is required.");
+        return true;
+    }
+
+    async Task Save()
+    {
+        if (!Valid()) return;
+
+        bool isNew = string.IsNullOrEmpty(trnNumber);
+        var trn = isNew ? await MsdsDataAccess.GenerateTrnNumber(mode, _para, pisdb!, conn!) : trnNumber;
+        int userId = UserClaims?.UserId ?? 0;
+
+        if (!isNew) await _recall._04ApprovalByTrn(trn, pisdb, conn);
+
+        foreach (var emp in included.ToList())
+        {
+            await _recall._01Approval(new TranrecallModel
+            {
+                TranNumber = trn,
+                IdEmpmas = emp.Id,
+                EmpNumber = emp.EmpNumber,
+                Mode = mode,
+                TrnDate = trnDate!.Value.Date,
+                ReportOn = reportOn!.Value.Date,
+                IdDeployment = emp.DeploymentId,
+                Reason = reason.Trim(),
+                Prep_ById = userId
+            }, pisdb, conn);
+        }
+
+        await _recall._01History(new TranrecallhistoryModel { TranNumber = trn, Date = DateTime.Now, UserId = userId, Status = isNew ? "Saved" : "Updated" }, pisdb, conn);
+
+        printRows = await _recall._02ApprovalByTrn(trn, pisdb, conn);
+        trnNumber = trn;
+        Ok(isNew ? "The record has been saved successfully." : "The record has been updated successfully.");
+    }
+
+    async Task Post()
+    {
+        var rows = await _recall._02ApprovalByTrn(trnNumber, pisdb, conn);
+        if (rows.Count == 0) { Warn("Nothing to post."); return; }
+        if (floatingId == 0) { Warn("No status is flagged as Floating (IsFloating) in the status list."); return; }
+
+        int userId = UserClaims?.UserId ?? 0;
+
+        foreach (var row in rows)
+        {
+            await _recall._01Tran(row, pisdb, conn);
+
+            var deprec = await _deprec._02(row.IdEmpmas, pisdb, conn);
+            if (deprec != null)
+            {
+                deprec.IdDeployment = 0;
+                deprec.DepDate = DateTime.MinValue;
+                deprec.Empstatusid = floatingId;
+                await _deprec._03(deprec, pisdb, conn);
+            }
+
+            await _emptranmovement._01(new EmptranmovementModel
+            {
+                EmpmasId = row.IdEmpmas,
+                EmpNumber = row.EmpNumber,
+                MovDate = row.TrnDate,
+                MovNumber = row.TranNumber,
+                UserId = userId,
+                DateRecorded = DateTime.Now,
+                TranStart = row.TrnDate,
+                TranEnd = DateTime.MinValue,
+                Remarks = GroupMode ? "Group Recall : Posted" : "Recall : Posted",
+                EmpStatusId = floatingId
+            }, pisdb, conn);
+
+            await _recall._04Approval(row.Id, pisdb, conn);
+        }
+
+        await _recall._01History(new TranrecallhistoryModel { TranNumber = trnNumber, Date = DateTime.Now, UserId = userId, Status = "Posted" }, pisdb, conn);
+
+        printRows = rows;
+        isPosted = true;
+        Ok("The record has been posted successfully.");
+    }
+
+    async Task PrintOrder()
+    {
+        if (printRows.Count == 0) return;
+        var o = await _coinfo._02(UserClaims?.OpisDb, UserClaims?.Conn);
+        var r = await _rcoinfo._02(UserClaims?.SchemaUserPis, UserClaims?.Conn);
+        static string? First(params string?[] v) => v.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))?.Trim();
+        var address = string.Join(", ", new[] { First(o?.Add1, o?.CoAdd, r?.Add1), First(o?.Add2, r?.Add2) }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        var contact = First(o?.TelNo, r?.TelNo);
+        var (title, html) = RecallOrderHtml.Build(GroupMode, trnNumber, trnDate, reportOn, reason, floatingName ?? string.Empty, printRows, UserClaims, address, contact);
+        await _js.InvokeVoidAsync("printHtml", title, html);
+    }
+
+    bool Warn(string msg)
+    {
+        _NotificationService.Notify(NotificationSeverity.Warning, "Recall", msg, 5000);
+        return false;
+    }
+
+    void Ok(string msg) => _NotificationService.Notify(NotificationSeverity.Success, "Success!", msg, 4000);
+}

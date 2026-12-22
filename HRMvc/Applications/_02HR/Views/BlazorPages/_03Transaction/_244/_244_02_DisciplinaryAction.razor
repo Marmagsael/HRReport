@@ -1,0 +1,676 @@
+﻿@using HRApiLibrary.DataAccess._90_Utils
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+
+
+@inject NotificationService _NotificationService;
+@inject DialogService _DialogService;
+
+
+
+<RadzenDialog />
+<RadzenNotification />
+
+@if(V.TrandisciplinaryAppr == null || V.Trandeviation == null) return;
+
+<div class="w-100">
+    <_244_00_03_DeviationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+
+    <div class="pb-2">
+        <div class="d-block d-lg-flex align-items-stretch">
+
+            <div class="col-12 col-lg-6 align-items-stretch">
+                @*------ Allegations -----*@
+                <_244_00_04_AllegationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+                @*------ Investigation -----*@
+                <_244_00_05_InvestigationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+            </div>
+
+
+
+
+            @*------ Penalty -----*@
+            <div class="col-12 col-lg-6 background-div p-2 ps-lg-1 ">
+                <div class="bordered mt-1 br-5 h-100">
+                    <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
+                        <h6>Action Taken</h6>
+                    </div>
+
+                    <div class="w-100 p-2  bg-opacity-10 border-bottom d-flex gap-2">
+                        <RadzenButton  Text="Save" class="btn-gray" Click="SaveTrandisciplinary" Disabled=@V!.SaveDisabled />
+                        <RadzenButton  Text="Post" class="btn-gray" Click="PostTrandisciplinary" Disabled=@V.PostDisabled />
+
+                    </div>
+
+
+                    @if (V.ShowErrorMessage)
+                    {
+                        <div class="px-2">
+                            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="false" Variant="Variant.Flat" Shade="Shade.Lighter">
+                                Please enter values for the required fields below.
+                            </RadzenAlert>
+                        </div>
+                    }
+
+                    <div class="p-2">
+                        @{var minDate = V.DeviatedEmployee.IdInvestigate == 0 ? V.Trandeviation.PrepDate?.Date : V.TraninvestigatedDtls?.StartDate?.Date;}
+
+                        <RadzenFieldset Text="Transaction">
+                            @*--- TRN Number *@
+                            <div class="d-flex gap-2 py-1">
+                                <div class="@lwidth p-2">TRN Number </div>
+                                <div class="w-100">
+                                    <RadzenTextBox @bind-Value="@V.TrandisciplinaryAppr.TranNumber" Name="TranNumber" class="w-200p" Disabled />
+                                </div>
+                            </div>
+
+                            @*--- TRN Date *@
+                            <div class="d-flex gap-2 py-1 pb-2 border-bottom">
+                                <div class="@lwidth p-2">TRN Date <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <RadzenDatePicker @bind-Value="@V.TrandisciplinaryAppr.PrepDate" DateFormat="MM / dd / yyyy " Min=@minDate Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=@V.SaveDisabled />
+                                </div>
+                            </div>
+
+                            @*--- Date Reported  *@
+                            <div class="d-flex gap-2 pt-2">
+                                <div class="@lwidth p-2"> Date Reported <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                      @if (V.DeviatedEmployee.IdInvestigate == 0)
+                                    {
+                                        <RadzenDatePicker @bind-Value="@V.Trandeviation.DateReported" DateFormat="MM / dd / yyyy" Min=@V.Trandeviation.PrepDate?.Date Max="DateTime.Now" Style="width: 100%; max-width: 200px;" Disabled=@V.SaveDisabled />
+                                    }
+                                    else
+                                    {
+                                        <RadzenDatePicker @bind-Value="@V.Trandeviation.DateReported" DateFormat="MM / dd / yyyy" Min=@V.Trandeviation.PrepDate?.Date Max="DateTime.Now" Style="width: 100%; max-width: 200px;" Disabled=true />
+                                    }
+                                </div>
+                            </div>
+                        </RadzenFieldset>
+
+                        <RadzenFieldset Text="Details" class="fw-bold">
+                            <div class="fw-normal">
+                                <div class="w-100  py-1 ">
+
+                                    <div class=" bordered py-1 bg-secondary bg-opacity-10 br-5">
+                                        @*--- Disciplinary Mode *@
+                                        <div class="d-flex gap-2 py-1 ">
+                                            <div class="@lwidth p-2">Movement  </div>
+                                            <div class="w-100 ">
+                                                <RadzenTextBox Value="For Disciplinary Action" Style="width: 100%; max-width: 200px;" Disabled=true />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @* --- Allegations --- *@
+                                    <div class="d-flex gap-2  py-1">
+                                        <div class="@lwidth p-2">Penalty <span class="text-danger">*</span></div>
+                                        <div class="w-100">
+                                            <RadzenDropDown TValue="string"
+                                            @bind-Value="@V.TrandisciplinaryAppr!.Penalty_No"
+                                            Data="@V.PenaltyList"
+                                            ValueProperty="PENALTY_NO"
+                                            TextProperty="DESC_"
+                                            Style="width: 100%; "
+                                            Name="ddDepMode"
+                                            Placeholder="Select Action Taken"
+                                            Change="PenaltyChange"
+                                            Disabled=@V.SaveDisabled />
+
+                                        </div>
+                                    </div>
+
+                                    @* --- Start Date --- *@
+                                    <div class="d-flex gap-2  py-1">
+                                        <div class="@lwidth p-2">Start Date <span class="text-danger">*</span></div>
+                                        <div class="w-100">
+                                            <RadzenDatePicker @bind-Value="V.TrandisciplinaryAppr.StartDate" DateFormat="yyyy-MM-dd" class="w-200p" Disabled=@V.SaveDisabled Min=@minDate Change="StartDateChange" />
+                                        </div>
+                                    </div>
+
+                                    @* ---  No. of Days --- *@
+                                    <div class="d-flex gap-2 py-1">
+                                        <div class="@lwidth p-2">No. of Days </div>
+                                        <div class="w-100">
+                                            @if(V.IsResigned)
+                                            {
+                                                <RadzenNumeric TValue="int" Value=@(V.TrandisciplinaryAppr.NoOfDays ?? 0) class="w-200p" Disabled=true />
+
+                                            }else{
+                                                <RadzenNumeric TValue="int" Value=@(V.TrandisciplinaryAppr.NoOfDays ?? 0) class="w-200p" Disabled=@(V.SaveDisabled || V.TrandisciplinaryAppr.StartDate == null) Change="@(args => DaysChange(args))" Min="0"/>
+                                            }
+                                        </div>
+                                    </div>
+
+
+                                    @* --- End Date --- *@
+                                    <div class="d-flex gap-2  py-1 pb-2 border-bottom">
+                                        <div class="@lwidth p-2">End Date <span class="text-danger">*</span></div>
+                                        <div class="w-100">
+                                            @if (V.IsResigned)
+                                            {
+                                                <RadzenDatePicker @bind-Value="V.TrandisciplinaryAppr.EndDate"
+                                                                  DateFormat="yyyy-MM-dd"
+                                                                  class="w-200p"
+                                                                  Disabled=true
+/>
+                                            } else
+                                            {
+                                                <RadzenDatePicker @bind-Value="V.TrandisciplinaryAppr.EndDate"
+                                                                  DateFormat="yyyy-MM-dd"
+                                                                  class="w-200p"
+                                                                  Disabled=@(V.SaveDisabled || V.TrandisciplinaryAppr.StartDate == null)
+                                                                  Min="@V.TrandisciplinaryAppr.StartDate?.Date"
+                                                                  Change="EndDateChange" />
+                                            }
+
+                                           
+                                        </div>
+                                    </div>
+                                    
+                                    @* --- Set Employee Status --- *@
+                                    <div class="d-flex gap-2 py-2 border-bottom">
+                                        <div class="@lwidth p-2">Set Status To  <span class="text-danger">*</span></div>
+                                        <div class="w-100">
+                                            <RadzenDropDown TValue="int?"
+                                            @bind-Value="@V.TrandisciplinaryAppr.EmpStatusId"
+                                            Data="@V.DiscStatusList"
+                                            ValueProperty="Id"
+                                            TextProperty="Name"
+                                            Style="width: 100%; max-width: 200px;"
+                                            Name="ddEmpStat"
+                                            Disabled=@V.SaveDisabled
+                                            Change="OnDisciplinaryStatusChange"
+                                            />
+
+                                            <button class="btn btn-sm b-btn-black-outline" disabled="@V.SaveDisabled" @onclick="ShowStatusSettingModal">...</button>
+                                        </div>
+                                    </div>
+
+
+                                    @* --- Block Post --- *@
+                                    <div class="d-flex gap-2 d-flex align-items-center">
+                                        <div class="@lwidth p-2">Block From Post <span class="text-danger">*</span></div>
+                                        <div class="w-100">
+                                            <RadzenCheckBox @bind-Value="V.TrandisciplinaryAppr.BlockPost" Disabled="@V.SaveDisabled" />
+                                        </div>
+                                    </div>
+
+
+
+                                </div>
+                            </div>
+                        </RadzenFieldset>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+
+@inject IParaDataAccess _para;
+@inject ITrandisciplinaryapprovalDataAccess _trandiscappr;
+@inject ITrandisciplinaryDataAccess _trandisc;
+@inject IEmptranmovementDataAccess _emptran;
+@inject IDeviationDataAccess _deviation;
+@inject IDeprecDataAccess _deprec;
+@inject IEmptranmovementDataAccess _emptrnmov;
+@inject ITrandisciplinaryapprovalhistoryDataAccess _trandischist;
+@inject IEmpblockpostDataAccess _empblkpost;
+
+@code{
+
+    string col1Width = "w-150p";
+    string lwidth = "w-200p";
+
+
+    string  notifMessage            = string.Empty;
+    string  status                  = string.Empty;
+
+    [Parameter]
+    public V244? V { get; set; } = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    [Parameter] 
+    public EventCallback ChildAction { get; set; }
+
+    private async Task  SaveTrandisciplinary()
+    {
+        if (!IsObjectReady() || !AreFieldsValid()) return;
+
+        if ((V!.TrandisciplinaryAppr!.Id ?? 0) == 0) await InsertDisciplinaryAction();
+        else await UpdateDisciplinaryAction();
+
+
+        await UpdateEmployeeBlockPost();
+
+        V.Action = "OnDateReportedChanged";
+        await ChildAction.InvokeAsync();
+
+        NotifyUpdate(status, notifMessage);
+    }
+
+    private async Task InsertDisciplinaryAction()
+    {
+        if (!IsObjectReady()) return;
+
+        //1. Generate TRN NO.
+        var mode    = "DiA";
+        var trnNo = await MsdsDataAccess.GenerateTrnNumber(mode, _para, V.pisdb!, V.conn!);
+
+        V.TrandisciplinaryAppr!.IdEmpmas = V.Trandeviation!.IdEmpmas;
+        V.TrandisciplinaryAppr.TranNumber = trnNo;
+        V.TrandisciplinaryAppr.Mode = mode;
+
+        //2. Insert record into Trandisciplinary Approval 
+        var insertTrnDiscAppr = await _trandiscappr._01(V.TrandisciplinaryAppr, V.pisdb!, V.conn!);
+        if (insertTrnDiscAppr == null)
+        {
+            status = "Failed!";
+            notifMessage = "Failed to save record.";
+            return;
+        }
+
+        V.TrandisciplinaryAppr.Id = insertTrnDiscAppr.Id;
+
+        //3. If Status changed, update deprec and emptranmovement
+        await UpdateDeprecAndMovement("Save");
+
+
+        status = "Success!";
+        notifMessage = "The record has been saved successfully.";
+        V.PostDisabled = false;
+    }
+
+    private async Task UpdateDisciplinaryAction()
+    {
+        if (!IsObjectReady()) return;
+
+        //1. Update record in Trandisciplinary Approval
+        var updateTrnDiscAppr = await _trandiscappr._03(V.TrandisciplinaryAppr!.Id, V.TrandisciplinaryAppr, V.pisdb!, V.conn!);
+        if (updateTrnDiscAppr == null)
+        {
+            status          = "Failed!";
+            notifMessage    = "Failed to update record.";
+            return;
+        }
+
+        //2. If Status changed, update deprec and emptranmovement
+        await UpdateDeprecAndMovement("Save");
+
+        status          = "Success!";
+        notifMessage    = "The record has been updated successfully.";
+    }
+
+
+    private async Task PostTrandisciplinary()
+    {
+
+        if (!IsObjectReady() || !AreFieldsValid()) return;
+        if(! await PostingConfirmed()) return;
+        status = "Failed!";
+
+        //1. Update if status changed
+        await UpdateDeprecAndMovement("Save");
+
+        //2. Insert in Tran Disciplinary Table
+        var trandisciplinary = ConvertToTrandisc(V.TrandisciplinaryAppr!);
+        var insertTranDisc = await _trandisc._01(trandisciplinary, V.pisdb!, V.conn!);
+        if(insertTranDisc == null)
+        {
+            notifMessage = "Failed to post record";
+            return;
+        }
+
+        //3. Delete corresponding record in Trandisciplinary Approval Table
+        var deleteTranDiscAppr = await _trandiscappr._04(V.TrandisciplinaryAppr!.Id, V.pisdb!, V.conn!);
+        if (deleteTranDiscAppr != null)
+        {
+            notifMessage = "Failed to post record";
+            return;
+        }
+
+        int userId = UserClaims.UserId ?? -1;
+        //4. Log history in Trandisciplinary Approval Table
+        var history = new TrandisciplinaryapprovalhistoryModel()
+        {
+            TranNumber      =  V.TrandisciplinaryAppr.TranNumber!, 
+            Date            =  DateTime.Now, 
+            UserId          = userId, 
+            Status          = "Posted", 
+            ApproverId      = 0, 
+            ApproverRemarks = string.Empty,
+        };
+
+        var insertHistory = await _trandischist._01(history, V.pisdb!, V.conn!);
+        if (insertHistory == null)
+        {
+            notifMessage = "Failed to post record";
+            return;
+        }
+        //5. Update Deviation
+        if(V.Deviation != null)
+        {
+            V.Deviation.Penalty_no = V.TrandisciplinaryAppr.Penalty_No!;
+            var updateDeviation = await _deviation._03(V.Deviation.Id, V.Deviation, V.pisdb!, V.conn!);
+            if(updateDeviation == null)
+            {
+                notifMessage = "Failed to post record";
+                return;
+            }
+        }
+
+        // Final Update in deprec and insert record in emptranmovement table
+        await UpdateDeprecAndMovement("Post");
+        await UpdateEmployeeBlockPost();
+
+
+        V.Action = "OnDateReportedChanged";
+        await ChildAction.InvokeAsync();
+
+        status = "Success!";
+        notifMessage = "The record has been posted successfully.";
+        NotifyUpdate(status, notifMessage);
+
+        V.SaveDisabled = true;
+        V.PostDisabled = true;
+
+        if (V.DeviatedEmployee.IdInvestigate == 0)
+        {
+            if (V.DeviationLineUp != null)
+            {
+                V.DeviationLineUp.Remove(V.DeviatedEmployee);
+                if (V.DeviationLineUpGrid != null)
+                {
+                    await V.DeviationLineUpGrid.Reload();
+                    StateHasChanged();
+                }
+            }
+        }
+        else
+        {
+            if (V.InvestigationLineUp != null)
+            {
+                V.InvestigationLineUp.Remove(V.DeviatedEmployee);
+                if (V.InvestigationLineUpGrid != null)
+                {
+                    await V.InvestigationLineUpGrid.Reload();
+                    StateHasChanged();
+                }
+            }
+        }
+
+    }
+
+    private async Task<bool> PostingConfirmed()
+    {
+        bool? result = await _DialogService.Confirm(
+            "Are you sure you want to post this record?",
+            "Confirmation",
+            new ConfirmOptions() { OkButtonText = "Yes", CancelButtonText = "No" }
+        );
+
+        return result == true;
+    }
+
+    private async Task UpdateDeprecAndMovement(string actionType)
+    {
+        if (!IsObjectReady()) return;
+
+        var deprec = await _deprec._02(V.Trandeviation!.IdEmpmas, V.pisdb!, V.conn!);
+        if (deprec == null) return;
+
+
+        if (actionType == "Save" && deprec.Empstatusid == V.TrandisciplinaryAppr?.EmpStatusId) return;
+
+
+        int userId = UserClaims!.UserId ?? -1;
+        string remarks = actionType == "Save" ? "Disciplinary Action: Changed Status" : "Disciplinary Action: Posted";
+
+        // Update deprec
+        deprec.Empstatusid = V.TrandisciplinaryAppr!.EmpStatusId;
+        if (actionType == "Post")
+        {
+            deprec.IsOnDeviation    = 0;
+            deprec.IdDeviation      = 0;
+            deprec.IsOnDiciplinary  = 1; 
+            deprec.IsOnInvestigation  = 0; 
+            deprec.IdInvestigate    = 0;
+        }
+
+        await _deprec._03(deprec, V.pisdb!, V.conn!);
+
+        // Insert movement record
+        var emptranmov = new EmptranmovementModel
+            {
+                EmpmasId        = V.TrandisciplinaryAppr.IdEmpmas,
+                MovDate         = V.TrandisciplinaryAppr.PrepDate,
+                MovNumber       = V.TrandisciplinaryAppr.TranNumber,
+                UserId          = userId,
+                DateRecorded    = DateTime.Now,
+                TranStart       = V.TrandisciplinaryAppr.StartDate,
+                TranEnd         = V.TrandisciplinaryAppr.EndDate,
+                Remarks         = remarks,
+                EmpStatusId     = V.TrandisciplinaryAppr.EmpStatusId
+            };
+
+        var emptrnmovInsertRes = await _emptrnmov._01(emptranmov, V.pisdb!, V.conn!);
+        if (emptrnmovInsertRes != null)
+        {
+            V.Empmas.EmpStatId = V.TrandisciplinaryAppr.EmpStatusId;
+        }
+    }
+
+
+    private async Task UpdateEmployeeBlockPost()
+    {
+        if (!IsObjectReady()) return;
+        var empblkpost  = new EmpblockpostModel()
+            {
+                EmpmasId        = V.Trandeviation!.IdEmpmas,
+                DeploymentId    = V.Trandeviation.DeploymentId,
+            };
+        if (V.EmployeeBlockPost == null && V.TrandisciplinaryAppr!.BlockPost == false ||
+            V.EmployeeBlockPost != null && V.TrandisciplinaryAppr!.BlockPost == true) return;
+
+        if (V.EmployeeBlockPost != null && V.TrandisciplinaryAppr!.BlockPost == false)
+        {
+            await _empblkpost._04(empblkpost, V.pisdb!, V.conn!);
+            V.EmployeeBlockPost = null;
+        }
+
+        else {
+            var res = await _empblkpost._01(empblkpost, V.pisdb!, V.conn!);
+            if(res == null)
+            {
+                notifMessage = "Failed to update block posting";
+            }
+            V.EmployeeBlockPost = res;
+        }
+    }
+
+    private void PenaltyChange()
+    {
+        if (V!.TrandisciplinaryAppr == null || V.PenaltyList == null || V.IsResigned) return;
+
+        int days = V.PenaltyList.Where(d => d!.PENALTY_NO == V.TrandisciplinaryAppr.Penalty_No).Select(s => s!.Days).FirstOrDefault() ?? 0;
+        V.TrandisciplinaryAppr.NoOfDays = days;
+        V.TrandisciplinaryAppr.StartDate = DateTime.Now;
+        StartDateChange();
+        StateHasChanged();
+    }
+
+    private void StartDateChange()
+    {
+        if (V.TrandisciplinaryAppr == null || V!.TrandisciplinaryAppr == null || V.PenaltyList == null || V.IsResigned) return;
+        if (V.TrandisciplinaryAppr.StartDate == null)
+        {
+            V.TrandisciplinaryAppr.NoOfDays     = 0;
+            V.TrandisciplinaryAppr.EndDate      = null;
+            StateHasChanged();
+            return;
+        }
+
+        DateTime? today = V.TrandisciplinaryAppr.StartDate;
+        int numberOfDays = V.TrandisciplinaryAppr.NoOfDays ?? 0;
+
+        V.TrandisciplinaryAppr.EndDate = GetEndDateExcludingWeekends(today, numberOfDays);
+        StateHasChanged();
+    }
+
+    void DaysChange(object value)
+    {
+
+        if (V!.TrandisciplinaryAppr == null) return;
+        CheckStartDateValue();
+
+        if (value is int intValue)
+        {
+            V.TrandisciplinaryAppr.NoOfDays = intValue;
+            StartDateChange();
+        }
+        StateHasChanged();
+
+
+    }
+
+
+    void CheckStartDateValue()
+    {
+        if (V.TrandisciplinaryAppr!.StartDate == null)
+        {
+            V.TrandisciplinaryAppr.NoOfDays = 0;
+            V.TrandisciplinaryAppr.EndDate = null;
+            StateHasChanged();
+            return;
+        }
+    }
+    DateTime GetEndDateExcludingWeekends(DateTime? startDate, int workingDays)
+    {
+        DateTime? endDate = startDate;
+        int count = 0;
+
+        while (count < workingDays)
+        {
+            endDate = endDate?.AddDays(1);
+
+            // Exclude Saturday and Sunday
+            // if (endDate?.DayOfWeek != DayOfWeek.Saturday && endDate?.DayOfWeek != DayOfWeek.Sunday)
+            // {
+            //     count++;
+            // }
+
+            count++;
+        }
+        if (endDate == DateTime.MinValue) endDate = DateTime.Now;
+        return endDate!.Value!;
+    }
+
+    void EndDateChange()
+    {
+        if (V.TrandisciplinaryAppr == null) return;
+
+        DateTime? startDate = V.TrandisciplinaryAppr.StartDate;
+        DateTime? endDate = V.TrandisciplinaryAppr.EndDate;
+
+        if (startDate.HasValue && endDate.HasValue)
+        {
+            V.TrandisciplinaryAppr.NoOfDays = (endDate.Value - startDate.Value).Days;
+        }
+        else
+        {
+            V.TrandisciplinaryAppr.NoOfDays = 0;
+        }
+    }
+
+
+    private async Task OnDisciplinaryStatusChange()
+    {
+        V.Action = "OnDisciplinaryStatusChanged";
+        await ChildAction.InvokeAsync();
+
+    }
+    TrandisciplinaryModel ConvertToTrandisc(TrandisciplinaryapprovalModel rec)
+    {
+        return new TrandisciplinaryModel()
+            {
+                Id              = rec.Id,
+                IdEmpmas        = rec.IdEmpmas,
+                TranNumber      = rec.TranNumber,
+                PrepDate        = rec.PrepDate,
+                Mode            = rec.Mode,
+                Penalty_No      = rec.Penalty_No,
+                StartDate       = rec.StartDate,
+                EndDate         = rec.EndDate,
+                NoOfDays        = rec.NoOfDays,
+                EmpStatusId     = rec.EmpStatusId
+            };
+    }
+
+    private bool AreFieldsValid()
+    {
+        if (V == null || V.TrandisciplinaryAppr == null)  return ShowValidationError();
+
+        var td = V.TrandisciplinaryAppr;
+        var tv = V.Trandeviation;
+
+        if (td?.PrepDate == null         || td.PrepDate         == DateTime.MinValue)   return ShowValidationError();
+        if (tv?.DateReported == null     || tv.DateReported     == DateTime.MinValue)   return ShowValidationError();
+        if (td.StartDate == null         || td.StartDate        == DateTime.MinValue)   return ShowValidationError();
+        if (td.EmpStatusId == 0          || td.EmpStatusId      == null) return ShowValidationError();
+        if (string.IsNullOrWhiteSpace(td.Penalty_No)) return ShowValidationError();
+        if(!V.IsResigned)   if (td.EndDate == null       || td.EndDate      == DateTime.MinValue)   return ShowValidationError();
+
+        V.ShowErrorMessage = false; return true;
+    }
+
+    private bool IsObjectReady()
+    {
+        return V != null && V!.TrandisciplinaryAppr != null && V.Trandeviation != null;
+    }
+
+    private bool ShowValidationError()
+    {
+
+        V!.ShowErrorMessage = true;
+        return false;
+    }
+    private async void ShowStatusSettingModal()
+    {
+        V!.ShowStatusSettingModal = true;
+        await ChildAction.InvokeAsync();
+    }
+
+
+    void NotifyUpdate(string summary = "Update Status", string details = "Complete")
+    {
+        NotificationMessage msg = new();
+
+        msg.Severity = status == "Success!" ? NotificationSeverity.Success : NotificationSeverity.Error;
+        msg.Summary = @summary;
+        msg.Detail = @details;
+        msg.Duration = 4000;
+
+        _NotificationService.Notify(msg);
+        StateHasChanged();
+    }
+}
+<style>
+    .rz-dialog-confirm-buttons > .rz-button.rz-primary.rz-shade-default {
+        background-color: var(--color-primary) !important;
+        color: var(--rz-on-primary);
+    }
+
+    .rz-dialog-confirm-buttons > .rz-button.rz-secondary.rz-shade-default {
+        background-color: #6c757d !important;
+        color: var(--rz-on-secondary);
+    }
+</style>

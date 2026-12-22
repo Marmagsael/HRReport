@@ -283,12 +283,63 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         await _01InvIssuanceHdr(schema, connName);
         await _01InvIssuanceDtl(schema, connName);
         await _01InvReturn(schema, connName);
+        await _01InvAdjustmentHdr(schema, connName);
+        await AddColumnIfMissing(schema, "invadjustmenthdr", "CountType", "varchar(10) DEFAULT 'Non-blind'", connName);
+        await _01InvAdjustmentDtl(schema, connName);
 
     }
 
 
 
 
+
+    private async Task _01InvAdjustmentHdr(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvAdjustmentHdr (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            TransNo         int unsigned DEFAULT '0',
+                            DocDate         date DEFAULT NULL,
+                            Reason          varchar(20) DEFAULT 'Physical Count',
+                            CountType       varchar(10) DEFAULT 'Non-blind',
+                            Remarks         varchar(255) DEFAULT '',
+                            Status          char(15) DEFAULT 'New',
+                            ApproverId      int unsigned DEFAULT '0',
+                            CreatedBy       int unsigned DEFAULT '0',
+                            LogDate         datetime DEFAULT NULL,
+                            SubmittedDate   datetime DEFAULT NULL,
+                            ApprovedBy      int unsigned DEFAULT '0',
+                            ApprovedDate    datetime DEFAULT NULL,
+                            RejectReason    varchar(255) DEFAULT '',
+                            PostedDate      datetime DEFAULT NULL,
+                            PostedBy        int unsigned DEFAULT '0',
+                            VoidDate        datetime DEFAULT NULL,
+                            VoidBy          int unsigned DEFAULT '0',
+                            PRIMARY KEY (Id),
+                            INDEX idx_transno (TransNo),
+                            INDEX idx_status (Status)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvAdjustmentDtl(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvAdjustmentDtl (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            AdjustmentHdrId int unsigned DEFAULT '0',
+                            InvItemId       int unsigned DEFAULT '0',
+                            Qty             decimal(18,2) DEFAULT '0.00',
+                            QtyBefore       decimal(18,2) DEFAULT '0.00',
+                            ReceivingDtlId  int unsigned DEFAULT '0',
+                            up              decimal(18,2) DEFAULT '0.00',
+                            SerialNo        varchar(30) DEFAULT '',
+                            TagNo           varchar(30) DEFAULT '',
+                            PRIMARY KEY (Id),
+                            INDEX idx_hdr (AdjustmentHdrId),
+                            INDEX idx_item (InvItemId),
+                            INDEX idx_rcvdtl (ReceivingDtlId)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
 
     private async Task _01InvSupplier(string? schema, string? connName)
     {

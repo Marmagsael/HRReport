@@ -122,49 +122,7 @@ public class _02Controller : Controller
         return View("~/Applications/_02HR/Views/Pages/_03Transaction/_241StatusMgt.cshtml");
     }
 
-    [HttpGet("02/0232")]
-    public IActionResult _0232_Deployment()
-    {
-        return View("~/Applications/_02HR/Views/Pages/_03Transaction/_242EmployeeDeployment.cshtml");
-    }
-
-    [HttpGet("02/0233")]
-    public IActionResult _0233_Deviation()
-    {
-        return View("~/Applications/_02HR/Views/Pages/_03Transaction/_243Deviation.cshtml");
-    }
-
-    [HttpGet("02/0234")]
-    public IActionResult _0234_DisciplinaryAction()
-    {
-        return View("~/Applications/_02HR/Views/Pages/_03Transaction/_244DisciplinaryAction.cshtml");
-    }
-
-    [HttpGet("02/0235")]
-    public IActionResult _0235_Reinstatement()
-    {
-        return View("~/Applications/_02HR/Views/Pages/_03Transaction/_245Reinstatement.cshtml");
-    }
-
-    [HttpGet("02/0236")]
-    public IActionResult _0236_ChangeEmployment()
-    {
-        return View("~/Applications/_02HR/Views/Pages/_03Transaction/_246ChangeDeployment.cshtml"); // To be Created
-    }
-
    
-
-    [HttpGet("02/0237")]
-    public IActionResult _0237_RecallEmployee()
-    {
-        return View("~/Applications/_02HR/Views/Pages/_03Transaction/_247RecallEmployee.cshtml");
-    }
-
-    [HttpGet("02/0238")]
-    public IActionResult _0238_GrpRecall()
-    {
-        return View("~/Applications/_02HR/Views/Pages/_03Transaction/_248GrpRecall.cshtml");
-    }
 
     [HttpGet("02/0241")]
     public IActionResult _0239_LeaveOfAbsence()

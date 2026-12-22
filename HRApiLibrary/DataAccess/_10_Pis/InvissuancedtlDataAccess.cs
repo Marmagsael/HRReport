@@ -28,10 +28,10 @@ public class InvissuancedtlDataAccess : IInvissuancedtlDataAccess
         string? sql = $@"select d.Id, h.TransNo RcvTransNo, h.DocDate, d.SerialNo, d.TagNo, d.up,
                                 (coalesce(d.qtyRcvd, 0) - coalesce(d.QtyIssued, 0) - coalesce(d.QtyReserved, 0)) Available
                          from {schema}.InvReceivingDtl d
-                         join {schema}.InvReceivingHdr h on h.Id = d.ReceivingHdrId
-                         where d.InvItemId = @Item and h.Status = 'Posted'
+                         left join {schema}.InvReceivingHdr h on h.Id = d.ReceivingHdrId
+                         where d.InvItemId = @Item and (d.ReceivingHdrId = 0 or h.Status = 'Posted')
                            and (coalesce(d.qtyRcvd, 0) - coalesce(d.QtyIssued, 0) - coalesce(d.QtyReserved, 0)) > 0
-                         order by h.DocDate, h.Id, d.Id";
+                         order by coalesce(h.DocDate, '1900-01-01'), d.ReceivingHdrId, d.Id";
         var data = await _sql.FetchData<InvissuancelotModel, dynamic>(sql, new { Item = itemId }, conn);
         return data ?? new List<InvissuancelotModel>();
     }
@@ -62,9 +62,9 @@ public class InvissuancedtlDataAccess : IInvissuancedtlDataAccess
         var lots = (await cn.QueryAsync<InvissuancelotModel>($@"select d.Id, h.TransNo RcvTransNo, h.DocDate, d.SerialNo, d.TagNo, d.up,
                                 (coalesce(d.qtyRcvd, 0) - coalesce(d.QtyIssued, 0) - coalesce(d.QtyReserved, 0)) Available
                          from {schema}.InvReceivingDtl d
-                         join {schema}.InvReceivingHdr h on h.Id = d.ReceivingHdrId
-                         where d.InvItemId = @Item and h.Status = 'Posted' {(lotId.HasValue ? "and d.Id = @Lot" : "")}
-                         order by h.DocDate, h.Id, d.Id for update", new { Item = itemId, Lot = lotId }, tx))
+                         left join {schema}.InvReceivingHdr h on h.Id = d.ReceivingHdrId
+                         where d.InvItemId = @Item and (d.ReceivingHdrId = 0 or h.Status = 'Posted') {(lotId.HasValue ? "and d.Id = @Lot" : "")}
+                         order by coalesce(h.DocDate, '1900-01-01'), d.ReceivingHdrId, d.Id for update", new { Item = itemId, Lot = lotId }, tx))
                    .Where(x => (x.Available ?? 0) > 0).ToList();
 
         var remaining = qty;

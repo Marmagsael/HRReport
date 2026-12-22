@@ -1,0 +1,134 @@
+@using HRMvc.Applications._02HR._02Library
+<div class="w-100 p-3">
+    
+    <div class="w-100 bordered">
+
+        @* --- Penalty ---------------*@
+        <div class="d-flex gap-2 mt-3 bordered-bottom">
+            <div class=" @lwidth p-2 ">Penalty <span class="text-danger">*</span></div>
+            <div class="w-80 p-2">
+                <RadzenDropDown TValue="int?"
+                                @bind-Value="@V!.Rdep!.Apprsystemid"
+                                Data="@V.RDepApproverDeps"
+                                ValueProperty="Systemid"
+                                TextProperty="Fullname"
+                                Style="width: 100%; max-width: 200px;"
+                                Name="ddSecs" />
+            </div>
+        </div>
+        
+        @* --- Start ---------------*@
+        <div class="d-flex gap-2 mt-1">
+            <div class=" @lwidth p-2 ">Start  <span class="text-danger">*</span></div>
+            <div class="w-80 p-2">
+                <RadzenDatePicker @bind-Value="@V!.Rdep!.Trndate" DateFormat="MM / dd / yyyy " Name="dateDevend" class="w-200p" />
+            </div>
+        </div>
+        @* --- End ---------------*@
+        <div class="d-flex gap-2 mt-1 bordered-bottom">
+            <div class=" @lwidth p-2">End  <span class="text-danger">*</span></div>
+            <div class="w-80 p-2">
+                <RadzenDatePicker @bind-Value="@V!.Rdep!.Trndate" DateFormat="MM / dd / yyyy " Name="dateDevend" class="w-200p" />
+            </div>
+        </div>
+        
+        @* --- Remarks ---------------*@
+        <div class="d-flex gap-2 mt-1 border-bottom">
+            <div class=" @lwidth p-2">Remarks </div>
+            <div class="w-80 p-2">
+                <RadzenTextBox @bind-Value="remarks" Placeholder="Lastname or Firstname" />
+            </div>
+        </div>
+        
+        @* --- Status ---------------*@
+        <div class="d-flex gap-2 border-bottom bg-secondary bg-opacity-10">
+            <div class=" @lwidth p-2">Status <span class="text-danger">*</span></div>
+            <div class="w-80 p-2">
+                <RadzenDropDown TValue="int?"
+                                @bind-Value="@V!.Rdep!.Deploymodeid"
+                                Data="@V.Deploymodes"
+                                ValueProperty="Id"
+                                TextProperty="Name"
+                                Style="width: 100%; max-width: 200px;"
+                                Name="ddDepMode" />
+            </div>
+        </div>
+        
+        @*--- Approver ------------------------------------*@
+        @if (!markAsApproved)
+        {
+            <div class="d-flex gap-2 py-1 ">
+                <div class="@lwidth p-2">Approver <span class="text-danger">*</span></div>
+                <div class="w-100 d-flex gap-2">
+                    <div>
+                        <RadzenDropDown TValue="int?"
+                                        @bind-Value="@V!.Rdep!.Apprsystemid"
+                                        Data="@V.RDepApproverDeps"
+                                        ValueProperty="Systemid"
+                                        TextProperty="Fullname"
+                                        Style="width: 100%; max-width: 200px;"
+                                        Name="ddSecs" />
+                    </div>
+                    <div>
+                        @if (V.Uc?.OwnerId == UserClaims?.UserId)
+                        {
+                            <button @onclick="ShowApproverManagement" class="btn btn-sm b-btn-black-outline">...</button>
+                        }
+                    </div>
+                    
+
+                </div>
+            </div>
+        }
+
+        @*--- Mark as Approve ---------------- *@
+        <div class="d-flex gap-2 py-2">
+            <div class="@lwidth p-2"> &nbsp; </div>
+            <div class="w-100 d-flex gap-2">
+                <div class="p-1"><RadzenCheckBox @bind-Value="markAsApproved" class="my-checkbox" /> </div>
+                <div class="p-1">Mark As Approved</div>
+            </div>
+        </div>
+
+        @*--- Set Status (For Approval - FA ) ----------------------------- *@
+        @if (!markAsApproved)
+        {
+            <div class="d-flex gap-2 py-1 bordered mt-1 bg-secondary bg-opacity-10 br-5">
+                <div class="@lwidth p-2">Set Status to</div>
+                <div class="w-100 fw-bold p-2">
+                    For Approval
+                </div>
+            </div>
+        }
+        
+        
+        
+        
+
+    </div>
+    
+    
+</div>
+
+@code {
+
+    string  lwidth              = "w-10";
+    bool    markAsApproved      = false;
+    bool    showApproverScreen  = false;
+
+    string remarks; 
+
+
+
+    [Parameter] public V242?            V               { get; set; } = new();
+    [Parameter] public UserClaimsModel? UserClaims      { get; set; } = new();
+    [Parameter] public EventCallback    ChildAction     { get; set; }
+
+
+    void ShowApproverManagement()
+    {
+        showApproverScreen = true;
+        StateHasChanged();
+    }
+    
+}

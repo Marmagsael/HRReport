@@ -15,7 +15,7 @@ public class TranreinstatementDataAccess : ITranreinstatementDataAccess
 
     public async Task<TranreinstatementModel?> _01(TranreinstatementModel Tranreinstatement, string? schema, string? conn)
     {
-        string? sql = $@"Insert into {schema}.Tranreinstatement (TranNumber, IdEmpmas, PrepDate, DepStart, DepEnd, DateApproved,  Mode, IdEmploymentType, IdDivision, IdSection, IdDepartment, IdPosition, IdDesignation, IdPayrollGrp, IdDeployment, IdApprover, MarkApprove) values (@TranNumber, @IdEmpmas, @PrepDate, @DepStart, @DepEnd, @DateApproved,  @Mode, @IdEmploymentType, @IdDivision, @IdSection, @IdDepartment, @IdPosition, @IdDesignation, @IdPayrollGrp, @IdDeployment, @IdApprover, @MarkApprove)";
+        string? sql = $@"Insert into {schema}.Tranreinstatement (TranNumber, IdEmpmas, EmpNumber, PrepDate, DepStart, DepEnd, DateApproved,  Mode, IdEmploymentType, IdDivision, IdSection, IdDepartment, IdPosition, IdDesignation, IdPayrollGrp, IdDeployment, IdApprover, MarkApprove) values (@TranNumber, @IdEmpmas, coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @IdEmpmas)), @PrepDate, @DepStart, @DepEnd, @DateApproved,  @Mode, @IdEmploymentType, @IdDivision, @IdSection, @IdDepartment, @IdPosition, @IdDesignation, @IdPayrollGrp, @IdDeployment, @IdApprover, @MarkApprove)";
         await _sql.ExecuteCmd<dynamic>(sql, Tranreinstatement, conn);
         sql = $@"SELECT * FROM {schema}.Tranreinstatement WHERE ID = (SELECT @@IDENTITY)";
 
@@ -50,7 +50,7 @@ public class TranreinstatementDataAccess : ITranreinstatementDataAccess
 
     public async Task<TranreinstatementModel?> _03(int? id, TranreinstatementModel Tranreinstatement, string? schema, string? conn)
     {
-        string? sql = $@"Update {schema}.Tranreinstatement set IdEmpmas = @IdEmpmas, TranNumber = @TranNumber, PrepDate = @PrepDate, DepStart = @DepStart, DepEnd = @DepEnd, DateApproved = @DateApproved,  Mode = @Mode, IdEmploymentType = @IdEmploymentType, IdDivision = @IdDivision, IdSection = @IdSection, IdDepartment = @IdDepartment, IdPosition = @IdPosition, IdDesignation = @IdDesignation, IdPayrollGrp = @IdPayrollGrp, IdDeployment = @IdDeployment, IdApprover = @IdApprover, MarkApprove = @MarkApprove where Id = @Id;";
+        string? sql = $@"Update {schema}.Tranreinstatement set IdEmpmas = @IdEmpmas, EmpNumber = coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @IdEmpmas)), TranNumber = @TranNumber, PrepDate = @PrepDate, DepStart = @DepStart, DepEnd = @DepEnd, DateApproved = @DateApproved,  Mode = @Mode, IdEmploymentType = @IdEmploymentType, IdDivision = @IdDivision, IdSection = @IdSection, IdDepartment = @IdDepartment, IdPosition = @IdPosition, IdDesignation = @IdDesignation, IdPayrollGrp = @IdPayrollGrp, IdDeployment = @IdDeployment, IdApprover = @IdApprover, MarkApprove = @MarkApprove where Id = @Id;";
         await _sql.ExecuteCmd<dynamic>(sql, Tranreinstatement, conn);
 
         sql = $@" select  * from {schema}.Tranreinstatement x where x.Id = @Id ;";

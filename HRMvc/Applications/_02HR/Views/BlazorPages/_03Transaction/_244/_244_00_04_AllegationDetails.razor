@@ -1,0 +1,90 @@
+﻿@using HRMvc.Applications._02HR._02Library
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._244
+
+
+@*------ Violation -----*@
+<div class="  background-div p-2 pe-lg-1 ">
+    <div class="bordered mt-1 br-5 h-100">
+        <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10 d-flex justify-content-between">
+            <h6>Allegation Details</h6>
+            <RadzenButton Click=ShowAllegationHistory Icon="schedule" class=" btn btn-gray" Size="ButtonSize.Small" />
+        </div>
+
+        <div class="p-2">
+            <div class="w-100  py-1 ">
+
+
+                @* --- Allegations --- *@
+                <div class="d-flex gap-2  py-1">
+                    <div class="@lwidth p-2 "> Allegation  </div>
+                    <div class="w-100">
+                        <RadzenDropDown TValue="string"
+                                        @bind-Value="@V.Trandeviation.Allegation"
+                                        Data="@V.DevDataList"
+                                        ValueProperty="DEV_NO"
+                                        TextProperty="DEV_NAME"
+                                        Style="width: 100%;"
+                                        Name="ddAllegation"
+                                        Disabled />
+
+                    </div>
+                </div>
+
+                @* --- Date Committed --- *@
+                <div class="d-flex gap-2  py-1">
+                    <div class="@lwidth p-2">Date Committed </div>
+                    <div class="w-100">
+                        <RadzenDatePicker @bind-Value="V.Trandeviation.OccurDate" DateFormat="yyyy-MM-dd" class="w-200p" Disabled />
+
+                    </div>
+                </div>
+
+
+                @* --- No. of Times Committed --- *@
+                <div class="d-flex gap-2 py-1">
+                    <div class="@lwidth p-2">Times Committed </div>
+                    <div class="w-100">
+                        <RadzenNumeric @bind-Value="V.Trandeviation.TimesCommitted" class="w-200p" Disabled />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (V.ShowAllegationHistoryModal)
+        {
+            <_244_00_00_Modal_AllegationHistory V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+        }
+    </div>
+
+</div>
+
+
+
+@code {
+    string col1Width = "w-150p";
+    string lwidth = "w-200p";
+
+    [Parameter]
+    public V244? V { get; set; } = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+    private void ShowAllegationHistory()
+    {
+        V.ShowAllegationHistoryModal = true;
+        StateHasChanged();
+    }
+}
+
+<style>
+    .btn-gray {
+        color: #fff;
+        background-color: #6c757d !important;
+        border-color: #6c757d !important;
+    }
+</style>

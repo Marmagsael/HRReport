@@ -15,7 +15,7 @@ public class TrandeploymentapprovalDataAccess : ITrandeploymentapprovalDataAcces
 
     public async Task<TrandeploymentapprovalModel?> _01(TrandeploymentapprovalModel tranmovement, string? schema, string? conn)
     {
-        string? sql = $@"Insert into {schema}.Trandeploymentapproval (TranNumber, IdEmpmas, PrepDate, DepStart, DepEnd, DateApproved,  Mode, IdEmploymentType, IdDivision, IdSection, IdDepartment, IdPosition, IdDesignation, IdPayrollGrp,  IdDeployment, IdApprover, MarkApprove) values (@TranNumber, @IdEmpmas, @PrepDate, @DepStart, @DepEnd, @DateApproved,  @Mode, @IdEmploymentType, @IdDivision, @IdSection, @IdDepartment, @IdPosition, @IdDesignation, @IdPayrollGrp, @IdDeployment, @IdApprover, @MarkApprove)";
+        string? sql = $@"Insert into {schema}.Trandeploymentapproval (TranNumber, IdEmpmas, EmpNumber, PrepDate, DepStart, DepEnd, DateApproved,  Mode, IdEmploymentType, IdDivision, IdSection, IdDepartment, IdPosition, IdDesignation, IdPayrollGrp,  IdDeployment, IdApprover, MarkApprove) values (@TranNumber, @IdEmpmas, coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @IdEmpmas)), @PrepDate, @DepStart, @DepEnd, @DateApproved,  @Mode, @IdEmploymentType, @IdDivision, @IdSection, @IdDepartment, @IdPosition, @IdDesignation, @IdPayrollGrp, @IdDeployment, @IdApprover, @MarkApprove)";
         await _sql.ExecuteCmd<dynamic>(sql, tranmovement, conn);
         sql = $@"SELECT * FROM {schema}.Trandeploymentapproval WHERE ID = (SELECT @@IDENTITY)";
 
@@ -33,6 +33,23 @@ public class TrandeploymentapprovalDataAccess : ITrandeploymentapprovalDataAcces
     }
 
 
+    public async Task<List<TrandeploymentModel?>?> _02SavedByEmpmasId(int? empmasId, string? schema, string? conn)
+    {
+        string? sql = $@"select a.*, d.Name as DeploymentName, 'Saved' as Status
+                         from {schema}.Trandeploymentapproval a
+                         left join {schema}.Rdeployment d on d.Id = a.IdDeployment
+                         where a.IdEmpmas = @IdEmpmas
+                         order by a.DepStart desc, a.Id desc;";
+        return await _sql.FetchData<TrandeploymentModel?, dynamic>(sql, new { IdEmpmas = empmasId }, conn);
+    }
+
+    public async Task<TrandeploymentapprovalModel?> _02ByTrnNumber(string? trnNumber, string? schema, string? conn)
+    {
+        string? sql = $@"select * from {schema}.Trandeploymentapproval where TranNumber = @TranNumber";
+        var data = await _sql.FetchData<TrandeploymentapprovalModel?, dynamic>(sql, new { TranNumber = trnNumber }, conn);
+        return data?.FirstOrDefault();
+    }
+
     public async Task<TrandeploymentapprovalModel?> _02ByEmpmasId(int? empmasId, string? schema, string? conn)
     {
         string? sql = $@"select  * from {schema}.Trandeploymentapproval where IdEmpmas = @IdEmpmas and PrepDate = (select max(PrepDate) from {schema}.Trandeploymentapproval where IdEmpmas = @IdEmpmas);";
@@ -43,7 +60,7 @@ public class TrandeploymentapprovalDataAccess : ITrandeploymentapprovalDataAcces
 
     public async Task<TrandeploymentapprovalModel?> _03(int? id, TrandeploymentapprovalModel tranmovement, string? schema, string? conn)
     {
-        string? sql = $@"Update {schema}.Trandeploymentapproval set IdEmpmas = @IdEmpmas, TranNumber = @TranNumber, PrepDate = @PrepDate, DepStart = @DepStart, DepEnd = @DepEnd, DateApproved = @DateApproved,  Mode = @Mode, IdEmploymentType = @IdEmploymentType, IdDivision = @IdDivision, IdSection = @IdSection, IdDepartment = @IdDepartment, IdPosition = @IdPosition, IdDesignation = @IdDesignation, IdPayrollGrp = @IdPayrollGrp, IdDeployment = @IdDeployment, IdApprover = @IdApprover, MarkApprove = @MarkApprove where Id = @Id;";
+        string? sql = $@"Update {schema}.Trandeploymentapproval set IdEmpmas = @IdEmpmas, EmpNumber = coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @IdEmpmas)), TranNumber = @TranNumber, PrepDate = @PrepDate, DepStart = @DepStart, DepEnd = @DepEnd, DateApproved = @DateApproved,  Mode = @Mode, IdEmploymentType = @IdEmploymentType, IdDivision = @IdDivision, IdSection = @IdSection, IdDepartment = @IdDepartment, IdPosition = @IdPosition, IdDesignation = @IdDesignation, IdPayrollGrp = @IdPayrollGrp, IdDeployment = @IdDeployment, IdApprover = @IdApprover, MarkApprove = @MarkApprove where Id = @Id;";
         await _sql.ExecuteCmd<dynamic>(sql, tranmovement, conn);
 
         sql = $@" select  * from {schema}.Trandeploymentapproval x where x.Id = @Id ;";

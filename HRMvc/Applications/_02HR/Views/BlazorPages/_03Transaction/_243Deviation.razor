@@ -1,0 +1,345 @@
+﻿﻿@using HRApiLibrary.DataAccess._00_MainTrans.Interfaces
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._243
+@using HRMvc.Applications._02HR._02Library
+
+@inject NotificationService _NotificationService;
+@inject DialogService _DialogService;
+
+
+<RadzenDialog />
+<RadzenNotification />
+
+<style>
+    .rz-tabview-panel {
+    padding: 0 !important;
+    }
+</style>
+
+<HRMvc.Applications._02HR.Views.BlazorPages._00Library._02PageHdr pageTitle="Deviation" />
+
+@if (v.ShowSearchModal)
+{
+    @* ----- Search Modal ------ *@
+    <_243_00_00_Modal_SearchEmployee V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+}
+
+@* ----- Status Configuration Modal ------ *@
+@if (v.ShowStatusSettingModal)
+{
+    <_243_00_00_Modal_StatusSettings V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+}
+
+<div class="w-100 overflow-auto">
+
+    @* -----  Employee Details ------ *@ 
+    <_243_01_00_EmployeeInfo V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+
+    <div class="bordered mt-2 br-5">
+        <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
+            <h6>TRANSACTIONS</h6>
+        </div>
+        <RadzenStack Gap="0">
+            <RadzenTabs RenderMode="TabRenderMode.Client" class="no-padding" @bind-SelectedIndex="@activeTab">
+                <Tabs>
+                    <RadzenTabsItem Text="Deviation" Style="color:darkblue;">
+                        @* -----  Deviation Details ------ *@ 
+                        <div><_243_02_Deviation V="@v" ChildAction="ChildAction" UserClaims="UserClaims" /> </div>
+                    </RadzenTabsItem>
+                </Tabs>
+            </RadzenTabs>
+        </RadzenStack>
+    </div>
+</div>
+
+@inject IRempstat_baseDataAccess            _defstat
+@inject IRempstatDataAccess                 _status
+@inject IDevdataDataAccess                  _devdata
+
+@inject IDeprecDataAccess                   _deprec
+@inject ITrandeviationapprovalDataAccess    _trandevappr
+@inject ITrandeviationDataAccess            _trandev
+@inject IDeviationDataAccess                _deviation
+
+@code {
+    int activeTab = 0;
+    V243 v = new();
+
+    string invalidType = string.Empty;
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        v.pisdb = UserClaims?.SchemaUserPis;
+        v.paydb = UserClaims?.SchemaUserPay;
+        v.conn = UserClaims?.Conn;
+
+        Reset(); 
+        await _02Reference();
+        await _02QualifiedEmployees();
+    }
+
+    private async Task ChildAction()
+    {
+        if (v.Action == "OpenSearchModal")  await _02QualifiedEmployees();
+        if (v.Action == "OnEmpNoChange")    await LoadEmployeeDtls();
+        if (v.Action == "OnStatusChange")   UpdatDefaultStatus();
+        if (v.Action == "OnAllegationChange") UpdateTimesCommitted();
+
+        v.Action = string.Empty;
+
+    }
+
+    private async Task _02Reference()
+    {
+        var defaultStatus = await _defstat._02(v.Key ?? "Deviation", v.pisdb!, v.conn!);
+        if (defaultStatus != null) v.DefaultStatusList = defaultStatus;
+
+        var status = await _status._02( v.pisdb!, v.conn!);
+        if (status != null) v.RempStatusListGrid = status.GroupBy(n => n!.Name).Select( s => s.FirstOrDefault()).ToList();
+
+        var allegations = await _devdata._02(v.pisdb!, v.conn!);
+        if (allegations != null) v.AllegationList = allegations.Where(a => a!.DEV_TYPE != "G").ToList();
+
+        SelectDefaultStatus();
+
+    }
+
+    private async Task _02QualifiedEmployees()
+    {
+        List<DeprecModel?> qualifiedEmployeesByStatus = new();
+        List<DeprecModel?> trandevApprEmployees = new();
+
+        v.QualifiedEmployeeList     = new();
+        v.QualifiedEmployeeListGrid    = new();
+        //Get By Status
+        if (v.DefaultStatusList != null && v.DefaultStatusList.Any())
+        {
+            List<int> statusIds = v.DefaultStatusList.Select(s => s.REmpstatId ?? 0).ToList();
+            var rec = await _deprec._02ByStatusIds(statusIds, v.pisdb!, v.conn!) ?? new();
+            qualifiedEmployeesByStatus = rec
+            .Where(s => s != null && (s.IdDeployment != 0 &&
+                (s.IsOnDeviation != 1 && s.IsOnDiciplinary != 1 && s.IsOnInvestigation != 1)))
+            .ToList();
+        }
+
+        //Get in ttrandevappr
+        var trandevappr = await _trandevappr._02(v.pisdb!, v.conn!);
+        if (trandevappr.Any())
+        {
+            List<int> empIds = trandevappr.Select(e => e.IdEmpmas ?? 0).ToList();
+            trandevApprEmployees = await _deprec._02ByEmpmasIds(empIds, v.pisdb!, v.conn!) ?? new();
+        }
+
+        List<DeprecModel> qualifiedEmployees = qualifiedEmployeesByStatus
+            .Concat(trandevApprEmployees)
+            .Where(e => e != null)
+            .GroupBy(e => e!.EmpmasId)
+            .Select(g => g.First()!)
+            .ToList();
+
+        if (qualifiedEmployees != null) {
+            v.QualifiedEmployeeList     = qualifiedEmployees;
+            v.QualifiedEmployeeListGrid = qualifiedEmployees;
+        }
+
+    }
+
+    private async Task LoadEmployeeDtls()
+    {
+        Reset();
+
+        if (!string.IsNullOrWhiteSpace(v.Empnumber))
+        {
+            var qualified = v.QualifiedEmployeeListGrid?.Where(e => e.Empnumber == v.Empnumber).FirstOrDefault();
+            await GetAllegedVilations();
+
+            if (qualified != null)
+            {
+                v.Employee = qualified;
+
+                v.SaveDisabled = false;
+
+                var trandevappr = await _trandevappr._02ByEmpmasId(v.Employee.EmpmasId, v.pisdb!, v.conn!);
+                if(trandevappr != null)
+                {
+                    v.TrandeviationAppr = trandevappr;
+                    UpdateTimesCommitted();
+                    v.PostDisabled = false;
+                }
+
+            }
+            else
+            {
+                var deprec = await _deprec._02ByEmpnumber(v.Empnumber, v.pisdb!, v.conn!);
+                if (deprec != null)
+                {
+                    var deviation = await _deviation._02(deprec.IdDeviation, v.pisdb!, v.conn!);
+                    if(deviation != null)
+                    {
+
+                        var trandev = await _trandev._02ByTrn(deviation.Control_no!, v.pisdb!, v.conn!);
+                        if (trandev != null)
+                        {
+                            v.Employee.Empname          = deprec.Empname;
+                            v.Employee.Deploymentname   = deprec.Deploymentname;
+                            v.Employee.DepDate          = deprec.DepDate;
+                            v.Trandeviation             = trandev;
+                            v.TrandeviationAppr = ConvertToTrandevApproval(trandev);
+                            UpdateTimesCommitted();
+                            v.PrintDisabled = false;
+                        }
+                    }
+                    else
+                    {
+                        invalidType = "Not Qualified";
+                        await ShowInvalidEmployeeMessage();
+                    }
+
+                } else
+                {
+                    invalidType = "Not Exists";
+                    await ShowInvalidEmployeeMessage();
+                }
+            }
+        }
+
+    }
+
+    private void SelectDefaultStatus()
+    {
+        if (v.RempStatusListGrid != null && v.RempStatusListGrid.Any() &&
+            v.DefaultStatusList != null && v.DefaultStatusList.Any())
+        {
+            foreach (var stat in v.RempStatusListGrid)
+            {
+                if (v.DefaultStatusList.Any(s => s!.REmpstatId == stat!.Id))
+                {
+                    stat!.IsSelected = 1;
+                }
+            }
+
+
+            if (v.RempStatusListGrid.All(s => s?.IsSelected == 0)) return;
+
+            UpdateStatusSelection();
+
+        }
+    }
+
+
+    private void UpdateStatusSelection()
+    {
+        if (v.RempStatusListGrid == null || !v.RempStatusListGrid.Any())
+            return;
+
+        v.IsCheckedAll = v.RempStatusListGrid.All(a => a.IsSelected == 1);
+
+        v.RempStatusList = v.RempStatusListGrid
+            .Where(s => s!.IsSelected == 1)
+            .ToList();
+    }
+
+    private void UpdatDefaultStatus()
+    {
+        UpdateStatusSelection();
+
+        if (v.RempStatusList == null) return;
+
+        var defstat = v.RempStatusList
+         .Where(rs => rs!.IsSelected == 1)
+         .Select(rs => new Rempstat_baseModel
+         {
+             REmpstatId = rs.Id
+         })
+         .ToList();
+
+        if (defstat != null) v.DefaultStatusList = defstat!;
+    }
+
+    private async Task GetAllegedVilations()
+    {
+        var allegedViolations = await _deviation._02ByEmpNumber(v.Empnumber, v.pisdb!, v.conn!);
+        v.EmployeeAllegedViolations = allegedViolations ?? new();
+    }
+
+
+    private void UpdateTimesCommitted()
+    {
+        if (v.TrandeviationAppr == null) return;
+
+        int count = 0;
+
+        if (v.EmployeeAllegedViolations != null) count = v.EmployeeAllegedViolations
+            .Count(a => a?.Dev_no == v.TrandeviationAppr.Allegation);
+
+        v.TrandeviationAppr.TimesCommitted =
+            (v.Trandeviation.Id == 0 || count == 0) ? count + 1 : count;
+    }
+
+
+
+
+    TrandeviationapprovalModel ConvertToTrandevApproval(TrandeviationModel data)
+    {
+        return new TrandeviationapprovalModel()
+        {
+            Id          = data.Id,
+            IdEmpmas    = data.IdEmpmas,
+            TranNumber  = data.TranNumber,
+            PrepDate    = data.PrepDate,
+            Mode        = data.Mode,
+            ReportDate  = data.ReportDate,
+            OccurDate   = data.OccurDate,
+            Allegation  = data.Allegation,
+            EmpStatusId = data.EmpStatusId,
+            IdApprover  = data.IdApprover,
+            MarkApprove = data.MarkApprove,
+            Remarks     = data.Remarks,
+            Link        = data.Link
+
+        };
+    }
+
+
+    private void Reset()
+    {
+        v.Employee          = new();
+        v.TrandeviationAppr = new();
+        v.Trandeviation     = new();
+
+        v.SaveDisabled      = true;
+        v.PostDisabled      = true;
+        v.PrintDisabled     = true;
+
+        v.ShowErrorMessage = false;
+
+    }
+
+
+    async Task ShowInvalidEmployeeMessage()
+    {
+        if (invalidType == "Not Exists")
+        {
+            await _DialogService.OpenAsync("Invalid Entry", ds =>
+            @<div><strong>Sorry!</strong> The employee number you entered does not exist. </div>,
+            new DialogOptions { CloseDialogOnOverlayClick = true });
+        }
+        else
+        {
+            await _DialogService.OpenAsync("Invalid Entry", ds =>
+            @<div><strong>Sorry!</strong> The employee is not a candidate for deviation </div>,
+            new DialogOptions { CloseDialogOnOverlayClick = true });
+        }
+
+        v.Empnumber = string.Empty;
+        return;
+    }
+
+
+   
+}

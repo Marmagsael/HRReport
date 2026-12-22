@@ -127,7 +127,7 @@
     <div class="layers">
       <div class="layer"><b>main</b><small>users, userscompany, employee portal menu, settings</small></div>
       <div class="layer"><b>mainpis / mainpay</b><small>menus and masterfiles, copied into new companies</small></div>
-      <div class="layer truth"><b>{Code}_OPis</b><small>old PIS. Source of truth: empmas, empstat, deprec</small></div>
+      <div class="layer truth"><b>{Code}_OPis</b><small>old PIS. Source of truth: empmas, empstat, deprec, and the Inv* inventory tables</small></div>
       <div class="layer truth"><b>{Code}_OPay</b><small>old Pay: payrollgrp, tbltran, holidaysetting</small></div>
       <div class="layer"><b>{Code}_Pis</b><small>new PIS, links the employee only</small></div>
       <div class="layer"><b>{Code}_Pay / _Acctg / _App</b><small>new Pay, accounting, applicant</small></div>
@@ -140,36 +140,39 @@
   const R = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
   const SYSTEMS = [
     { id: "portal", name: "Employee Portal", desc: "Menu table: main. Pages under /12 and /15.", groups: [
-      ["Employee Portal", [["12/002", "Password & Security"], ["12/003", "My Engagement"], ["12/004", "Payroll Settings"], ["12/010", "Logout"]]],
-      ["Personal Details", [["12/102", "Dashboard (My Obligation: leave and inventory request approvals)"], ["12/103", "201 Record"], ["12/104", "Attendance"]]],
+      ["System Links", [["12/002", "Password & Security"], ["12/003", "My Engagement"], ["12/010", "Logout"]]],
+      ["Personal Details", [["12/102", "Dashboard"], ["12/103", "201 Record"], ["12/104", "Attendance"]]],
       ["System Link", [["12/202", "Payslip"]]],
       ["System Management", [["12/302", "Leave Approval"]]],
-      ["System Application", [["15/502", "System Application"]]],
-      ["Also in code (not in the menu table)", [["12/101", "Employee Summary dashboard (HR)", "new"], ["12/105", "Leave"], ["12/203", "SSS Remittance"], ["12/204", "PHIC Remittance"], ["12/205", "Pag-IBIG Remittance"], ["12/206", "Loan Obligation"]]],
+      ["Applications", [["15/502", "System Application"]]],
+      ["Also in code (not in the menu table)", [["12/101", "Employee Summary dashboard (HR)", "new"], ["12/105", "Leave"], ["12/203", "SSS Remittance"], ["12/204", "PHIC Remittance"], ["12/205", "Pag-IBIG Remittance"], ["12/206", "Loan Obligation"]]]
     ]},
     { id: "pis", name: "PIS", desc: "Menu table: mainpis. Pages under /14.", groups: [
-      ["Settings", [["14/2002", "User Management"], ["14/2003", "Time-Off Settings"], ["14/2004", "Attendance Management"]]],
-      ["Record Management", [["14/2052", "Employee Entry"], ["14/2053", "Deployment Entry"], ["14/2054", "Insurance Entry"], ["14/2055", "Position Entry"], ["14/2056", "Leave Type Entry"], ["14/2057", "Penalty Type Entry"], ["14/2058", "Deviation Type Entry"], ["14/2059", "Area Code Entry"], ["14/2060", "Provincial Code"], ["14/2061", "Metro Manila Code"], ["14/2062", "Employee Status"], ["14/2063", "Civil Status"], ["14/2064", "Employee Archiving"]]],
+      ["Settings", [["14/2002", "User Management"], ["14/2005", "Company Information", "new"], ["14/2003", "Time-Off Settings"]]],
+      ["Record Management", [["14/2052", "Employee Entry"], ["14/2066", "Division Entry", "new"], ["14/2067", "Department Entry", "new"], ["14/2068", "Section Entry", "new"], ["14/2053", "Deployment Entry"], ["14/2055", "Position Entry"], ["14/2065", "Designation Entry", "new"], ["14/2062", "Employee Status"], ["14/2063", "Civil Status"], ["14/2057", "Penalty Type Entry"], ["14/2058", "Deviation Type Entry"], ["14/2059", "Area Code Entry"], ["14/2061", "City / Municipality Entry"], ["14/2060", "State / Province Entry"], ["14/2054", "Insurance Entry"]]],
       ["Standard Report", [["14/2102", "Employee Master List"], ["14/2103", "Employee Status Report"], ["14/2104", "Employee Age Report"], ["14/2105", "Newly Hired for the Month"], ["14/2106", "Hire Date Report"], ["14/2107", "For Regularization"], ["14/2108", "Resigned Personnel for the Month"], ["14/2109", "Manpower Movement"], ["14/2110", "Insurance Policy"]]],
-      ["Compliance Report", [["14/2202", "Client Guard Detail"], ["14/2203", "Employee Clearance"], ["14/2204", "PNP SAGSD Report"], ["14/2205", "FED Report"], ["14/2206", "Group DDO"], ["14/2207", "RTU Report"], ["14/2208", "Recalled Employee Report"], ["14/2209", "Assignment History"], ["14/2210", "Client Contract Expiration Report"], ["14/2211", "Uniform Query"], ["14/2212", "Floating Employees"], ["14/2213", "On-Leave Employees"], ["14/2214", "Detailed Deviation Report"], ["14/2215", "Summarized Deviation Report"], ["14/2216", "License Verification"], ["14/2217", "License Expiration"]]],
-      ["Compliance (transactions)", [["14/2302", "Status Mgt"], ["14/2303", "Return To Unit (RTU)"], ["14/2304", "Group Recall Order"], ["14/2305", "Recall Order Entry"], ["14/2306", "Leave Transaction Entry"], ["14/2307", "Special Duty Order"], ["14/2308", "Assignment Order Entry"], ["14/2309", "Deviation Penalty"]]],
-      ["Inventory: Masterfiles", [["14/2402", "Items", "new"], ["14/2407", "Category", "new"], ["14/2408", "Type", "new"], ["14/2409", "Usage", "new"], ["14/2410", "Make", "new"], ["14/2420", "Model", "new"], ["14/2421", "Tags", "new"], ["14/2422", "Unit of Measurement", "new"], ["14/2424", "Supplier", "new"], ["14/2427", "Approvers (pick a person; one click adds)", "new"]]],
-      ["Inventory: Transactions", [["14/2425", "Receiving (Post, Unpost, Void; adds On Hand)", "new"], ["14/2428", "Request (approver chosen by requestor, Print PDF)", "new"], ["14/2426", "Issuance (expendable items, from an Approved Request)", "new"], ["14/2429", "Accountability (semi- and non-expendable items, Return with history)", "new"]]],
+      ["Compliance Report (SEC only)", [["14/2202", "Client Guard Detail"], ["14/2203", "Employee Clearance"], ["14/2204", "PNP SAGSD Report"], ["14/2205", "FED Report"], ["14/2206", "Group DDO"], ["14/2207", "RTU Report"], ["14/2208", "Recalled Employee Report"], ["14/2209", "Assignment History"], ["14/2210", "Client Contract Expiration Report"], ["14/2211", "Uniform Query"], ["14/2212", "Floating Employees"], ["14/2213", "On-Leave Employees"], ["14/2214", "Detailed Deviation Report"], ["14/2215", "Summarized Deviation Report"], ["14/2216", "License Verification"], ["14/2217", "License Expiration"]]],
+      ["Compliance", [["14/2302", "Status Mgt"], ["14/2308", "Deployment (SEC only)"], ["14/2307", "Special Duty Order (SEC only)"], ["14/2303", "Return To Unit (RTU) (SEC only)"], ["14/2305", "Recall Order Entry (SEC only)"], ["14/2304", "Group Recall Order (SEC only)"], ["14/2309", "Deviation Penalty (SEC only)"], ["14/2306", "Leave Transaction Entry"], ["14/2310", "OB Entry", "new"]]],
+      ["Inventory Management", [["14/2402", "Items", "new"], ["14/2407", "Category", "new"], ["14/2408", "Type", "new"], ["14/2409", "Usage", "new"], ["14/2410", "Make", "new"], ["14/2420", "Model", "new"], ["14/2421", "Tags", "new"], ["14/2422", "Unit of Measurement", "new"], ["14/2424", "Supplier", "new"], ["14/2427", "Approvers", "new"]]],
+      ["Inventory Transaction", [["14/2425", "Receiving", "new"], ["14/2428", "Request", "new"], ["14/2426", "Issuance", "new"], ["14/2429", "Accountability", "new"], ["14/2431", "Adjustment", "new"]]]
     ]},
-    { id: "ams", name: "AMS (Attendance)", desc: "Menu table: mainpay, group 11001. Razor pages under /1100.", groups: [
-      ["Settings", [["1100/11002", "Standard Working Hours Schedule"], ["1100/11003", "Employee Schedule"], ["1100/11004", "Daily Schedule Template"], ["1100/11005", "Weekly Schedule Template"], ["1100/11006", "Other Schedule Assignment"], ["1100/11008", "Overtime Settings"], ["1100/11009", "Punch Grace Period, per payroll group", "new"], ["1100/11010", "Holiday Settings, global and local, with calendar", "new"]]],
-      ["Transaction / Compliance", [["1100/12002", "Attendance Processing"], ["1100/12003", "OT Entry"], ["1100/12004", "OB / Direct Assignment", "warn", "menu action points to 12005"], ["1100/12005", "Punch Management"]]],
+    { id: "ams", name: "AMS (Attendance)", desc: "Menu table: mainpay, groups 11001 to 13001. Razor pages under /1100.", groups: [
+      ["Settings", [["1100/11002", "Standard Working Hours Schedule"], ["1100/11003", "Employee Schedule"], ["1100/11004", "Daily Schedule Template"], ["1100/11005", "Weekly Schedule Template"], ["1100/11008", "Overtime Settings"], ["1100/11009", "Grace Period Settings", "new"], ["1100/11010", "Holiday Settings", "new"]]],
+      ["Employee Punches", [["1100/12008", "Enrollment", "new"], ["1100/12009", "Punch Capturing", "new"], ["1100/12013", "Punch Review", "new"]]],
+      ["Compliance", [["1100/12012", "Attendance Period", "new"], ["1100/12011", "Attendance Processing", "new"], ["1100/12003", "OT Entry"], ["1100/12007", "Leave Transaction Entry", "new"], ["1100/12004", "OB / Direct Assignment"], ["1100/12005", "Punch Management"], ["1100/12002", "Biometrics Uploading"]]],
+      ["Administration", [["1100/12010", "User Management", "new"]]],
+      ["Attendance Reports", [["1100/13002", "Daily Time Record", "new"], ["1100/13003", "Late and Absent Summary", "new"], ["1100/13004", "Daily Attendance", "new"]]]
     ]},
     { id: "pay", name: "Payroll", desc: "Menu table: mainpay. Transactions under /13T, reports under /13.", groups: [
-      ["Management: Setting", [["13T/102", "Payroll Group Management"], ["13T/103", "User Management"]]],
-      ["Transaction: Process", [["13T/502", "Payroll Entry"], ["13T/503", "13th Month Entry"]]],
+      ["Management: Setting", [["13T/103", "User Management"], ["13T/102", "Payroll Group Management"], ["13T/104", "Salary Grade", "new"], ["13T/105", "Payroll Account Mapping", "new"], ["13T/106", "Rate Setup", "new"], ["12/004", "Payroll Settings"], ["13T/108", "Employee Status Visible in Payroll", "new"], ["13T/109", "SSS, PhilHealth and Pag-IBIG Tables", "new"], ["13T/111", "Withholding Tax Table", "new"], ["13T/112", "Chart of Accounts", "new"]]],
+      ["Transaction: Process", [["13T/503", "13th Month Entry"], ["13T/502", "Payroll Entry"]]],
       ["Transaction: Earnings Schedule", [["13T/552", "Employee Earnings"], ["13T/553", "Group Earnings"], ["13T/554", "Fixed Earnings"], ["13T/555", "Group Fixed Earnings"]]],
-      ["Transaction: Deductions Schedule", [["13T/602", "Employee Deduction"], ["13T/603", "Employee Group Deduction"], ["13T/604", "Partial Deduction"], ["13T/605", "Mandatory Deduction"]]],
+      ["Transaction: Deductions Schedule", [["13T/602", "Employee Deduction"], ["13T/603", "Employee Group Deduction"], ["13T/604", "Partial Deduction"], ["13T/605", "Mandatory Deduction"], ["13T/606", "Hospitalization", "new"]]],
       ["Report: Earnings", [["13/1102", "Earnings Summary"], ["13/1103", "Earnings History"], ["13/1104", "Monthly Earnings Report"]]],
       ["Report: Deductions", [["13/1152", "Deduction Summary"], ["13/1153", "Consolidated Deduction Summary"], ["13/1154", "Deduction History"], ["13/1155", "Monthly Deduction Summary"]]],
       ["Report: Standard", [["13/1202", "Payslip"], ["13/1203", "Payroll Register"], ["13/1204", "Bank Charge"], ["13/1205", "Bank Advise"], ["13/1206", "Payroll Summary per Group"], ["13/1207", "13th Month Summary"], ["13/1208", "13th Month Bank Advise"], ["13/1209", "13th Month Detailed"], ["13/1210", "Payroll Register (Per Account)"], ["13/1211", "Bank Text File"], ["13/1212", "13th Month Register"], ["13/1213", "13th Month Payslip"], ["13/1214", "13th Month Detailed (Per Client)"], ["13/1215", "13th Month Detailed (Per Employee)"], ["13/1216", "13th Month Summary (Per Client)"], ["13/1217", "13th Month Summary (Per Employee)"], ["13/1218", "13th Month Register (Per Client)"], ["13/1219", "13th Month Voucher"], ["13/1220", "Payslip (Per Employee)"], ["13/1221", "Payroll Register (Masterlist)"], ["13/1222", "Payroll Summary (Masterlist)"], ["13/1223", "Payroll Register (2 liner)"], ["13/1224", "Payroll Summary per Pay Group"], ["13/1225", "Payroll Summary per Group/Month"]]],
       ["Report: Compliance", [["13/1252", "SSS Contribution"], ["13/1253", "SSS Loan Remittance"], ["13/1254", "Pagibig Contribution"], ["13/1255", "Pagibig Loan Remittance"], ["13/1256", "Calamity Loan Remittance"], ["13/1257", "PHIC Contribution"], ["13/1258", "Pag-IBIG Contribution Summary"], ["13/1259", "PhilHealth Contribution Cert."], ["13/1260", "HDMF Loan Remittance"], ["13/1261", "Pag-IBIG Contribution Remit."], ["13/1262", "SSS Contribution Remittance"], ["13/1263", "SSS Contribution Remit. (Adj.)"], ["13/1264", "SSS Contribution per Pay Group"], ["13/1265", "PHIC Monthly per Pay Group"], ["13/1266", "PHIC Quarterly Remittance"], ["13/1267", "Monthly PHIC Report"], ["13/1268", "SSS Payment Module"]]],
-      ["Report: Others", [["13/1302", "Tax Annualization"], ["13/1303", "Duty Rendered"], ["13/1304", "Quit Claims"], ["13/1305", "Compliance Report"], ["13/1306", "PIS Validation"], ["13/1307", "Retirement"], ["13/1308", "Group Retirement"], ["13/1309", "Account Total"], ["13/1310", "Loan Summary"], ["13/1312", "Grand Total"]]],
+      ["Report: Others", [["13/1302", "Tax Annualization"], ["13/1303", "Duty Rendered"], ["13/1304", "Quit Claims"], ["13/1305", "Compliance Report"], ["13/1306", "PIS Validation"], ["13/1307", "Retirement"], ["13/1308", "Group Retirement"], ["13/1309", "Account Total"], ["13/1310", "Loan Summary"], ["13/1312", "Grand Total"]]]
     ]},
   ];
 
@@ -180,7 +183,7 @@
   const total = SYSTEMS.reduce((n, s) => n + s.groups.reduce((m, g) => m + g[1].length, 0), 0);
   document.getElementById("stats").innerHTML = [
     ["Systems", SYSTEMS.length], ["Menu groups", SYSTEMS.reduce((n, s) => n + s.groups.length, 0)], ["Pages", total],
-    ["Reports (.trdp)", 88], ["Transaction tables", 98]
+    ["Reports (.trdp)", 109], ["OPis tables", 143], ["OPay tables", 165]
   ].map(([l, v]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
 
   function render() {
