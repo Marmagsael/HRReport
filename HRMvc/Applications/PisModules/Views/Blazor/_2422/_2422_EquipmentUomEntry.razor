@@ -3,12 +3,12 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquipuomDataAccess _da
+@inject IInvuomDataAccess _da
 
 
 <div style="max-height:60vh">
 
-    <EditForm Model="@V.EquipUom"
+    <EditForm Model="@V.InvUom"
               OnValidSubmit="@SaveRecord"
               class="h-100 d-flex flex-column">
 
@@ -26,16 +26,16 @@
 
         <div class="px-2 ps-md-3 pt-3">
 
-            @* --- Code --- *@
+            @* --- Singular --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-100p flex-shrink-0">
-                    Code
+                <label class="fw-normal w-140p flex-shrink-0">
+                    Singular (qty 1)
                 </label>
 
-                <div class="col-12 col-md-4">
+                <div class="col-12 col-md-5">
 
-                    <TelerikTextBox @bind-Value="@V.EquipUom.Code"
+                    <TelerikTextBox @bind-Value="@V.InvUom.CodeS"
                                     Enabled="@(!V.IsEdit)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -53,20 +53,20 @@
             </div>
 
 
-            @* --- Description --- *@
+            @* --- Plural --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
-                <label class="fw-normal w-100p flex-shrink-0">
-                    Description
+                <label class="fw-normal w-140p flex-shrink-0">
+                    Plural (qty &gt; 1)
                 </label>
 
-                <div class="col-12 col-md-8">
+                <div class="col-12 col-md-5">
 
-                    <TelerikTextBox @bind-Value="@V.EquipUom.Name"
+                    <TelerikTextBox @bind-Value="@V.InvUom.CodeM"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
-                                    MaxLength="45"
+                                    MaxLength="10"
                                     Class="@(string.IsNullOrWhiteSpace(V.DescriptionErrorMsg) ? "" : "k-invalid")" />
 
                     @if (!string.IsNullOrWhiteSpace(V.DescriptionErrorMsg))
@@ -98,28 +98,25 @@
 
     bool saving;
 
-
     private async Task SaveRecord()
     {
         ResetErrorMessage();
         if (!IsFormValid()) return;
 
-        var code = V.EquipUom.Code!.Trim().ToUpper();
-        var name = V.EquipUom.Name!.Trim();
+        var code = V.InvUom.CodeS!.Trim();
+        var plural = V.InvUom.CodeM!.Trim();
 
         try
         {
             // Validate if code and description already exist (the record being edited does not count)
-            var existingRecord = await _da._02ByCodeOrName(code, name, Uc.SchemaUserPis, Uc.Conn);
+            var existingRecord = await _da._02ByCode(code, Uc.OpisDb, Uc.Conn);
 
-            if (existingRecord.Any())
+            if (existingRecord != null)
             {
-                bool codeExists = !V.IsEdit && existingRecord.Any(c => c.Code?.Trim().ToUpper() == code);
-                bool nameExists = existingRecord.Any(n => n.Name?.Trim().ToUpper() == name.ToUpper() && n.Code?.Trim().ToUpper() != (V.IsEdit ? code : null));
+                bool codeExists = !V.IsEdit;
 
-                if (codeExists) V.CodeErrorMsg        = "Code already exists.";
-                if (nameExists) V.DescriptionErrorMsg = "Description already exists.";
-                if (codeExists || nameExists) return;
+                if (codeExists) V.CodeErrorMsg = "Code already exists.";
+                if (codeExists) return;
             }
         }
         catch (Exception ex)
@@ -129,23 +126,23 @@
             return;
         }
 
-        var rec = new EquipuomModel { Code = code, Name = name };
+        var rec = new InvuomModel { CodeS = code, CodeM = plural };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(EquipuomModel rec)
+    private async Task _01InsertRecord(InvuomModel rec)
     {
         saving = true;
         try
         {
-            await _da._01(rec,  Uc.SchemaUserPis, Uc.Conn);
+            await _da._01(rec,  Uc.OpisDb, Uc.Conn);
 
             // the form stays open and clears, ready for the next record
-            V.EquipUoms.Insert(0, rec);
-            V.EquipUoms = V.EquipUoms.ToList();
-            V.EquipUom = new EquipuomModel();
+            V.InvUoms.Insert(0, rec);
+            V.InvUoms = V.InvUoms.ToList();
+            V.InvUom = new InvuomModel();
 
             NotificationRef?.Show("Unit of measurement saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
@@ -161,12 +158,12 @@
         }
     }
 
-    private async Task _03UpdateRecord(EquipuomModel rec)
+    private async Task _03UpdateRecord(InvuomModel rec)
     {
         saving = true;
         try
         {
-            await _da._03(rec.Id, rec,  Uc.SchemaUserPis, Uc.Conn);
+            await _da._03(rec.CodeS, rec,  Uc.OpisDb, Uc.Conn);
 
             V.Action = "LoadItems";
             NotificationRef?.Show("Unit of measurement updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
@@ -185,8 +182,8 @@
 
     private bool IsFormValid()
     {
-        if (string.IsNullOrWhiteSpace(V.EquipUom.Code)) V.CodeErrorMsg        = "Code is required.";
-        if (string.IsNullOrWhiteSpace(V.EquipUom.Name)) V.DescriptionErrorMsg = "Description is required.";
+        if (string.IsNullOrWhiteSpace(V.InvUom.CodeS)) V.CodeErrorMsg        = "Singular is required.";
+        if (string.IsNullOrWhiteSpace(V.InvUom.CodeM)) V.DescriptionErrorMsg = "Plural is required.";
 
         return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
     }

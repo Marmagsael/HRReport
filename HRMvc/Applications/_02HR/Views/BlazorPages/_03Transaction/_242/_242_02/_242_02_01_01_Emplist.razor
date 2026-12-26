@@ -1,0 +1,97 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+
+
+
+<div class="w-100 p-2 d-flex float-start bordered-bottom mb-1">
+    <h6>Search Result</h6>
+</div>
+
+<div class="w-95 p-2 ">
+    <div class="w-100 h-50p" ></div>
+    <RadzenDataGrid Data="@PisEmpmass"
+                    TItem="PisEmpmasModel"
+                    @ref="empmassGrid"
+                    EditMode="DataGridEditMode.Single"
+                    AllowSorting=true
+                    AllowPaging=true
+                    PageSize="10"
+                    PageSizeOptions=@(new int[]{5, 10, 20, 30})
+                    ColumnWidth="100%">
+
+        <Columns>
+
+            <RadzenDataGridColumn TItem="PisEmpmasModel"
+                                  Context="PisEmpmasModel"
+                                  Filterable="false"
+                                  Sortable="false"
+                                  TextAlign="TextAlign.Start"
+                                  Title=""
+                                  Frozen="true" Width="50px">
+
+                <Template Context="rec">
+
+                    <RadzenButton Icon="add"
+                        title="Add Approver"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Variant="Variant.Flat"
+                                  Size="ButtonSize.Small"
+                                  Click="@(args => SaveApprover(rec))"
+                                  @onclick:stopPropagation="true">
+                    </RadzenButton>
+                </Template>
+            </RadzenDataGridColumn>
+
+            <RadzenDataGridColumn TItem="PisEmpmasModel" Property="Fullname" Title="Name" TextAlign="TextAlign.Start" Width="95%">
+            </RadzenDataGridColumn>
+
+
+
+
+        </Columns>
+
+
+    </RadzenDataGrid>
+
+</div>
+
+
+@inject IRdepapproverDataAccess _rdepapprover; 
+
+@code {
+
+    [Parameter] public V242                     V               { get; set; } = new();
+    [Parameter] public EventCallback            ChildAction     { get; set; }
+    [Parameter] public List<PisEmpmasModel?>?   PisEmpmass      { get; set; } = new();
+    [Parameter] public string?                  Module          { get; set; } = "Dep";
+
+
+
+
+    //-- Initialization ----------------
+    RadzenDataGrid<PisEmpmasModel?>?    empmassGrid     = new();
+    bool                                editMode        = false;
+    DataGridEditMode                    editMode1       = DataGridEditMode.Single;
+
+
+    //-- Save Row ----------------
+    async Task SaveApprover(PisEmpmasModel rec)
+    {
+        V.Action = "SaveApprover";
+        var rDepApprover = new RdepapproverModel()
+            {
+                Systemid = rec.SystemId,
+                Module = Module
+            };
+        await _rdepapprover._01(rDepApprover, V.pisdb!, V.conn!); 
+        await ChildAction.InvokeAsync();
+        StateHasChanged(); 
+
+        
+    }
+
+
+}

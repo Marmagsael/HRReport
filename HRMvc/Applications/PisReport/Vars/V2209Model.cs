@@ -1,6 +1,5 @@
 namespace HRMvc.Applications.PisReport.Vars;
 
-// Personnel Assignment History: mockup, no data access yet
 public class V2209Model
 {
     public string?                  Msg             { get; set; } = "";
@@ -26,6 +25,7 @@ public class R2209Employee   { public string EmpNumber { get; set; } = ""; publi
 public class R2209History
 {
     public string    ClName         { get; set; } = "";
+    public string    ClNumber       { get; set; } = "";
     public string    AsgControlNo   { get; set; } = "";
     public DateTime? AsgDate        { get; set; }
 

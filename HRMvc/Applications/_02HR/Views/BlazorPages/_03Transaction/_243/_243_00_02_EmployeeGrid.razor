@@ -1,0 +1,73 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+@if (V.IsLoading)
+{
+    <div class="my-spinner">
+        <i class="pi pi-spin pi-spinner" style="font-size:2em;"></i> Loading...
+    </div>
+}
+    <RadzenDataGrid Data="@V.QualifiedEmployeeListGrid"
+    TItem           ="DeprecModel"
+    @ref            ="V.QualifiedEmployeesGrid"
+    EditMode        ="DataGridEditMode.Single"
+    AllowSorting    =true
+    AllowPaging     =true
+    PageSize        ="10"
+    PageSizeOptions =@(new int[]{5, 10, 20, 30})
+    ColumnWidth     ="100%" >
+    <Columns>
+
+        @**** Employee Number *****@
+        <RadzenDataGridColumn Width="20%" TItem="DeprecModel" Property="Empnumber" Title="Emp. No.">
+            <Template Context="record">
+                <span style="cursor:pointer; text-decoration:underline; color:blue;"
+                    @onclick="() => OnColumnClick(record.Empnumber)">
+                    @record.Empnumber
+                </span>
+            </Template>
+        </RadzenDataGridColumn>
+
+        @**** Employee Name *****@
+        <RadzenDataGridColumn Width="20%" TItem="DeprecModel" Property="Empname" Title="Employee Name">
+            <Template Context="record">
+                <span style="cursor:pointer; text-decoration:underline; color:blue;"
+                @onclick="() => OnColumnClick(record.Empnumber)">
+                    @record.Empname
+                </span>
+            </Template>
+        </RadzenDataGridColumn>
+
+        @**** Employee Status *****@
+        <RadzenDataGridColumn  Width="20%" TItem="DeprecModel" Property="EmpStat_" Title="Status">
+            <Template Context="record">
+                <span style="cursor:pointer; text-decoration:underline; color:blue;"
+                      @onclick="() => OnColumnClick(record.Empnumber)">
+                    @record.Empstatusname
+                </span>
+            </Template>
+        </RadzenDataGridColumn>
+
+    </Columns>
+</RadzenDataGrid>
+
+
+
+@inject IPisEmpmasDataAccess _pisEmpmas; 
+@code {
+    [Parameter] public V243?                   V               { get; set; } = new();
+    [Parameter] public UserClaimsModel?        UserClaims      { get; set; } = new();
+    [Parameter] public EventCallback           ChildAction     { get; set; }
+
+
+    private async void OnColumnClick(string? empno)
+    {
+
+        V!.Action               = "OnEmpNoChange";
+        V!.Empnumber            = empno;
+
+        V.ShowSearchModal       = false;
+        await ChildAction.InvokeAsync();
+    }
+}

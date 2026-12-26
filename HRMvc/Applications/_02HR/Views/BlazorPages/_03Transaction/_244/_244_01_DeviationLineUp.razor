@@ -1,0 +1,76 @@
+﻿@using HRMvc.Applications._02HR._02Library
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+
+<div>
+
+
+    <div class="p-2">
+
+        <RadzenDataGrid Data="@V.DeviationLineUp"
+        TItem="DeprecModel"
+        @ref="V.DeviationLineUpGrid"
+        EditMode="DataGridEditMode.Single"
+        AllowSorting=true
+        AllowPaging=true
+        PageSize="10"
+        PageSizeOptions=@(new int[]{5, 10, 20, 30})
+        ColumnWidth="100%">
+            <Columns>
+
+                @**** Employee Number *****@
+                <RadzenDataGridColumn Width="20%" TItem="DeprecModel" Property="Empnumber" Title="Emp. No." />
+
+                @**** Employee Name *****@
+                <RadzenDataGridColumn Width="20%" TItem="DeprecModel" Property="Empname" Title="Employee Name" />
+
+                @**** Employee Status *****@
+                <RadzenDataGridColumn Width="10%" TItem="DeprecModel" Property="Empstatusname" Title="Status" />
+
+                @**** Action *****@
+                <RadzenDataGridColumn Width="20%" Context="record" Filterable="false" Sortable="false" Title="Action" TextAlign="TextAlign.Center" Frozen="true" FrozenPosition="FrozenColumnPosition.Right">
+                    <Template Context="record">
+                            <div class="d-flex justify-content-center">
+                                <div class="p-2 text-decoration-underline text-primary cursor-pointer" @onclick="@( () => OnColumnClick(record, "OnGoToDisciplinaryActionTab") )">Disciplinary</div>
+                                <div class="p-2 text-decoration-underline text-primary cursor-pointer" @onclick="@( () => OnColumnClick(record, "OnGoToExonerateTab") )">Exonerate</div>
+                                <div class="p-2 text-decoration-underline text-primary cursor-pointer" @onclick="@( () => OnColumnClick(record, "OnGoToInvestigateTab") )">Investigation</div>
+                            </div>
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+
+    </div>
+
+
+
+
+    @inject IPisEmpmasDataAccess _pisEmpmas;
+
+    @code {
+        [Parameter] public V244? V { get; set; } = new();
+        [Parameter] public UserClaimsModel? UserClaims { get; set; } = new();
+        [Parameter] public EventCallback ChildAction { get; set; }
+
+
+        private async void OnColumnClick(DeprecModel rec, string action)
+        {
+            V!.Action = "";
+            V!.DeviatedEmployee = new();
+
+            V!.Action = action;
+            V!.DeviatedEmployee = rec;
+
+            await ChildAction.InvokeAsync();
+        }
+    }
+
+    <style>
+        .cursor-pointer {
+            cursor: pointer;
+        }
+    </style>
+
+</div>
+
+

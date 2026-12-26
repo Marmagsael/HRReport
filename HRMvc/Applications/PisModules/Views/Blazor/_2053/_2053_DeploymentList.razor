@@ -4,6 +4,7 @@
 
 @inject Microsoft.Extensions.Configuration.IConfiguration _cfgT;
 @inject IOClientDataAccess _client;
+@inject HRApiLibrary.DataAccess._10_Pis.Interface.IRdeploymentDataAccess _rdeployment;
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IJSRuntime _js
 @inject IWebHostEnvironment _env
@@ -320,6 +321,8 @@
                 NotificationRef?.Show( T("Unable to delete this deployment. Please try again."), ThemeConstants.Notification.ThemeColor.Error );
                 return;
             }
+
+            await _rdeployment._04BySname(client.ClNumber, Uc.SchemaUserPis, Uc.Conn);
 
             NotificationRef?.Show( T("Deployment deleted successfully."), ThemeConstants.Notification.ThemeColor.Success );
             V.Action = "RefreshDeploymentGrid";

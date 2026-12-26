@@ -1,0 +1,68 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+<RadzenDataGrid
+    Data            ="@V.EmpmasListGrid"
+    TItem           ="PisEmpmasModel"
+    @ref            ="V.EmpmasGrid"
+    EditMode        ="DataGridEditMode.Single"
+    AllowSorting    =true
+    AllowPaging     =true
+    PageSize        ="10"
+    PageSizeOptions =@(new int[]{5, 10, 20, 30})
+    ColumnWidth     ="100%" >
+    <Columns>
+
+        @**** Employee Number *****@
+        <RadzenDataGridColumn Width="20%" TItem="PisEmpmasModel" Property="EmpNumber" Title="Emp. No.">
+            <Template Context="record">
+                <span style="cursor:pointer; text-decoration:underline; color:blue;"
+                      @onclick="() => OnColumnClick(record.EmpNumber)">
+                    @record.EmpNumber
+                </span>
+            </Template>
+        </RadzenDataGridColumn>
+        
+        @**** Employee Name *****@
+        <RadzenDataGridColumn Width="20%" TItem="PisEmpmasModel" Property="Fullname" Title="Employee Name">
+            <Template Context="record">
+                <span style="cursor:pointer; text-decoration:underline; color:blue;"
+                      @onclick="() => OnColumnClick(record.EmpNumber)">
+                    @record.Fullname
+                </span>
+            </Template>
+        </RadzenDataGridColumn>
+        
+        @**** Employee Status *****@
+        <RadzenDataGridColumn  Width="20%" TItem="PisEmpmasModel" Property="EmpStat_" Title="Status">
+            <Template Context="record">
+                <span style="cursor:pointer; text-decoration:underline; color:blue;"
+                      @onclick="() => OnColumnClick(record.EmpNumber)">
+                    @record.EmpStat_
+                </span>
+            </Template>
+        </RadzenDataGridColumn>
+
+    </Columns>
+</RadzenDataGrid>
+
+
+
+
+@inject IPisEmpmasDataAccess _pisEmpmas; 
+@code {
+    [Parameter] public V242?                   V               { get; set; } = new();
+    [Parameter] public UserClaimsModel?        UserClaims      { get; set; } = new();
+    [Parameter] public EventCallback           ChildAction     { get; set; }
+
+
+    private async void OnColumnClick(string? empno)
+    {
+        V!.Action               = "OnEmpNoChange";
+        V!.Empmas!.EmpNumber    = empno;
+
+        V.ShowSearchModal       = false;
+        await ChildAction.InvokeAsync();
+    }
+}

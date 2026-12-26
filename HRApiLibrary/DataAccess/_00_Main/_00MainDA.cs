@@ -53,6 +53,7 @@ public class _00MainDA : I_00MainDA
             if (val != null) uc.UserId = int.Parse(val);
             uc.DefCompanyId = claims.Where(c => c?.Type == "DefCompayId")?.FirstOrDefault()?.Value;
             uc.Email        = claims.FirstOrDefault(c => c?.Type == "Email")?.Value;
+            uc.UserName     = claims.FirstOrDefault(c => c?.Type == "UserName")?.Value;
 
             var userId = uc.UserId.ToString();
             var uprefix = "U" + userId + "C1";

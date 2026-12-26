@@ -65,6 +65,73 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
     }
     
     // Detailed 
+    public async Task<List<PisEmpmasModel?>?> _02ForDeployment(string? schema, string? conn)
+    {
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*,
+                        s.Name AS EmpStat_, s.Id AS EmpStatId,
+                        d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation, d.DepDate DeploymentDate,
+                        rd.Name AS DeploymentName
+                        FROM {schema}.Empmas e
+                        LEFT JOIN {schema}.Deprec d ON d.EmpmasId = e.Id
+                        LEFT JOIN {schema}.REmpstat s ON s.Id = d.EmpStatusId
+                        LEFT JOIN {schema}.RDeployment rd ON d.IdDeployment = rd.Id
+                        WHERE IFNULL(d.IdDeployment, 0) = 0
+                        ORDER BY e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm;";
+        var data = await _sql.FetchData<PisEmpmasModel?, dynamic>(sql, new { }, conn);
+        return data;
+    }
+
+    public async Task<List<PisEmpmasModel?>?> _02Search(string? text, string? schema, string? conn)
+    {
+        string? like = "%" + (text ?? string.Empty).Trim() + "%";
+        string? sql = $@"select concat(trim(e.EmpLastNm), ', ', trim(e.EmpFirstNm), ' ', trim(e.EmpMidNm)) Fullname, e.*
+                        from {schema}.Empmas e
+                        where e.EmpNumber like @Like or e.EmpLastNm like @Like or e.EmpFirstNm like @Like or e.EmpMidNm like @Like
+                        order by e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm
+                        limit 30";
+        return await _sql.FetchData<PisEmpmasModel?, dynamic>(sql, new { Like = like }, conn);
+    }
+
+    public async Task<List<PisEmpmasModel?>?> _02Deployed(string? schema, string? conn)
+    {
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*,
+                        s.Name AS EmpStat_, s.Id AS EmpStatId,
+                        d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation, d.DepDate DeploymentDate, d.IdDeployment AS DeploymentId,
+                        rd.Name AS DeploymentName
+                        FROM {schema}.Empmas e
+                        JOIN {schema}.Deprec d ON d.EmpmasId = e.Id
+                        LEFT JOIN {schema}.REmpstat s ON s.Id = d.EmpStatusId
+                        LEFT JOIN {schema}.RDeployment rd ON d.IdDeployment = rd.Id
+                        WHERE IFNULL(d.IdDeployment, 0) > 0
+                        ORDER BY e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm;";
+        var data = await _sql.FetchData<PisEmpmasModel?, dynamic>(sql, new { }, conn);
+        return data;
+    }
+
+    private static string DeployedSelect(string? schema) => $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*,
+                        s.Name AS EmpStat_, s.Id AS EmpStatId,
+                        d.DepDate DeploymentDate, d.IdDeployment AS DeploymentId,
+                        rd.Name AS DeploymentName
+                        FROM {schema}.Empmas e
+                        JOIN {schema}.Deprec d ON d.EmpmasId = e.Id
+                        LEFT JOIN {schema}.REmpstat s ON s.Id = d.EmpStatusId
+                        LEFT JOIN {schema}.RDeployment rd ON d.IdDeployment = rd.Id
+                        WHERE IFNULL(d.IdDeployment, 0) > 0 AND IFNULL(s.IsResigned, 0) = 0";
+
+    public async Task<List<PisEmpmasModel?>?> _02DeployedSearch(string? text, string? schema, string? conn)
+    {
+        string? like = "%" + (text ?? string.Empty).Trim() + "%";
+        string? sql = DeployedSelect(schema) + @" AND (e.EmpNumber LIKE @Like OR e.EmpLastNm LIKE @Like OR e.EmpFirstNm LIKE @Like OR e.EmpMidNm LIKE @Like)
+                        ORDER BY e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm LIMIT 30";
+        return await _sql.FetchData<PisEmpmasModel?, dynamic>(sql, new { Like = like }, conn);
+    }
+
+    public async Task<List<PisEmpmasModel?>?> _02DeployedByDeployment(int? idDeployment, string? schema, string? conn)
+    {
+        string? sql = DeployedSelect(schema) + " AND d.IdDeployment = @IdDeployment ORDER BY e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm";
+        return await _sql.FetchData<PisEmpmasModel?, dynamic>(sql, new { IdDeployment = idDeployment }, conn);
+    }
+
     public async Task<List<PisEmpmasModel?>?> _02ByStatus(List<int> empstatusId, string? schema, string? conn)
     {
         string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*, 

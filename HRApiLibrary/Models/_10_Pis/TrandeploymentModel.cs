@@ -4,6 +4,9 @@ public class TrandeploymentModel
 {
     public int?      Id               { get; set; }
     public int?      IdEmpmas         { get; set; }
+    public string?   EmpNumber        { get; set; }
+    public string?   DeploymentName   { get; set; }
+    public string?   Status           { get; set; }
     public string?   TranNumber       { get; set; }   = string.Empty;
     public DateTime PrepDate         { get; set; }  = DateTime.Now;
     public DateTime? DepStart        { get; set; }

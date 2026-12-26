@@ -9,6 +9,7 @@ public class EmptranmovementModel
     public DateTime? MovDate { get; set; }
 
     public string? MovNumber { get; set; }
+    public string? EmpNumber { get; set; }
     public int? UserId { get; set; }
 
     public DateTime? DateRecorded { get; set; }

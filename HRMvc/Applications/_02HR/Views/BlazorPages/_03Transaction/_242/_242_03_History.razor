@@ -1,0 +1,138 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@inject ITrandeploymentDataAccess _trandep
+@inject ITrandeploymentapprovalDataAccess _trandepappr
+@inject IPisEmpmasDataAccess _pisEmpmas
+@inject IJSRuntime _js
+
+<div class="msds-modal">
+    <div class="msds-modal-content" style="max-width: 980px;">
+        <div class="modal-content bg-opacity-75">
+            <div class="modal-header bg-opacity-75">
+                <h1 class="modal-title fs-5">Deployment History</h1>
+                <button type="button" class="btn-close" @onclick="@(() => OnClose.InvokeAsync())" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="position-relative mb-3">
+                    <div class="d-flex gap-2 align-items-center">
+                        <span class="text-nowrap">Employee</span>
+                        <input class="form-control form-control-sm" style="max-width: 420px;" placeholder="Search by Emp. No. or name"
+                               @bind="searchText" @bind:event="oninput" @bind:after="Search" />
+                        <RadzenButton Icon="print" Text="Print" Click="PrintHistory" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small"
+                                  Disabled="@(history == null || history.Count == 0)" />
+                    </div>
+
+                    @if (results != null && results.Count > 0)
+                    {
+                        <div class="list-group position-absolute shadow" style="z-index: 10; max-height: 260px; overflow-y: auto; margin-left: 78px; min-width: 420px;">
+                            @foreach (var r in results)
+                            {
+                                <button type="button" class="list-group-item list-group-item-action py-1" @onclick="() => Select(r!)">
+                                    <span class="fw-bold me-2">@r!.EmpNumber</span>@r.Fullname
+                                </button>
+                            }
+                        </div>
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(message))
+                {
+                    <div class="text-danger mb-2">@message</div>
+                }
+
+                <div id="deploymentHistory">
+                    <h3 class="d-none">Deployment History</h3>
+                    <div class="sub d-none">@empNumber - @empName</div>
+                    @if (!string.IsNullOrEmpty(empName))
+                    {
+                        <div class="fw-bold mb-2">@empName</div>
+                    }
+                    <div class="border">
+                        <div class="d-flex fw-bold border-2 border-bottom">
+                            <div class="col-2 p-1">TRN Number</div>
+                            <div class="col-1 p-1">Type</div>
+                            <div class="col-3 p-1">Deployment</div>
+                            <div class="col-2 p-1">Start</div>
+                            <div class="col-2 p-1">End</div>
+                            <div class="col-2 p-1">Status</div>
+                        </div>
+
+                        @if (history != null && history.Count > 0)
+                        {
+                            @foreach (var h in history)
+                            {
+                                <div class="d-flex border-bottom load-row @(h!.Status == "Saved" ? "bg-warning bg-opacity-10" : "")"
+                                     style="cursor: pointer;"
+                                     title="Click to load this transaction into the form"
+                                     @onclick="() => LoadTransaction(h)">
+                                    <div class="col-2 p-1">@h.TranNumber</div>
+                                    <div class="col-1 p-1">@(h.Mode == "CHD" ? "Change" : "Deploy")</div>
+                                    <div class="col-3 p-1">@h.DeploymentName</div>
+                                    <div class="col-2 p-1">@Fmt(h.DepStart)</div>
+                                    <div class="col-2 p-1">@Fmt(h.DepEnd)</div>
+                                    <div class="col-2 p-1">@(h.Status == "Saved" ? "Saved (not posted)" : "Posted " + Fmt(h.PrepDate))</div>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="p-1 text-center">@(loaded ? "No previous deployments." : "Search for an employee above.")</div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public V242? V { get; set; } = new();
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    List<TrandeploymentModel?>? history;
+    string empNumber = string.Empty;
+    string empName = string.Empty;
+    string message = string.Empty;
+    bool loaded;
+
+    string searchText = string.Empty;
+    List<PisEmpmasModel?>? results;
+
+    async Task Search()
+    {
+        results = null;
+        if (searchText.Trim().Length < 2) return;
+        results = await _pisEmpmas._02Search(searchText, V!.pisdb, V.conn);
+        if (results != null && results.Count == 0) message = "No matching employee."; else message = string.Empty;
+    }
+
+    async Task Select(PisEmpmasModel emp)
+    {
+        results = null;
+        searchText = string.Empty;
+        message = string.Empty;
+        empNumber = emp.EmpNumber ?? string.Empty;
+        empName = emp.Fullname ?? string.Empty;
+        var posted = await _trandep._02HistoryByEmpmasId(emp.Id, V!.pisdb, V.conn) ?? new();
+        var saved = await _trandepappr._02SavedByEmpmasId(emp.Id, V.pisdb, V.conn) ?? new();
+        history = saved.Concat(posted).ToList();
+        loaded = true;
+    }
+
+    async Task LoadTransaction(TrandeploymentModel h)
+    {
+        V!.Empnumber = empNumber;
+        V.LoadTrn = h.TranNumber;
+        V.LoadStatus = h.Status;
+        V.Action = "LoadTransaction";
+        await OnClose.InvokeAsync();
+        await ChildAction.InvokeAsync();
+    }
+
+    async Task PrintHistory() => await _js.InvokeVoidAsync("printElement", "deploymentHistory", "Deployment History");
+
+    static string Fmt(DateTime? d) => d.HasValue && d.Value.Year > 1 ? d.Value.ToString("MMM dd, yyyy") : string.Empty;
+}

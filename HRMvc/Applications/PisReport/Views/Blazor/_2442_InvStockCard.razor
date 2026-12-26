@@ -1,0 +1,110 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+@using Telerik.SvgIcons
+
+@inject IInvmovementDataAccess _da
+
+<link rel="stylesheet" href="css/inv-movement.css" />
+
+<TelerikRootComponent>
+    <div class="invmv">
+        <h5 class="invmv-title">Stock Card</h5>
+
+        <div class="invmv-bar">
+            <div class="invmv-field">
+                <label>Item</label>
+                <TelerikDropDownList Data="@items" @bind-Value="@ItemId" TextField="Label" ValueField="Id" TItem="InvmovementModel" TValue="int" DefaultText="Select an item..." Filterable="true" Width="320px" />
+            </div>
+            <div class="invmv-field">
+                <label>From</label>
+                <TelerikDatePicker @bind-Value="@DateFrom" Format="MM/dd/yyyy" Width="160px" />
+            </div>
+            <div class="invmv-field">
+                <label>To</label>
+                <TelerikDatePicker @bind-Value="@DateTo" Format="MM/dd/yyyy" Width="160px" />
+            </div>
+            <TelerikButton OnClick="@Load" ThemeColor="primary" Icon="@SvgIcon.Search" Enabled="@(!busy)">Show</TelerikButton>
+            <div class="invmv-summary">@summary</div>
+        </div>
+
+        @if (error != null)
+        {
+            <div class="alert alert-danger py-2">@error</div>
+        }
+
+        <TelerikLoaderContainer Visible="@busy" />
+
+        <TelerikGrid Data="@rows" TItem="InvcardModel" Pageable="true" PageSize="50" Sortable="false" Resizable="true" Height="65vh" Size="@ThemeConstants.Grid.Size.Small">
+            <GridToolBarTemplate>
+                <GridCommandButton Command="ExcelExport" Icon="@SvgIcon.FileExcel" Enabled="@(rows.Count > 0)">Export to Excel</GridCommandButton>
+            </GridToolBarTemplate>
+            <GridExport>
+                <GridExcelExport FileName="@ExcelName" AllPages="true" />
+            </GridExport>
+            <GridSettings>
+                <GridPagerSettings PageSizes="@pageSizes" />
+            </GridSettings>
+            <GridColumns>
+                <GridColumn Field="@nameof(InvcardModel.Date)" Title="Date" Width="120px" DisplayFormat="{0:MM/dd/yyyy}" />
+                <GridColumn Field="@nameof(InvcardModel.DocType)" Title="Document" Width="190px" />
+                <GridColumn Field="@nameof(InvcardModel.RefNo)" Title="Ref No" Width="90px" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvcardModel.Party)" Title="Supplier / Issued To / Reason" Width="280px" />
+                <GridColumn Field="@nameof(InvcardModel.In)" Title="In" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvcardModel.Out)" Title="Out" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvcardModel.Balance)" Title="Balance" Width="110px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+            </GridColumns>
+            <NoDataTemplate>
+                <div class="text-center text-secondary p-4">@(shown ? "No transactions in this period." : "Select an item and click Show.")</div>
+            </NoDataTemplate>
+        </TelerikGrid>
+    </div>
+</TelerikRootComponent>
+
+@code {
+    [Parameter] public HRApiLibrary.Models._00_Main.UserClaimsModel Uc { get; set; } = new();
+
+    DateTime? DateFrom = new DateTime(DateTime.Today.Year, 1, 1);
+    DateTime? DateTo = DateTime.Today;
+    DateTime shownFrom, shownTo;
+    List<InvmovementModel> items = [];
+    List<InvcardModel> rows = [];
+    List<int?> pageSizes = [25, 50, 100, 500, null];
+    int ItemId;
+    string summary = "";
+    string? error;
+    bool busy, shown;
+
+    string Opis => (Uc.OpisDb ?? "").Trim();
+    string Conn => Uc.Conn ?? "";
+    string ExcelName => $"StockCard_{items.FirstOrDefault(i => i.Id == ItemId)?.ItemCode}_{shownFrom:yyyyMMdd}_{shownTo:yyyyMMdd}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { items = await _da._02ItemList(Opis, Conn); }
+        catch (Exception ex) { Console.Error.WriteLine($"14/2442 items failed (OpisDb={Opis}): {ex}"); error = "Unable to load the items."; }
+    }
+
+    async Task Load()
+    {
+        error = null;
+        if (ItemId == 0) { error = "Select an item."; return; }
+        if (DateFrom == null || DateTo == null) { error = "Enter both dates."; return; }
+        if (DateTo < DateFrom) { error = "The To date is earlier than the From date."; return; }
+        busy = true;
+        try
+        {
+            var r = await _da._02Card(ItemId, DateFrom.Value, DateTo.Value, Opis, Conn);
+            var uom = items.FirstOrDefault(i => i.Id == ItemId)?.Uom;
+            rows = [new InvcardModel { Date = DateFrom.Value.Date, DocType = "Beginning Balance", Balance = r.Beginning }, .. r.Rows];
+            shownFrom = DateFrom.Value; shownTo = DateTo.Value; shown = true;
+            summary = $"Transactions: {r.Rows.Count}    Ending: {rows[^1].Balance:N2} {uom}";
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2442 failed (OpisDb={Opis}): {ex}");
+            rows = [];
+            error = "Unable to load the stock card.";
+        }
+        finally { busy = false; }
+    }
+}

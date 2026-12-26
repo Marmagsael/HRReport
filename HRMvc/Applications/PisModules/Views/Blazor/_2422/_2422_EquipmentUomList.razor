@@ -1,13 +1,13 @@
 @using HRApiLibrary.DataAccess._10_Pis
 @using HRApiLibrary.Models._10_Pis
 
-@inject IEquipuomDataAccess _da
+@inject IInvuomDataAccess _da
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IJSRuntime _js
 @inject IWebHostEnvironment _env
 
-<TelerikGrid TItem="EquipuomModel"
-             Data="@V.EquipUoms"
+<TelerikGrid TItem="InvuomModel"
+             Data="@V.InvUoms"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
              Pageable="true"
@@ -37,15 +37,15 @@
 
     <GridColumns>
 
-        @* --- Code --- *@
-        <GridColumn Field="@nameof(EquipuomModel.Code)"
-                    Title="Code"
-                    Width="80px" />
+        @* --- Singular --- *@
+        <GridColumn Field="@nameof(InvuomModel.CodeS)"
+                    Title="Singular (qty 1)"
+                    Width="160px" />
 
-        @* --- Name --- *@
-        <GridColumn Field="@nameof(EquipuomModel.Name)"
-                    Title="Description"
-                    Width="200px" />
+        @* --- Plural --- *@
+        <GridColumn Field="@nameof(InvuomModel.CodeM)"
+                    Title="Plural (qty > 1)"
+                    Width="160px" />
 
         @* --- ACTIONS --- *@
         <GridCommandColumn Title="Action"
@@ -55,7 +55,7 @@
             <Template Context="item">
 
                 @{
-                    var rec = (EquipuomModel)item;
+                    var rec = (InvuomModel)item;
                 }
 
                 <div class="d-flex justify-content-center gap-2">
@@ -116,31 +116,31 @@
     {
         V.ModalCaption  = "Add Unit of Measurement";
         V.IsEdit        = false;
-        V.EquipUom   = new();
+        V.InvUom   = new();
         V.CodeErrorMsg  = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task EditEntry(EquipuomModel item)
+    private async Task EditEntry(InvuomModel item)
     {
         V.ModalCaption      = "Edit Unit of Measurement";
         V.IsEdit            = true;
-        V.EquipUom       = new EquipuomModel {Id = item.Id,  Code = item.Code, Name = item.Name };
+        V.InvUom       = new InvuomModel { CodeS = item.CodeS, CodeM = item.CodeM };
         V.CodeErrorMsg      = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal    = true;
         await ChildAction.InvokeAsync();
     }
 
 
-    private async Task DeleteEntry(EquipuomModel item)
+    private async Task DeleteEntry(InvuomModel item)
     {
-        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Unit of Measurement Deletion")) return;
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.CodeS}' record?", "Confirm Unit of Measurement Deletion")) return;
 
         try
         {
-            await _da._04(item.Id, Uc.SchemaUserPis, Uc.Conn);
-            V.EquipUoms = V.EquipUoms.Where(x => x.Id != item.Id).ToList();
+            await _da._04(item.CodeS, Uc.OpisDb, Uc.Conn);
+            V.InvUoms = V.InvUoms.Where(x => x.CodeS != item.CodeS).ToList();
             NotificationRef?.Show("Unit of measurement deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)
@@ -159,11 +159,11 @@
     List<string> outputFormats = ["PDF", "Excel"];
 
     // a report row : the record plus the company logo (=Fields.Logo)
-    public class ReportRow : EquipuomModel { public byte[]? Logo { get; set; } }
+    public class ReportRow { public string? Code { get; set; } public string? Name { get; set; } public byte[]? Logo { get; set; } }
 
     private async Task GenerateReport()
     {
-        if (!V.EquipUoms.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+        if (!V.InvUoms.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
 
         V.IsLoading = true;
         V.Action = "";
@@ -175,7 +175,7 @@
             Rv.RelativePath = "";
             // the report reads the company logo from each row (=Fields.Logo), loaded once
             companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
-            Rv.ReportData = V.EquipUoms.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
+            Rv.ReportData = V.InvUoms.Select(x => new ReportRow { Code = x.CodeS, Name = x.CodeM, Logo = companyLogo }).ToList();
 
             Rv.ReportParams["ReportTitle"] = "Unit of Measurement Listing";
             Rv.ReportParams["RunDate"] = DateTime.Now;

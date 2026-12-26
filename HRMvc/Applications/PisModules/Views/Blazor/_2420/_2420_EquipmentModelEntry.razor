@@ -3,12 +3,12 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquipmodelDataAccess _da
+@inject IInvmodelDataAccess _da
 
 
 <div style="max-height:60vh">
 
-    <EditForm Model="@V.EquipModel"
+    <EditForm Model="@V.InvModel"
               OnValidSubmit="@SaveRecord"
               class="h-100 d-flex flex-column">
 
@@ -35,7 +35,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.EquipModel.Code"
+                    <TelerikTextBox @bind-Value="@V.InvModel.Code"
                                     Enabled="@(!V.IsEdit)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -62,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.EquipModel.Name"
+                    <TelerikTextBox @bind-Value="@V.InvModel.Name"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -104,8 +104,8 @@
         ResetErrorMessage();
         if (!IsFormValid()) return;
 
-        var code = V.EquipModel.Code!.Trim().ToUpper();
-        var name = V.EquipModel.Name!.Trim();
+        var code = V.InvModel.Code!.Trim().ToUpper();
+        var name = V.InvModel.Name!.Trim();
 
         try
         {
@@ -125,17 +125,17 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to validate duplicate equipment model.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to validate duplicate model.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
 
-        var rec = new EquipmodelModel { Id = V.EquipModel.Id, Code = code, Name = name };
+        var rec = new InvmodelModel { Id = V.InvModel.Id, Code = code, Name = name };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(EquipmodelModel rec)
+    private async Task _01InsertRecord(InvmodelModel rec)
     {
         saving = true;
         try
@@ -143,17 +143,17 @@
             rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
 
             // the form stays open and clears, ready for the next record
-            V.EquipModels.Insert(0, rec);
-            V.EquipModels = V.EquipModels.ToList();
-            V.EquipModel = new EquipmodelModel();
+            V.InvModels.Insert(0, rec);
+            V.InvModels = V.InvModels.ToList();
+            V.InvModel = new InvmodelModel();
 
-            NotificationRef?.Show("Equipment model saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Model saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to save equipment model.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to save model.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -161,7 +161,7 @@
         }
     }
 
-    private async Task _03UpdateRecord(EquipmodelModel rec)
+    private async Task _03UpdateRecord(InvmodelModel rec)
     {
         saving = true;
         try
@@ -169,13 +169,13 @@
             await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
 
             V.Action = "LoadItems";
-            NotificationRef?.Show("Equipment model updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Model updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to update equipment model.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to update model.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -185,8 +185,8 @@
 
     private bool IsFormValid()
     {
-        if (string.IsNullOrWhiteSpace(V.EquipModel.Code)) V.CodeErrorMsg        = "Code is required.";
-        if (string.IsNullOrWhiteSpace(V.EquipModel.Name)) V.DescriptionErrorMsg = "Description is required.";
+        if (string.IsNullOrWhiteSpace(V.InvModel.Code)) V.CodeErrorMsg        = "Code is required.";
+        if (string.IsNullOrWhiteSpace(V.InvModel.Name)) V.DescriptionErrorMsg = "Description is required.";
 
         return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
     }

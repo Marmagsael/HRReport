@@ -3,12 +3,12 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquipusageDataAccess _da
+@inject IInvusageDataAccess _da
 
 
 <div style="max-height:60vh">
 
-    <EditForm Model="@V.EquipUsage"
+    <EditForm Model="@V.InvUsage"
               OnValidSubmit="@SaveRecord"
               class="h-100 d-flex flex-column">
 
@@ -35,7 +35,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.EquipUsage.Code"
+                    <TelerikTextBox @bind-Value="@V.InvUsage.Code"
                                     Enabled="@(!V.IsEdit)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -62,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.EquipUsage.Name"
+                    <TelerikTextBox @bind-Value="@V.InvUsage.Name"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -104,8 +104,8 @@
         ResetErrorMessage();
         if (!IsFormValid()) return;
 
-        var code = V.EquipUsage.Code!.Trim().ToUpper();
-        var name = V.EquipUsage.Name!.Trim();
+        var code = V.InvUsage.Code!.Trim().ToUpper();
+        var name = V.InvUsage.Name!.Trim();
 
         try
         {
@@ -125,17 +125,17 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to validate duplicate equipment usage.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to validate duplicate usage.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
 
-        var rec = new EquipusageModel { Id = V.EquipUsage.Id, Code = code, Name = name };
+        var rec = new InvusageModel { Id = V.InvUsage.Id, Code = code, Name = name };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(EquipusageModel rec)
+    private async Task _01InsertRecord(InvusageModel rec)
     {
         saving = true;
         try
@@ -143,17 +143,17 @@
             rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
 
             // the form stays open and clears, ready for the next record
-            V.EquipUsages.Insert(0, rec);
-            V.EquipUsages = V.EquipUsages.ToList();
-            V.EquipUsage = new EquipusageModel();
+            V.InvUsages.Insert(0, rec);
+            V.InvUsages = V.InvUsages.ToList();
+            V.InvUsage = new InvusageModel();
 
-            NotificationRef?.Show("Equipment usage saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Usage saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to save equipment usage.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to save usage.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -161,7 +161,7 @@
         }
     }
 
-    private async Task _03UpdateRecord(EquipusageModel rec)
+    private async Task _03UpdateRecord(InvusageModel rec)
     {
         saving = true;
         try
@@ -169,13 +169,13 @@
             await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
 
             V.Action = "LoadItems";
-            NotificationRef?.Show("Equipment usage updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Usage updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to update equipment usage.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to update usage.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -185,8 +185,8 @@
 
     private bool IsFormValid()
     {
-        if (string.IsNullOrWhiteSpace(V.EquipUsage.Code)) V.CodeErrorMsg        = "Code is required.";
-        if (string.IsNullOrWhiteSpace(V.EquipUsage.Name)) V.DescriptionErrorMsg = "Description is required.";
+        if (string.IsNullOrWhiteSpace(V.InvUsage.Code)) V.CodeErrorMsg        = "Code is required.";
+        if (string.IsNullOrWhiteSpace(V.InvUsage.Name)) V.DescriptionErrorMsg = "Description is required.";
 
         return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
     }

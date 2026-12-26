@@ -1,0 +1,72 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+<div class="w-100 mb-1">
+    <RadzenDataGrid Data="@RdepApprovers"
+                    TItem="RdepapproverModel"
+                    EditMode="DataGridEditMode.Single"
+                    AllowSorting=true
+                    AllowPaging=false
+                    PageSize="10"
+                    PageSizeOptions=@(new int[]{5, 10, 20, 30})
+                    ColumnWidth="100%">
+        <Columns>
+
+            <RadzenDataGridColumn TItem="RdepapproverModel"
+                                  Property="Fullname"
+                                  Title="Name" TextAlign="TextAlign.Start"
+                                  Width="95%" >
+            </RadzenDataGridColumn>
+
+
+            <RadzenDataGridColumn TItem="RdepapproverModel"
+                                  Context="RdepapproverModel"
+                                  Filterable="false"
+                                  Sortable="false"
+                                  TextAlign="TextAlign.Start"
+                                  Title=""
+                                  Frozen="true" Width="50px">
+
+                <Template Context="rec">
+
+                    <RadzenButton title="Remove Approver"
+                                  Icon="remove"
+                                  ButtonStyle="ButtonStyle.Light"
+                                  Variant="Variant.Flat"
+                                  Size="ButtonSize.Small"
+                                  class="text-danger"
+                                  Click="@(args => RemoveApprover(rec))"
+                                  @onclick:stopPropagation="true">
+                    </RadzenButton>
+                </Template>
+            </RadzenDataGridColumn>
+
+        </Columns>
+
+    </RadzenDataGrid>
+
+</div>
+
+
+@inject IRdepapproverDataAccess _rdepapprover; 
+
+@code {
+
+    [Parameter] public V242                             V                   { get; set; } = new();
+    [Parameter] public List<RdepapproverModel?>?        RdepApprovers       { get; set; } = new();
+    [Parameter] public string?                          Module              { get; set; } = "Dep";
+    [Parameter] public EventCallback                    ChildAction         { get; set; }
+
+
+    async Task RemoveApprover(RdepapproverModel rec)
+    {
+        V.Action = "RemoveApprover";
+
+        await _rdepapprover._04(rec.Systemid, Module!, V.pisdb!, V.conn!); 
+
+        await ChildAction.InvokeAsync();
+        StateHasChanged(); 
+    }
+
+}

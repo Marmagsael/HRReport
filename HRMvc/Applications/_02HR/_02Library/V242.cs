@@ -12,6 +12,9 @@ public class V242
     public string?                      paydb                       { get; set; } = string.Empty;
     public string?                      conn                        { get; set; } = string.Empty;
     public string?                      Action                      { get; set; } = string.Empty;
+    public string?                      LoadTrn                     { get; set; } = string.Empty;
+    public string?                      LoadStatus                  { get; set; } = string.Empty;
+    public bool                         IsChange                    { get; set; } = false;
     public string?                      Key                         { get; set; } = "Deployment";
 
     public bool                         ShowStatusSettingModal      { get; set; } = false;

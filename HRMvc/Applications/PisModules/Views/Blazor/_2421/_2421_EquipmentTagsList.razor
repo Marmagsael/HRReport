@@ -3,13 +3,13 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquiptagsDataAccess _da
+@inject IInvtagsDataAccess _da
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
 @inject IJSRuntime _js
 @inject IWebHostEnvironment _env
 
-<TelerikGrid TItem="EquiptagsModel"
-             Data="@V.EquipTags"
+<TelerikGrid TItem="InvtagsModel"
+             Data="@V.InvTags"
              SelectionMode="@GridSelectionMode.Single"
              Navigable="true"
              Pageable="true"
@@ -26,7 +26,7 @@
     <GridToolBarTemplate>
         <div class="d-flex justify-content-between align-items-center w-100">
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
-                Add Equipment Tags
+                Add Tags
             </button>
 
             <div class="d-flex align-items-center gap-2 ms-auto">
@@ -40,12 +40,12 @@
     <GridColumns>
 
         @* --- Code --- *@
-        <GridColumn Field="@nameof(EquiptagsModel.Code)"
+        <GridColumn Field="@nameof(InvtagsModel.Code)"
                     Title="Code"
                     Width="80px" />
 
         @* --- Name --- *@
-        <GridColumn Field="@nameof(EquiptagsModel.Name)"
+        <GridColumn Field="@nameof(InvtagsModel.Name)"
                     Title="Description"
                     Width="200px" />
 
@@ -57,7 +57,7 @@
             <Template Context="item">
 
                 @{
-                    var rec = (EquiptagsModel)item;
+                    var rec = (InvtagsModel)item;
                 }
 
                 <div class="d-flex justify-content-center gap-2">
@@ -115,7 +115,7 @@
 
     private async Task NewEntry()
     {
-        V.ModalCaption   = "Add Equipment Tags";
+        V.ModalCaption   = "Add Tags";
         V.IsEdit         = false;
         V.EquipTag          = new();
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
@@ -123,30 +123,30 @@
         await ChildAction.InvokeAsync();
     }
 
-    private async Task EditEntry(EquiptagsModel item)
+    private async Task EditEntry(InvtagsModel item)
     {
-        V.ModalCaption   = "Edit Equipment Tags";
+        V.ModalCaption   = "Edit Tags";
         V.IsEdit         = true;
-        V.EquipTag          = new EquiptagsModel { Id = item.Id, Code = item.Code, Name = item.Name };
+        V.EquipTag          = new InvtagsModel { Id = item.Id, Code = item.Code, Name = item.Name };
         V.CodeErrorMsg   = V.DescriptionErrorMsg = string.Empty;
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
     }
 
-    private async Task DeleteEntry(EquiptagsModel item)
+    private async Task DeleteEntry(InvtagsModel item)
     {
-        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Equipment Tags Deletion")) return;
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete '{item.Name}' record?", "Confirm Tags Deletion")) return;
 
         try
         {
             await _da._04(item.Id, V.Pisdb, V.Conn);
-           V.EquipTags =V.EquipTags.Where(x => x.Id != item.Id).ToList();
-            NotificationRef?.Show("Equipment tags deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+           V.InvTags =V.InvTags.Where(x => x.Id != item.Id).ToList();
+            NotificationRef?.Show("Tags deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to delete equipment tags.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to delete tags.", ThemeConstants.Notification.ThemeColor.Error);
         }
 
         await ChildAction.InvokeAsync();
@@ -158,11 +158,11 @@
     List<string> outputFormats = ["PDF", "Excel"];
 
     // a report row : the record plus the company logo (=Fields.Logo)
-    public class ReportRow : EquiptagsModel { public byte[]? Logo { get; set; } }
+    public class ReportRow : InvtagsModel { public byte[]? Logo { get; set; } }
 
     private async Task GenerateReport()
     {
-        if (!V.EquipTags.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
+        if (!V.InvTags.Any()) { NotificationRef?.Show("There is nothing to print.", ThemeConstants.Notification.ThemeColor.Info); return; }
 
         V.IsLoading = true;
         V.Action    = "";
@@ -174,9 +174,9 @@
             Rv.RelativePath = "";
             // the report reads the company logo from each row (=Fields.Logo), loaded once
             companyLogo ??= (await _logo.GetAsync(Uc))?.Data;
-            Rv.ReportData =V.EquipTags.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
+            Rv.ReportData =V.InvTags.Select(x => new ReportRow { Code = x.Code, Name = x.Name, Logo = companyLogo }).ToList();
 
-            Rv.ReportParams["ReportTitle"] = "Equipment Tags Listing";
+            Rv.ReportParams["ReportTitle"] = "Tags Listing";
             Rv.ReportParams["RunDate"]     = DateTime.Now;
             Rv.RelativePath   = "Reports/_01Pis/J_2421_ECO.trdp";
             Rv.SelectedFormat = "PDF";
@@ -184,7 +184,7 @@
             // Excel downloads the file; PDF opens the report window
             if (outputFormat == "Excel")
                 await HRMvc.StartupConfig.ReportFileRenderer.DownloadAsync(_js, _env, Rv.RelativePath!, Rv.ReportData, Rv.ReportParams, "XLSX",
-                    $"Equipment_Tags_Listing_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
+                    $"Tags_Listing_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx");
             else
                 Rv.ShowModal = true;
         }

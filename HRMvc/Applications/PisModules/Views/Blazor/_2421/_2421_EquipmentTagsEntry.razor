@@ -3,7 +3,7 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquiptagsDataAccess _da
+@inject IInvtagsDataAccess _da
 
 
 <div style="max-height:60vh">
@@ -125,17 +125,17 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to validate duplicate equipment tags.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to validate duplicate tags.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
 
-        var rec = new EquiptagsModel { Id = V.EquipTag.Id, Code = code, Name = name };
+        var rec = new InvtagsModel { Id = V.EquipTag.Id, Code = code, Name = name };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(EquiptagsModel rec)
+    private async Task _01InsertRecord(InvtagsModel rec)
     {
         saving = true;
         try
@@ -143,17 +143,17 @@
             rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
 
             // the form stays open and clears, ready for the next record
-           V.EquipTags.Insert(0, rec);
-           V.EquipTags = V.EquipTags.ToList();
-            V.EquipTag = new EquiptagsModel();
+           V.InvTags.Insert(0, rec);
+           V.InvTags = V.InvTags.ToList();
+            V.EquipTag = new InvtagsModel();
 
-            NotificationRef?.Show("Equipment tags saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Tags saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to save equipment tags.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to save tags.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -161,7 +161,7 @@
         }
     }
 
-    private async Task _03UpdateRecord(EquiptagsModel rec)
+    private async Task _03UpdateRecord(InvtagsModel rec)
     {
         saving = true;
         try
@@ -169,13 +169,13 @@
             await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
 
             V.Action = "LoadItems";
-            NotificationRef?.Show("Equipment tags updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Tags updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to update equipment tags.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to update tags.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {

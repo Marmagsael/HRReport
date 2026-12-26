@@ -1,0 +1,486 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._244
+
+
+<RadzenDialog />
+<RadzenNotification />
+
+@* -----  Status Configuration Modal ------ *@
+@if (v.ShowStatusSettingModal)
+{
+    <_244_00_00_Modal_StatusSettings V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+}
+
+@if (v.ShowStatusSettingModalForExonerate)
+{
+    <_244_00_00_Modal_StatusSettingsForExoneration V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+}
+
+
+<HRMvc.Applications._02HR.Views.BlazorPages._00Library._02PageHdr pageTitle="Disciplinary Action" />
+
+<div class="w-100 overflow-auto">
+    <div class="bordered mt-2 br-5">
+        <RadzenStack Gap="0">
+            <RadzenTabs RenderMode="TabRenderMode.Client" class="no-padding"
+                        @bind-SelectedIndex="@v.ActiveTab"
+                        Change="@(args => OnTabChanged(args))">
+                <Tabs>
+                    <RadzenTabsItem Text="Deviation Line-Up" Style="activeColor">
+                        <div><_244_01_DeviationLineUp V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" /> </div>
+                    </RadzenTabsItem>
+
+                    <RadzenTabsItem Text="Disciplinary Action" Disabled>
+                        <div><_244_02_DisciplinaryAction V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" /> </div>
+                    </RadzenTabsItem>
+
+                    <RadzenTabsItem Text="Exonerate" Disabled>
+                        <div><_244_03_Exonerate V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" /> </div>
+                    </RadzenTabsItem>
+
+                    <RadzenTabsItem Text="Investigate" Disabled>
+                        <div><_244_04_Investigate V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" /> </div>
+                    </RadzenTabsItem>
+
+                    <RadzenTabsItem Text="Investigation Line-Up">
+                        <div><_244_01_InvestigationLineUp V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" /> </div>
+                    </RadzenTabsItem>
+
+                </Tabs>
+            </RadzenTabs>
+
+        </RadzenStack>
+    </div>
+</div>
+
+@inject IDeprecDataAccess _deprec;
+@inject ITrandeviationDataAccess _trandeviation;
+@inject ITrandeviationotherDataAccess _trandeviationOther;
+@inject ITrandeviationapprovalhistoryDataAccess _trandeviationHistory;
+@inject IDevdataDataAccess _devdata;
+@inject IDeviationDataAccess _deviation;
+@inject IPenaltyDataAccess _penalty;
+@inject ITrandisciplinaryapprovalDataAccess _trandisciplinaryappr;
+@inject ITrandisciplinaryDataAccess _trandisciplinary;
+@inject IRempstat_baseDataAccess _rempbasestatus;
+@inject IRempstatDataAccess _rempstat;
+@inject IEmpblockpostDataAccess _empblockpost;
+
+@inject ITranexonerateapprovalDataAccess _tranexoappr;
+@inject ITraninvestigateapprovalDataAccess _traninvappr;
+@inject ITraninvestigateDataAccess _traninv;
+
+@code {
+
+    V244 v = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+    string activeColor = "color:darkblue;";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        v.pisdb = UserClaims?.SchemaUserPis;
+        v.paydb = UserClaims?.SchemaUserPay;
+        v.conn = UserClaims?.Conn;
+        v.ActiveTab = 0;
+
+        await Reference();
+        await FetchDeviationLineUp();
+        await FetchForInvestigationLineUp();
+    }
+
+
+    async Task ChildAction()
+    {
+        if (v.Action == "OnGoToDisciplinaryActionTab") await OnDisciplinaryAction();
+        if (v.Action == "OnGoToExonerateTab") await OnExonerate();
+        if (v.Action == "OnGoToInvestigateTab") await OnInvestigate();
+        if (v.Action == "OnStatusChanged") { UpdateStatusSelection(); }
+        if (v.Action == "OnDateReportedChanged") { await OnDateReportedChanged(); }
+        if (v.Action == "OnDisciplinaryStatusChanged") { OnDisciplinaryStatusChanged(); }
+
+
+        v.Action = string.Empty;
+    }
+
+
+    async Task Reference()
+    {
+        var devdata = await _devdata._02(v.pisdb!, v.conn!);
+        if (devdata != null)
+        {
+            v.DevDataList = devdata;
+        }
+
+        var penalty = await _penalty._02(v.pisdb!, v.conn!);
+        if (penalty != null)
+        {
+            v.PenaltyList = penalty.GroupBy(p => p!.PENALTY_NO).Select(global => global.First()).ToList();
+        }
+
+        var status = await _rempstat._02(v.pisdb!, v.conn!);
+        if (status != null)
+        {
+            v.StatusListGrid = status.GroupBy(s => s.Name).Select(a => a.FirstOrDefault()).ToList();
+            v.ExoRempStatusListGrid = status.GroupBy(s => s.Name).Select(a => a.FirstOrDefault()).ToList();
+        }
+
+
+    }
+
+    async Task FetchDeviationLineUp()
+    {
+        if (!IsObjectReady()) return;
+
+        string field = "isOnDeviation";
+        var deviationLineUp = await _deprec._02ByField(field, v.pisdb!, v.conn!);
+        if (deviationLineUp != null)
+        {
+            List<DeprecModel> list = deviationLineUp.Where(d => d.IsOnInvestigation != 1).ToList() ?? null;
+            var deviationFilter = list;
+            v.DeviationLineUp = deviationFilter;
+
+        }
+
+    }
+
+    async Task FetchForInvestigationLineUp()
+    {
+        if (!IsObjectReady()) return;
+
+        string field = "isOnInvestigation";
+        var investigationLineUp = await _deprec._02ByField(field, v.pisdb!, v.conn!);
+        if (investigationLineUp != null) v.InvestigationLineUp = investigationLineUp;
+    }
+
+    async Task FetchTrandeviation()
+    {
+        if (!IsObjectReady()) return;
+
+        var deviation = await _deviation._02(v.DeviatedEmployee.IdDeviation, v.pisdb!, v.conn!);
+        if (deviation == null) return;
+        v.Deviation = deviation;
+
+        var trandeviation = await _trandeviation._02ByTrn(deviation.Control_no!, v.pisdb!, v.conn!);
+        if (trandeviation == null) return;
+
+        v.Trandeviation = trandeviation;
+        v.Trandeviation.Empnumber = v.DeviatedEmployee.Empnumber;
+        v.Trandeviation.Empname = v.DeviatedEmployee.Empname;
+        v.Trandeviation.Deployment = v.DeviatedEmployee.Deploymentname;
+        v.Trandeviation.DeploymentDate = v.DeviatedEmployee.DepDate;
+        v.Trandeviation.DeploymentId = v.DeviatedEmployee.IdDeployment;
+
+        await FetchAllAllegations();
+
+        v.SaveDisabled = false;
+        v.ExoSaveDisabled = false;
+    }
+
+    async Task FetchInvestigationDetails()
+    {
+        if (v.DeviatedEmployee.IdInvestigate == 0) return;
+        v.TraninvestigatedDtls = await _traninv._02(v.DeviatedEmployee.IdInvestigate, v.pisdb!, v.conn!);
+    }
+
+    private async Task OnTabChanged(int index)
+    {
+        v.ActiveTab = index;
+        Reset();
+    }
+
+    private async Task FetchAllAllegations()
+    {
+        if (!IsObjectReady()) return;
+
+        var allegations = await _deviation._02ByEmpNumber(v.Trandeviation!.Empnumber!, v.pisdb!, v.conn!);
+        if (allegations == null) return;
+
+        v.Trandeviation.TimesCommitted = allegations!.Count();
+        v.AllegationsHistoryList = allegations;
+
+        for (int i = 0; i < v.AllegationsHistoryList.Count - 1; i++)
+        {
+            var h = v.AllegationsHistoryList[i];
+
+            if (string.IsNullOrWhiteSpace(h.Penalty))
+            {
+                h.Penalty = "EXONERATED";
+            }
+        }
+
+    }
+
+    private async Task OnDisciplinaryAction()
+    {
+        Reset();
+        await FetchTrandeviation();
+        await FetchInvestigationDetails();
+        await InitializeDiscStatusSelections();
+        await FetchTrandisciplinary();
+
+        v.Key = "Disciplinary";
+        v.ActiveTab = 1;
+        StateHasChanged();
+    }
+
+    private async Task OnExonerate()
+    {
+        Reset();
+        await FetchTrandeviation();
+        await FetchInvestigationDetails();
+        await FetchTranexonerate();
+        await InitializeExoStatusSelections();
+
+
+        v.Key = "Exonerate";
+        v.ActiveTab = 2;
+        StateHasChanged();
+    }
+
+    private async Task OnInvestigate()
+    {
+        Reset();
+        await FetchTrandeviation();
+        await FetchTranInvestigation();
+
+
+        v.Key = "Investigation";
+        v.ActiveTab = 3;
+        StateHasChanged();
+    }
+
+
+    private async Task FetchTrandisciplinary()
+    {
+
+        v.PostDisabled = true;
+
+        if (v.Trandeviation == null) return;
+
+
+        if (v.DeviatedEmployee.IsOnDeviation != 1) return;
+
+        var trandisciplinaryappr = await _trandisciplinaryappr._02ByEmpmasId(v.Trandeviation.IdEmpmas, v.pisdb!, v.conn!) ?? null;
+        if (trandisciplinaryappr != null)
+        {
+            v.TrandisciplinaryAppr = trandisciplinaryappr;
+            await LoadBlockPost();
+            OnDisciplinaryStatusChanged();
+            v.PostDisabled = false;
+        }
+    }
+
+    private async Task FetchTranexonerate()
+    {
+        v.ExoPostDisabled = true;
+
+        if (v.Trandeviation == null) return;
+        if (v.DeviatedEmployee.IsOnDeviation != 1) return;
+
+        var tranexonerate = await _tranexoappr._02ByEmpmasId(v.Trandeviation.IdEmpmas, v.pisdb!, v.conn!) ?? null;
+        if (tranexonerate != null)
+        {
+            v.TranexonerateAppr = tranexonerate;
+            v.ExoPostDisabled = false;
+        }
+    }
+
+    private async Task FetchTranInvestigation()
+    {
+        if (v.Trandeviation == null && v.DeviatedEmployee == null && v.DeviatedEmployee?.IsOnDeviation != 1) return;
+
+        v.InvSaveDisabled = false;
+        v.EditInvestigate = false;
+
+        if (v.DeviatedEmployee.IsOnInvestigation == 1)
+        {
+
+            var traninvestigate = await _traninv._02(v.DeviatedEmployee.IdInvestigate, v.pisdb!, v.conn!) ?? null;
+            if (traninvestigate != null)
+            {
+                v.TranInvestigateAppr = ConvertToTranInvestigateAppr(traninvestigate);
+                v.InvPostDisabled = true;
+                v.InvSaveDisabled = true;
+               
+            }
+        }
+        else
+        {
+            var traninvestigateappr = await _traninvappr._02ByEmpmasId(v.Trandeviation!.IdEmpmas, v.pisdb!, v.conn!) ?? null;
+            if (traninvestigateappr != null)
+            {
+                v.TranInvestigateAppr = traninvestigateappr;
+                v.InvSaveDisabled = false;
+                v.InvPostDisabled = false;
+                v.EditInvestigate = true;
+            }
+        }
+
+    }
+
+    async Task InitializeDiscStatusSelections()
+    {
+        if (v.StatusListGrid == null) return;
+
+        foreach (var item in v.StatusListGrid)
+        {
+            item.IsSelected = 0;
+        }
+
+        var discStatusList = await _rempbasestatus._02("Disciplinary", v.pisdb!, v.conn!);
+        if (discStatusList?.Any() != true) return;
+
+        var discStatusIds = discStatusList.Select(d => d.REmpstatId).ToHashSet();
+
+        foreach (var disc in v.StatusListGrid)
+        {
+            if (disc != null && discStatusIds.Contains(disc.Id))
+            {
+                disc.IsSelected = 1;
+            }
+        }
+
+        v.IsCheckedAll = v.StatusListGrid.All(s => s?.IsSelected == 1);
+        v.DiscStatusList = v.StatusListGrid.Where(s => s?.IsSelected == 1).ToList();
+        if (v.StatusGrid != null) await v.StatusGrid.Reload();
+
+    }
+
+    async Task InitializeExoStatusSelections()
+    {
+        if (v.ExoRempStatusListGrid == null) return;
+
+        foreach (var item in v.ExoRempStatusListGrid)
+        {
+            item.IsSelected = 0;
+        }
+
+        var statusList = await _rempbasestatus._02("Exonerate", v.pisdb!, v.conn!);
+        if (statusList?.Any() == false) return;
+
+        var statusIds = statusList.Select(d => d.REmpstatId).ToHashSet();
+
+        foreach (var status in v.ExoRempStatusListGrid)
+        {
+            if (status != null && statusIds.Contains(status.Id))
+            {
+                status.IsSelected = 1;
+            }
+        }
+
+        v.ExoIsCheckedAll = v.ExoRempStatusListGrid.All(s => s?.IsSelected == 1);
+        v.ExoRempStatusList = v.ExoRempStatusListGrid.Where(s => s?.IsSelected == 1).ToList();
+        if (v.ExoRempStatusGrid != null) await v.ExoRempStatusGrid.Reload();
+
+    }
+
+    void UpdateStatusSelection()
+    {
+        if (v.Key == "Disciplinary")
+        {
+            if (v.StatusListGrid == null || !v.StatusListGrid.Any()) return;
+
+            v.IsCheckedAll = v.StatusListGrid.All(s => s.IsSelected == 1);
+            v.DiscStatusList = v.StatusListGrid.Where(s => s.IsSelected == 1).ToList();
+            return;
+        }
+
+        if (v.Key == "Exonerate")
+        {
+            if (v.ExoRempStatusListGrid == null || !v.ExoRempStatusListGrid.Any()) return;
+
+            v.ExoIsCheckedAll = v.ExoRempStatusListGrid.All(s => s.IsSelected == 1);
+            v.ExoRempStatusList = v.ExoRempStatusListGrid.Where(s => s.IsSelected == 1).ToList();
+            return;
+        }
+
+    }
+
+    private async Task OnDateReportedChanged()
+    {
+        if (v.Trandeviation == null) return;
+        var updateTrandeviation = await _trandeviation._03(v.Trandeviation.Id, v.Trandeviation, v.pisdb!, v.conn!);
+    }
+
+    private async Task LoadBlockPost()
+    {
+        if (v.Trandeviation == null) return;
+        if (v.TrandisciplinaryAppr == null) return;
+
+        v.EmployeeBlockPost = await _empblockpost._02(v.Trandeviation.IdEmpmas, v.DeviatedEmployee.IdDeployment, v.pisdb!, v.conn!);
+        v.TrandisciplinaryAppr.BlockPost = v.EmployeeBlockPost == null ? false : true;
+    }
+
+    private void OnDisciplinaryStatusChanged()
+    {
+        if (v == null && v.TrandisciplinaryAppr == null && v.DiscStatusList == null) return;
+
+        var status = v.DiscStatusList.FirstOrDefault(s => s.Id == v.TrandisciplinaryAppr.EmpStatusId);
+        v.IsResigned = status?.Isresigned == 1 ? true : false;
+
+        if (v.IsResigned)
+        {
+            v.TrandisciplinaryAppr.NoOfDays = 0;
+            v.TrandisciplinaryAppr.EndDate = DateTime.MinValue;
+        }
+        else
+        {
+            v.TrandisciplinaryAppr.EndDate = v.TrandisciplinaryAppr.StartDate;
+        }
+        StateHasChanged();
+    }
+
+    TraninvestigateapprovalModel ConvertToTranInvestigateAppr(TraninvestigateModel rec)
+    {
+        return new TraninvestigateapprovalModel()
+        {
+            Id = rec.Id,
+            IdEmpmas = rec.IdEmpmas,
+            TranNumber = rec.TranNumber,
+            PrepDate = rec.PrepDate,
+            Prep_ById = rec.Prep_ById,
+            Mode = rec.Mode,
+            StartDate = rec.StartDate,
+            EndDate = rec.EndDate,
+            Remarks = rec.Remarks,
+            EmpStatusId = rec.EmpStatusId,
+            IdApprover = rec.IdApprover,
+            MarkApprove = rec.MarkApprove
+
+        };
+    }
+
+    private bool IsObjectReady()
+    {
+        return v != null && v.DeviatedEmployee != null;
+    }
+
+    private void Reset()
+    {
+        v.Trandeviation = new();
+        v.TrandeviationOther = new();
+        v.TrandisciplinaryAppr = new();
+        v.TranexonerateAppr = new();
+        v.TranInvestigateAppr = new();
+        v.TraninvestigatedDtls = new();
+
+        v.ShowStatusSettingModal = false;
+        v.ShowStatusSettingModalForExonerate = false;
+        v.ShowErrorMessage = false;
+        v.ShowAllegationHistoryModal = false;
+
+        v.IsCheckedAll = false;
+        v.ExoIsCheckedAll = false;
+        v.IsResigned = false;
+    }
+}
+
+<style>
+    .rz-tabview-panel {
+        padding: 0 !important;
+    }
+</style>
