@@ -62,9 +62,9 @@
                             <label class="form-label fw-bold mb-0">Name</label><br />
                             <TelerikTextBox @bind-Value="@F.Name" MaxLength="65" Width="100%" />
                         </div>
-                        @if (!string.IsNullOrEmpty(ErrorMsg)) { <div class="txt-red small mb-2">@ErrorMsg</div> }
+                        @if (!string.IsNullOrEmpty(NameErrorMsg)) { <div class="txt-red small mb-2">@NameErrorMsg</div> }
                         <div class="d-flex gap-2">
-                            <TelerikButton OnClick="@SaveEntry" ThemeColor="primary">Save</TelerikButton>
+                            <TelerikButton OnClick="@SaveEntry" Enabled="@(!IsSaving)" ThemeColor="primary">Save</TelerikButton>
                             <TelerikButton OnClick="@(() => ShowEntry = false)">Cancel</TelerikButton>
                         </div>
                     </div>
@@ -95,8 +95,8 @@
     TelerikNotification? NotificationRef;
     List<RdivisionModel> Items = new();
     RdivisionModel F = new();
-    bool ShowEntry, ShowDelete, IsEdit;
-    string? ErrorMsg;
+    bool ShowEntry, ShowDelete, IsEdit, IsSaving;
+    string? NameErrorMsg;
     string? SNameErrorMsg;
 
     // load after the first interactive render (does not run during prerender), so the loader shows first
@@ -125,26 +125,38 @@
     void OpenAdd()
     {
         F = new RdivisionModel();
-        IsEdit = false; SNameErrorMsg = null; ErrorMsg = null;  ShowEntry = true;
+        IsEdit = false; SNameErrorMsg = null; NameErrorMsg = null;  ShowEntry = true;
     }
 
     void OpenEdit(RdivisionModel d)
     {
-        F = new RdivisionModel { Id = d.Id, Sname = d.Sname, Name = d.Name };
-        IsEdit = true; SNameErrorMsg = null; ErrorMsg = null; ShowEntry = true;
+        F = new RdivisionModel { Id = d.Id, Sname = d.Sname, Name = d.Name, Supervisorid = d.Supervisorid };
+        IsEdit = true; SNameErrorMsg = null; NameErrorMsg = null; ShowEntry = true;
     }
 
     async Task SaveEntry()
     {
+        if (IsSaving) return;   // double click on Save
+
         SNameErrorMsg = null;
-        ErrorMsg = null;
+        NameErrorMsg = null;
 
         F.Sname = F.Sname?.Trim();
         F.Name = F.Name?.Trim();
         if (string.IsNullOrWhiteSpace(F.Sname)) { SNameErrorMsg = "Code is required."; return; }
-        if (string.IsNullOrWhiteSpace(F.Name)) { ErrorMsg = "Name is required."; return; }
+        if (string.IsNullOrWhiteSpace(F.Name)) { NameErrorMsg = "Name is required."; return; }
+
+        IsSaving = true;
         try
         {
+            // -- Duplicate check : Code or Name used by another division --
+            var same = (await _da._02ByCodeorName(F.Sname, F.Name, Uc.SchemaUserPis, Uc.Conn))?
+                       .Where(x => x != null && (!IsEdit || x.Id != F.Id)).ToList() ?? new();
+
+            if (same.Any(x => string.Equals(x!.Sname?.Trim(), F.Sname, StringComparison.OrdinalIgnoreCase))) SNameErrorMsg = "Code already exists.";
+            if (same.Any(x => string.Equals(x!.Name?.Trim(),  F.Name,  StringComparison.OrdinalIgnoreCase))) NameErrorMsg  = "Name already exists.";
+            if (SNameErrorMsg != null || NameErrorMsg != null) return;
+
             if (IsEdit) await _da._03(F.Id, F, Uc.SchemaUserPis, Uc.Conn);
             else await _da._01(F, Uc.SchemaUserPis, Uc.Conn);
             ShowEntry = false;
@@ -152,6 +164,7 @@
             await Load();
         }
         catch { NotificationRef?.Show("Unable to save the division.", ThemeConstants.Notification.ThemeColor.Error); }
+        finally { IsSaving = false; }
     }
 
     void AskDelete(RdivisionModel d)
@@ -164,12 +177,19 @@
     {
         try
         {
+            // -- In use by an employee or a transaction : do not delete --
+            if (await _da._02CheckIfExist(F.Id, Uc.SchemaUserPis, Uc.OpisDb, Uc.Conn) > 0)
+            {
+                ShowDelete = false;
+                NotificationRef?.Show("This division is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
+
             await _da._04(F.Id, Uc.SchemaUserPis, Uc.Conn);
             ShowDelete = false;
             NotificationRef?.Show("Division deleted.", ThemeConstants.Notification.ThemeColor.Success);
             await Load();
         }
-        catch (InvalidOperationException ex) { ShowDelete = false; NotificationRef?.Show(ex.Message, ThemeConstants.Notification.ThemeColor.Warning); }
         catch { NotificationRef?.Show("Unable to delete the division.", ThemeConstants.Notification.ThemeColor.Error); }
     }
 
