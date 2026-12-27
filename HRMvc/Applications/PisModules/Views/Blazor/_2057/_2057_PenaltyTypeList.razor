@@ -204,6 +204,10 @@
 
     private async Task OpenEntryModal(OPenaltyModel rec)
     {
+        // Already in use : the form is view only
+        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.Penalty_No) && await _penalty._02CheckIfExist(rec.Penalty_No, V.OPisdb, V.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the penalty type.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         V.PenaltyNoErrorMsg = string.Empty;
         V.DescriptionErrorMsg = string.Empty;
 
@@ -234,7 +238,12 @@
         try
         {
 
-            //Add Validation --------------------------------
+            // In use : do not delete ---
+            if (await _penalty._02CheckIfExist(rec.Penalty_No, V.OPisdb, V.Conn) > 0)
+            {
+                NotificationRef?.Show("This penalty type is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
 
             var res = await _penalty._04(rec.Penalty_No, rec.Desc_, V.OPisdb, V.Conn);
 
@@ -247,7 +256,7 @@
 
             V.Penalties.Remove(rec);
             RebindGrid();
-            NotificationRef?.Show("Penalty type deleted succesfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Penalty type deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
 
             
         }
@@ -362,7 +371,7 @@
 
     private void OnIsRegRefChanged(string value, FilterMenuTemplateContext filterContext)
     {
-        SelectedIsTerminatedFilter = value;
+        SelectedIsRegRefFilter = value;
 
         filterContext.FilterDescriptor.FilterDescriptors.Clear();
 

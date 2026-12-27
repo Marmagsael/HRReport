@@ -2419,11 +2419,13 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`penalty` (
                         `DEV_NO`        varchar(10) DEFAULT NULL,
                         `FREQ`          varchar(1) DEFAULT NULL,
-                        `PENALTY_NO`    varchar(2) DEFAULT NULL,
+                        `PENALTY_NO`    varchar(2) NOT NULL,
                         `DESC_`         varchar(20) DEFAULT NULL,
                         `resetregref`   varchar(1) NOT NULL DEFAULT '0' COMMENT '1true, 2false reset regularization period',
                         `isterminated`  varchar(1) NOT NULL DEFAULT '0',
-                        `days`          double(6,0) NOT NULL DEFAULT '0'
+                        `days`          double(6,0) NOT NULL DEFAULT '0',
+                        UNIQUE KEY `uq_penalty_no` (`PENALTY_NO`),
+                        UNIQUE KEY `uq_penalty_desc` (`DESC_`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
 
