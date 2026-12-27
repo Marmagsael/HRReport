@@ -42,6 +42,15 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
             return data;
         }
 
+        public async Task<int> _02CheckIfExist(string? code, string? schema, string? opisSchema, string? conn)
+        {
+            string? sql = $@"select (select count(*) from {opisSchema}.Empmas where CivStat_ = @Code)
+                                  + (select count(*) from {opisSchema}.EmpmasArchieved where CivStat_ = @Code)
+                                  + (select count(*) from {schema}.EmpmasPI where CivStat_ = @Code) as Cnt";
+            var data = await _sql.FetchLegacy<int, dynamic>(sql, new { Code = code }, conn);
+            return data.FirstOrDefault();
+        }
+
         public async Task<OCivstatModel?> _03(string code, OCivstatModel civstat, string schema, string conn)
         {
             var parameters = new
@@ -69,7 +78,7 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
             string? sql = $@"Delete from {schema}.Civstat WHERE TRIM(UPPER(Code)) = TRIM(UPPER(@Code));";
             await _sql.ExecuteLegacyCmd<dynamic>(sql, new { Code = code}, conn);
 
-            sql = $@" select  * from {schema}.Procode x WHERE TRIM(UPPER(x.Code)) = TRIM(UPPER(@Code)) ;";
+            sql = $@" select  * from {schema}.Civstat x WHERE TRIM(UPPER(x.Code)) = TRIM(UPPER(@Code)) ;";
             var data = await _sql.FetchLegacy<OCivstatModel?, dynamic>(sql, new { Code = code }, conn);
             return data?.FirstOrDefault();
         }
@@ -81,6 +90,7 @@ public interface IOCivstatDataAccess
     Task<OCivstatModel?> _01(OCivstatModel civstat, string? schema, string? conn);
     Task<List<OCivstatModel?>?> _02(string? schema, string? conn);
     Task<List<OCivstatModel?>?> _02ByCodeorName(string code, string name, string schema, string conn);
+    Task<int> _02CheckIfExist(string? code, string? schema, string? opisSchema, string? conn);
     Task<OCivstatModel?> _03(string code, OCivstatModel civstat, string schema, string conn);
     Task<OCivstatModel?> _04(string? code, string? schema, string? conn);
 }

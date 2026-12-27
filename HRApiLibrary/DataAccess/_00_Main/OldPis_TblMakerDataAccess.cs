@@ -843,8 +843,10 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
     private async Task _01Civstat(string? schema, string? conn)
     {
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`civstat` (
-                        `CODE` varchar(1) DEFAULT NULL,
-                        `NAME` varchar(10) DEFAULT NULL
+                        `CODE` varchar(1) NOT NULL,
+                        `NAME` varchar(10) DEFAULT NULL,
+                        PRIMARY KEY (`CODE`),
+                        UNIQUE KEY `uq_civstat_name` (`NAME`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
     }

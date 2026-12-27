@@ -16,11 +16,13 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
+                    disabled="@(IsSaving || V.IsUsed)"
                     tabindex="3">
                 Save
             </button>
 
         </div>
+        @if (V.IsUsed) { <div class="txt-red small px-2 ps-md-3 pt-2">This civil status is already in use and cannot be edited.</div> }
 
          <div class="px-2 ps-md-3 pt-3">
             
@@ -34,7 +36,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.CivilStatus.Code"
+                    <TelerikTextBox @bind-Value="@V.CivilStatus.Code" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
@@ -60,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.CivilStatus.Name"
+                    <TelerikTextBox @bind-Value="@V.CivilStatus.Name" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2" 
@@ -95,67 +97,72 @@
 
 
 
+    bool IsSaving;
+
     private async Task SaveRecord()
     {
+        if (IsSaving || V.IsUsed) return;   // double click on Save
+
         ResetErrorMessage();
+        V.CivilStatus.Code = (V.CivilStatus.Code ?? "").Trim().ToUpper();
+        V.CivilStatus.Name = (V.CivilStatus.Name ?? "").Trim();
         if (!IsFormValid()) return;
 
-        var code = V.CivilStatus.Code.Trim().ToUpper();
-        var name = V.CivilStatus.Name.Trim().ToUpper();
-
-
-        var origcode = V.CivsvOriginalState?.Code?.Trim().ToUpper();
-        var origname = V.CivsvOriginalState?.Name?.Trim().ToUpper();
-
-
-
+        IsSaving = true;
         try
         {
-            // Validate if code and name already exist
-            var existingRecord = await _civs._02ByCodeorName(code, name, V.OPisdb, V.Conn);
+            var code = V.CivilStatus.Code.Trim().ToUpper();
+            var name = V.CivilStatus.Name.Trim().ToUpper();
 
-            if (existingRecord != null && existingRecord.Any())
+            var origcode = V.CivsvOriginalState?.Code?.Trim().ToUpper();
+            var origname = V.CivsvOriginalState?.Name?.Trim().ToUpper();
+
+            try
             {
+                // Validate if code and name already exist
+                var existingRecord = await _civs._02ByCodeorName(code, name, V.OPisdb, V.Conn);
 
-
-                bool codeExists = existingRecord.Any(c => c.Code.Trim().ToUpper() == code && c.Code.Trim().ToUpper() != origcode);
-                bool nameExists = existingRecord.Any(n => n.Name.Trim().ToUpper() == name && n.Name.Trim().ToUpper() != origname);
-
-                var exist = false;
-
-                if (codeExists)
+                if (existingRecord != null && existingRecord.Any())
                 {
-                    V.CodeErrorMsg = "Code already exists.";
-                    exist = true;
+
+                    bool codeExists = existingRecord.Any(c => c.Code.Trim().ToUpper() == code && c.Code.Trim().ToUpper() != origcode);
+                    bool nameExists = existingRecord.Any(n => n.Name.Trim().ToUpper() == name && n.Name.Trim().ToUpper() != origname);
+
+                    var exist = false;
+
+                    if (codeExists)
+                    {
+                        V.CodeErrorMsg = "Code already exists.";
+                        exist = true;
+                    }
+
+                    if (nameExists)
+                    {
+                        V.DescriptionErrorMsg = "Description already exists.";
+                        exist = true;
+                    }
+                    if (exist) return;
+
                 }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(ex);
+                NotificationRef.Show("Unable to validate duplicate civil status.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
 
-                if (nameExists)
-                {
-                    V.DescriptionErrorMsg = "Description already exists.";
-                    exist = true;
-                }
-                if (exist) return;
 
-
+            if (V.CivsvOriginalState == null)
+            {
+                await _01InsertRecord();
+            }
+            else
+            {
+                await _03UpdateRecord();
             }
         }
-        catch (Exception ex)
-        {
-            Console.WriteLine(ex);
-            NotificationRef.Show("Unable to validate duplicate civils status.", ThemeConstants.Notification.ThemeColor.Error);
-            return;
-        }
-     
-
-
-        if (V.CivsvOriginalState == null)
-        {
-            await _01InsertRecord();
-        }
-        else
-        {
-            await _03UpdateRecord();
-        }
+        finally { IsSaving = false; }
     }
 
     private async Task _01InsertRecord()

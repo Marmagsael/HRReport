@@ -132,6 +132,10 @@
 
     private async Task OpenEntryModal(OCivstatModel rec)
     {
+        // Already in use : the form is view only
+        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.Code) && await _civs._02CheckIfExist(rec.Code, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the civil status.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         V.CodeErrorMsg = string.Empty;
         V.DescriptionErrorMsg = string.Empty;
 
@@ -162,7 +166,12 @@
         try
         {
 
-            //Add Validation --------------------------------
+            // In use by an employee : do not delete ---
+            if (await _civs._02CheckIfExist(rec.Code, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0)
+            {
+                NotificationRef?.Show("This civil status is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
 
             var res = await _civs._04(rec.Code, V.OPisdb, V.Conn);
 
