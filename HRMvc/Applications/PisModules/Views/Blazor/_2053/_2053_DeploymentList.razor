@@ -2,7 +2,6 @@
 @using HRApiLibrary.DataAccess._10_Pis.OPis;
 
 
-@inject Microsoft.Extensions.Configuration.IConfiguration _cfgT;
 @inject IOClientDataAccess _client;
 @inject HRApiLibrary.DataAccess._10_Pis.Interface.IRdeploymentDataAccess _rdeployment;
 @inject HRMvc.StartupConfig.CompanyLogoService _logo
@@ -53,10 +52,11 @@
 
     <GridColumns>
 
-        @* --- CODE --- *@
+        @* --- CODE ---
         <GridColumn Field="@nameof(OClientModel.ClNumber)"
                     Title="Code"
                     Width="80px" />
+        *@
 
         @* --- NAME --- *@
         <GridColumn Field="@nameof(OClientModel.ClName)"
@@ -65,13 +65,14 @@
 
         @* --- AREA --- *@
         <GridColumn Field="@nameof(OClientModel.AreaName)"
-                    Title="Area"
+                    Title="Zone"
                     Width="120px" />
 
-        @* --- MOTHER UNIT --- *@
+        @* --- MOTHER UNIT ---
         <GridColumn Field="@nameof(OClientModel.ParentName)"
                     Title="Mother Unit"
                     Width="180px" />
+        *@
 
         @* --- STATUS  --- *@
         <GridColumn Field="@nameof(OClientModel.Status)"
@@ -130,7 +131,7 @@
 
     <NoDataTemplate>
         <div class="text-center text-secondary p-4">
-            No deployment records found.
+            @T("No deployment records found.")
         </div>
     </NoDataTemplate>
 
@@ -139,7 +140,7 @@
 
 
 @code {
-    string T(string s) => string.Equals(_cfgT["CompanyInfo:IsSecurityAgency"], "true", StringComparison.OrdinalIgnoreCase) ? s.Replace("Deployment", "Client").Replace("deployment", "client") : s;
+    string T(string s) => Uc?.CoTypeCode == "SEC" ? s.Replace("Deployment", "Client").Replace("deployment", "client") : s;
 
     [CascadingParameter]
     public UserClaimsModel Uc { get; set; } = new();
@@ -228,7 +229,7 @@
         }
         catch (Exception ex)
         {
-            NotificationRef.Show("Unable to load deployment records.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef.Show(T("Unable to load deployment records."), ThemeConstants.Notification.ThemeColor.Error);
         }
     }
 
@@ -237,6 +238,7 @@
         V.DeploymentNameErrorMsg    = string.Empty;
         V.AreaErrorMsg              = string.Empty;
         V.RegionErrorMsg            = string.Empty;
+        V.ContEndErrorMsg           = string.Empty;
 
 
         V.Client            = new OClientModel();
@@ -359,6 +361,7 @@
             }).ToList();
 
             Rv.ReportParams["ReportTitle"] = T("Deployment Listing");
+            Rv.ReportParams["DepCaption"]  = T("Deployment");
             Rv.RelativePath = "Reports/_01Pis/J_2053_DE.trdp";
             Rv.SelectedFormat = "PDF";
 

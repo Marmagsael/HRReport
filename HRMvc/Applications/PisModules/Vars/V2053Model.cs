@@ -42,5 +42,6 @@ namespace HRMvc.Applications.PisModules.Vars
         public string DeploymentNameErrorMsg    { get; set; } = string.Empty;
         public string AreaErrorMsg              { get; set; } = string.Empty;
         public string RegionErrorMsg            { get; set; } = string.Empty;
+        public string ContEndErrorMsg           { get; set; } = string.Empty;
     }
 }

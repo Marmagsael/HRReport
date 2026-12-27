@@ -1,5 +1,4 @@
 @using HRApiLibrary.DataAccess._10_Pis.OPis;
-@inject Microsoft.Extensions.Configuration.IConfiguration _cfgT;
 @inject IOClientDataAccess _client;
 @inject HRApiLibrary.DataAccess._10_Pis.Interface.IRdeploymentDataAccess _rdeployment;
 
@@ -24,7 +23,7 @@
 
         <div class="px-2 ps-md-3 pt-3  ">
 
-            @* --- Mother Unit Name --- *@
+            @* --- Mother Unit Name ---
             <div class="d-flex flex-column flex-md-row mb-2">
 
                 <label class="fw-normal w-180p">
@@ -54,15 +53,16 @@
 
                 </div>
             </div>
+            *@
 
 
 
 
 
 
+            @* --- Client Code ---
             @if (V.IsEditEntry)
             {
-            @* --- Client Code --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
 
                 <label class="fw-normal w-180p">
@@ -83,6 +83,7 @@
                 </div>
             </div>
             }
+            *@
 
 
 
@@ -116,13 +117,14 @@
 
 
 
-            @* --- Is Mother Unit --- *@
+            @* --- Is Mother Unit ---
             <div class="d-flex flex-column flex-md-row mb-2">
                 <label class="fw-normal w-180p">Is Mother Unit</label>
                 <div class="col-12 col-md-8">
                     <input type="checkbox" class="form-check-input" @bind="V.Client.IsMotherUnitB" />
                 </div>
             </div>
+            *@
 
             @* --- Current Address --- *@
             <div class="d-flex flex-column flex-md-row mb-2">
@@ -149,7 +151,7 @@
             <div class="d-flex flex-column flex-md-row mb-2">
 
                 <label class="fw-normal w-180p">
-                    Area 
+                    Zone
                 </label>
 
                 <div class="col-12 col-md-4  col-lg-3">
@@ -157,7 +159,7 @@
                                          TextField="AreaName"
                                          ValueField="AreaCode"
                                          @bind-Value="@V.Client.AreaCode"
-                                         DefaultText="Select an area..."
+                                         DefaultText="Select a zone..."
                                          Filterable="true"
                                          TabIndex="4"
                                          Class="@(string.IsNullOrWhiteSpace(V.AreaErrorMsg) ? "" : "k-invalid")" >
@@ -182,7 +184,7 @@
 
 
 
-            @* --- Region --- *@
+            @* --- Region ---
             <div class="d-flex flex-column flex-md-row mb-2">
 
                 <label class="fw-normal w-180p">
@@ -218,6 +220,7 @@
 
                 </div>
             </div>
+            *@
 
 
 
@@ -323,7 +326,12 @@
                                        Format="MMMM dd, yyyy"
                                        Width="200px"
                                        TabIndex="10"
-                                        />
+                                       Class="@(string.IsNullOrWhiteSpace(V.ContEndErrorMsg) ? "" : "k-invalid")" />
+
+                    @if (!string.IsNullOrWhiteSpace(V.ContEndErrorMsg))
+                    {
+                        <div class="txt-red small">@V.ContEndErrorMsg</div>
+                    }
 
                 </div>
             </div>
@@ -400,7 +408,7 @@
 @code {
     List<OClientModel?> MotherUnits => (V.Clients ?? []).Where(c => c != null && (string.IsNullOrWhiteSpace(V.Client.ClNumber) || c.ClNumber?.Trim() != V.Client.ClNumber.Trim()) && (c.IsMotherUnit == 1 || c.ClNumber?.Trim() == V.Client.ParentCd?.Trim())).ToList();
 
-    string T(string s) => string.Equals(_cfgT["CompanyInfo:IsSecurityAgency"], "true", StringComparison.OrdinalIgnoreCase) ? s.Replace("Deployment", "Client").Replace("deployment", "client") : s;
+    string T(string s) => Uc?.CoTypeCode == "SEC" ? s.Replace("Deployment", "Client").Replace("deployment", "client") : s;
 
     [CascadingParameter]
     public UserClaimsModel Uc { get; set; } = new();
@@ -477,7 +485,7 @@
             var res = await _client._01(V.Client, Uc.OpisDb, Uc.Conn);
             if(res == null )
             {
-                NotificationRef.Show("Unable to insert deployment.", ThemeConstants.Notification.ThemeColor.Error);
+                NotificationRef.Show(T("Unable to insert deployment."), ThemeConstants.Notification.ThemeColor.Error);
                 return;
             }
 
@@ -485,7 +493,7 @@
 
             V.ShowEntryModal = false;
             V.Action = "RefreshDeploymentGrid";
-            NotificationRef.Show("Deployment inserted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef.Show(T("Deployment inserted successfully."), ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
 
         }
@@ -498,7 +506,7 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef.Show("Unable to insert deployment.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef.Show(T("Unable to insert deployment."), ThemeConstants.Notification.ThemeColor.Error);
             return;
 
         }
@@ -511,20 +519,20 @@
             var res = await _client._03(V.Client, Uc.OpisDb, Uc.Conn);
             if(res == null)
             {
-                NotificationRef.Show("Unable to update deployment.", ThemeConstants.Notification.ThemeColor.Error);
+                NotificationRef.Show(T("Unable to update deployment."), ThemeConstants.Notification.ThemeColor.Error);
                 return;
             }
 
             await _rdeployment._01Sync(res.ClNumber, res.ClName, Uc.SchemaUserPis, Uc.Conn);
 
             V.Action = "CloseEntryModalAndRefreshGrid";
-            NotificationRef.Show("Deployment updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef.Show(T("Deployment updated successfully."), ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef.Show("Unable to update deployment.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef.Show(T("Unable to update deployment."), ThemeConstants.Notification.ThemeColor.Error);
             return;
 
         }
@@ -548,7 +556,7 @@
         catch (Exception ex)
         {
 
-            NotificationRef.Show("Unable to get the deployment code", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef.Show(T("Unable to get the deployment code"), ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
     }
@@ -566,15 +574,22 @@
 
         if (string.IsNullOrWhiteSpace(V.Client.AreaCode))
         {
-            V.AreaErrorMsg = "Area is required";
+            V.AreaErrorMsg = "Zone is required";
             isValid = false;
         }
 
-        if (string.IsNullOrWhiteSpace(V.Client.Region))
+        // if (string.IsNullOrWhiteSpace(V.Client.Region))
+        // {
+        //     V.RegionErrorMsg = "Region is required";
+        //     isValid = false;
+        // }
+
+        if (V.Client.ContStart?.Date > V.Client.ContEnd?.Date)
         {
-            V.RegionErrorMsg = "Region is required";
+            V.ContEndErrorMsg = "End of Contract must not be earlier than Start of Contract";
             isValid = false;
         }
+
         return isValid;
     }
 
@@ -583,6 +598,7 @@
         V.DeploymentNameErrorMsg = string.Empty;
         V.AreaErrorMsg      = string.Empty;
         V.RegionErrorMsg    = string.Empty;
+        V.ContEndErrorMsg   = string.Empty;
     }
 
 }
