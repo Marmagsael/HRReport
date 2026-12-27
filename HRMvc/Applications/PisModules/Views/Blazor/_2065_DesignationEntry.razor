@@ -53,15 +53,17 @@
                     <div class="p-2">
                         <div class="mb-2">
                             <label class="form-label fw-bold mb-0">Code</label><br />
-                            <TelerikTextBox @bind-Value="@F.Code" MaxLength="5" Width="140px" Enabled="@(!IsEdit)" />
+                            <TelerikTextBox @bind-Value="@F.Code" MaxLength="5" Width="140px" Enabled="@(!IsUsed)" />
+                            @if (!string.IsNullOrEmpty(CodeError)) { <div class="txt-red small">@CodeError</div> }
                         </div>
                         <div class="mb-2">
                             <label class="form-label fw-bold mb-0">Designation</label><br />
-                            <TelerikTextBox @bind-Value="@F.Name" MaxLength="45" Width="100%" />
+                            <TelerikTextBox @bind-Value="@F.Name" MaxLength="45" Width="100%" Enabled="@(!IsUsed)" />
+                            @if (!string.IsNullOrEmpty(NameError)) { <div class="txt-red small">@NameError</div> }
                         </div>
-                        @if (!string.IsNullOrEmpty(ErrorMsg)) { <div class="txt-red small mb-2">@ErrorMsg</div> }
+                        @if (IsUsed) { <div class="txt-red small mb-2">This designation is already in use and cannot be edited.</div> }
                         <div class="d-flex gap-2">
-                            <TelerikButton OnClick="@SaveEntry" ThemeColor="primary">Save</TelerikButton>
+                            <TelerikButton OnClick="@SaveEntry" ThemeColor="primary" Enabled="@(!IsSaving && !IsUsed)">Save</TelerikButton>
                             <TelerikButton OnClick="@(() => ShowEntry = false)">Cancel</TelerikButton>
                         </div>
                     </div>
@@ -92,8 +94,9 @@
     TelerikNotification? NotificationRef;
     List<ODesignationModel> Items = new();
     ODesignationModel F = new();
-    bool ShowEntry, ShowDelete, IsEdit;
-    string? ErrorMsg;
+    bool ShowEntry, ShowDelete, IsEdit, IsSaving, IsUsed;
+    string? CodeError, NameError;
+    string? OrigCode;   // null on Add
 
     // load after the first interactive render (does not run during prerender), so the loader shows first
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -121,35 +124,64 @@
     void OpenAdd()
     {
         F = new ODesignationModel();
-        IsEdit = false; ErrorMsg = null; ShowEntry = true;
+        OrigCode = null;
+        IsEdit = false; IsUsed = false; CodeError = NameError = null; ShowEntry = true;
     }
 
-    void OpenEdit(ODesignationModel d)
+    async Task OpenEdit(ODesignationModel d)
     {
+        // Already in use : the form is view only
+        try { IsUsed = await _da._02CheckIfExist(d.Code, Uc.OpisDb, Uc.OpayDb, Uc.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the designation.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         F = new ODesignationModel { Code = d.Code, Name = d.Name };
-        IsEdit = true; ErrorMsg = null; ShowEntry = true;
+        OrigCode = d.Code?.Trim().ToUpper();
+        IsEdit = true; CodeError = NameError = null; ShowEntry = true;
     }
 
     async Task SaveEntry()
     {
-        ErrorMsg = null;
+        if (IsSaving) return;   // double click on Save
+
+        CodeError = NameError = null;
         F.Code = F.Code?.Trim().ToUpper();
         F.Name = F.Name?.Trim();
-        if (string.IsNullOrWhiteSpace(F.Code)) { ErrorMsg = "Code is required."; return; }
-        if (string.IsNullOrWhiteSpace(F.Name)) { ErrorMsg = "Designation is required."; return; }
+        if (string.IsNullOrWhiteSpace(F.Code)) CodeError = "Code is required.";
+        if (string.IsNullOrWhiteSpace(F.Name)) NameError = "Designation is required.";
+        if (CodeError != null || NameError != null) return;
+
+        IsSaving = true;
         try
         {
-            if (IsEdit) await _da._03(F, Uc.OpisDb, Uc.Conn);
-            else
+            bool codeChanged = F.Code != OrigCode;
+
+            if (codeChanged && await _da._02Exists(F.Code, Uc.OpisDb, Uc.Conn)) CodeError = "Code already exists.";
+            if (await _da._02NameExists(OrigCode ?? F.Code, F.Name, Uc.OpisDb, Uc.Conn)) NameError = "Designation already exists.";
+            if (CodeError != null || NameError != null) return;
+
+            if (IsEdit && codeChanged)
             {
-                if (await _da._02Exists(F.Code, Uc.OpisDb, Uc.Conn)) { ErrorMsg = "This code already exists."; return; }
-                await _da._01(F, Uc.OpisDb, Uc.Conn);
+                // EMP is the default designation of a new employee
+                if (OrigCode == "EMP") { CodeError = "Code is used by the system and cannot be changed."; return; }
+                if (await _da._02CheckIfExist(OrigCode, Uc.OpisDb, Uc.OpayDb, Uc.Conn) > 0) { CodeError = "Code is already in use and cannot be changed."; return; }
             }
+
+            if (IsEdit) await _da._03(OrigCode, F, Uc.OpisDb, Uc.Conn);
+            else await _da._01(F, Uc.OpisDb, Uc.Conn);
             ShowEntry = false;
             NotificationRef?.Show("Designation saved.", ThemeConstants.Notification.ThemeColor.Success);
-            await Load();
+
+            if (IsEdit) await Load();
+            else
+            {
+                // new record on top ; back in order on refresh
+                var list = Items.ToList();
+                list.Insert(0, F);
+                Items = list;
+            }
         }
         catch { NotificationRef?.Show("Unable to save the designation.", ThemeConstants.Notification.ThemeColor.Error); }
+        finally { IsSaving = false; }
     }
 
     void AskDelete(ODesignationModel d)
@@ -162,6 +194,22 @@
     {
         try
         {
+            // EMP is the default designation of a new employee : do not delete ---
+            if (F.Code == "EMP")
+            {
+                ShowDelete = false;
+                NotificationRef?.Show("This designation is used by the system and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
+
+            // In use by an employee or in payroll : do not delete ---
+            if (await _da._02CheckIfExist(F.Code, Uc.OpisDb, Uc.OpayDb, Uc.Conn) > 0)
+            {
+                ShowDelete = false;
+                NotificationRef?.Show("This designation is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
+
             await _da._04(F.Code, Uc.OpisDb, Uc.Conn);
             ShowDelete = false;
             NotificationRef?.Show("Designation deleted.", ThemeConstants.Notification.ThemeColor.Success);

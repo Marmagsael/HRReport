@@ -1211,7 +1211,8 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`designation` (
                         `Code` char(5) NOT NULL,
                         `Name` varchar(45) DEFAULT NULL,
-                        PRIMARY KEY (`Code`)
+                        PRIMARY KEY (`Code`),
+                        UNIQUE KEY `uq_designation_name` (`Name`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
     }
