@@ -108,7 +108,7 @@ public class V01RegisterOwner : V01RegisterOwnerCheck
     [Range(1, int.MaxValue, ErrorMessage = "Please select a country.")]
     public int? CountryId           { get; set; }
 
-    [Display(Name = "Currency")]
+    [Display(Name = "Default Currency")]
     [Required(ErrorMessage = "Please select a currency.")]
     [Range(1, int.MaxValue, ErrorMessage = "Please select a currency.")]
     public int? CurrencyId          { get; set; }

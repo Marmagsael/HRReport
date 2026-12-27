@@ -170,12 +170,16 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         {
             sql = @$"insert into {schema}.Currency 
                   (Code, Name, Symbol) values 
-                  ('CAD', 'Canada', 'C$'), 
-		          ('PHP', 'Philippines','Php'); ";
+                  ('CAD', 'Canadian Dollar', 'C$'), 
+		          ('PHP', 'Philippine Peso','Php'); ";
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
 
         sql = $"update {schema}.Currency set Code = 'PHP' where Code = 'PHL' and Name = 'Philippines'";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        sql = @$"update {schema}.Currency set Name = 'Canadian Dollar' where Code = 'CAD' and Name = 'Canada';
+                 update {schema}.Currency set Name = 'Philippine Peso' where Code = 'PHP' and Name = 'Philippines';";
         await _sql.ExecuteCmd(sql, new { }, connName);
     }
 
