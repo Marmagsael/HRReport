@@ -11,12 +11,13 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
-                    disabled="@IsSaving"
+                    disabled="@(IsSaving || V.IsUsed)"
                     tabindex="4">
                 Save
             </button>
 
         </div>
+        @if (V.IsUsed) { <div class="txt-red small px-2 ps-md-3 pt-2">This position is already in use and cannot be edited.</div> }
 
          <div class="px-2 ps-md-3 pt-3">
             
@@ -30,7 +31,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.Position.Code"
+                    <TelerikTextBox @bind-Value="@V.Position.Code" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
@@ -56,7 +57,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.Position.Name"
+                    <TelerikTextBox @bind-Value="@V.Position.Name" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -84,7 +85,7 @@
                 <div class="col-12 col-md-4">
 
                     <TelerikDropDownList Data="@V.GuardOptions"
-                                         @bind-Value="@V.Position.Isguard"
+                                         @bind-Value="@V.Position.Isguard" Enabled="@(!V.IsUsed)"
                                          TextField="Text"
                                          ValueField="Value"
                                          Rounded="@ThemeConstants.DropDownList.Rounded.Large"

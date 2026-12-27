@@ -156,6 +156,10 @@
 
     private async Task OpenEntryModal(OPositionModel rec)
     {
+        // Already in use : the form is view only
+        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.Code) && await _position._02CheckIfExist(rec.Code, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the position.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         V.CodeErrorMsg          = string.Empty;
         V.DescriptionErrorMsg   = string.Empty;
 

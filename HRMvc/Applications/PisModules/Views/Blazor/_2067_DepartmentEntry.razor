@@ -54,17 +54,18 @@
                     <div class="p-2">
                         <div class="mb-2">
                             <label class="form-label fw-bold mb-0">Code</label><br />
-                            <TelerikTextBox @bind-Value="@F.Sname" MaxLength="5" Width="140px" />
+                            <TelerikTextBox @bind-Value="@F.Sname" MaxLength="5" Width="140px" Enabled="@(!IsUsed)" />
                         </div>
                         @if (!string.IsNullOrEmpty(SNameErrorMsg)) { <div class="txt-red small mb-2">@SNameErrorMsg</div> }
 
                         <div class="mb-2">
                             <label class="form-label fw-bold mb-0">Name</label><br />
-                            <TelerikTextBox @bind-Value="@F.Name" MaxLength="65" Width="100%" />
+                            <TelerikTextBox @bind-Value="@F.Name" MaxLength="65" Width="100%" Enabled="@(!IsUsed)" />
                         </div>
                         @if (!string.IsNullOrEmpty(NameErrorMsg)) { <div class="txt-red small mb-2">@NameErrorMsg</div> }
+                        @if (IsUsed) { <div class="txt-red small mb-2">This department is already in use and cannot be edited.</div> }
                         <div class="d-flex gap-2">
-                            <TelerikButton OnClick="@SaveEntry" Enabled="@(!IsSaving)" ThemeColor="primary">Save</TelerikButton>
+                            <TelerikButton OnClick="@SaveEntry" Enabled="@(!IsSaving && !IsUsed)" ThemeColor="primary">Save</TelerikButton>
                             <TelerikButton OnClick="@(() => ShowEntry = false)">Cancel</TelerikButton>
                         </div>
                     </div>
@@ -97,7 +98,7 @@
     List<RdepartmentModel> GridItems = new();   // same records, a new one goes first
     int GridPage = 1;
     RdepartmentModel F = new();
-    bool ShowEntry, ShowDelete, IsEdit, IsSaving;
+    bool ShowEntry, ShowDelete, IsEdit, IsSaving, IsUsed;
     string? NameErrorMsg;
     string? SNameErrorMsg;
 
@@ -128,11 +129,15 @@
     void OpenAdd()
     {
         F = new RdepartmentModel();
-        IsEdit = false; SNameErrorMsg = null; NameErrorMsg = null; ShowEntry = true;
+        IsEdit = false; IsUsed = false; SNameErrorMsg = null; NameErrorMsg = null; ShowEntry = true;
     }
 
-    void OpenEdit(RdepartmentModel d)
+    async Task OpenEdit(RdepartmentModel d)
     {
+        // Already in use : the form is view only
+        try { IsUsed = await _da._02CheckIfExist(d.Id, Uc.SchemaUserPis, Uc.OpisDb, Uc.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the department.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         F = new RdepartmentModel { Id = d.Id, Sname = d.Sname, Name = d.Name, Supervisorid = d.Supervisorid };
         IsEdit = true; SNameErrorMsg = null; NameErrorMsg = null; ShowEntry = true;
     }

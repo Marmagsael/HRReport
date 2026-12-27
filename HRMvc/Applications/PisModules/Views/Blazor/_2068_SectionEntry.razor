@@ -61,17 +61,18 @@
                     <div class="p-2">
                         <div class="mb-2">
                             <label class="form-label fw-bold mb-0">Code</label><br />
-                            <TelerikTextBox @bind-Value="@F.Sname" MaxLength="5" Width="140px" />
+                            <TelerikTextBox @bind-Value="@F.Sname" MaxLength="5" Width="140px" Enabled="@(!IsUsed)" />
                         </div>
                         @if (!string.IsNullOrEmpty(SNameErrorMsg)) { <div class="txt-red small mb-2">@SNameErrorMsg</div> }
 
                         <div class="mb-2">
                             <label class="form-label fw-bold mb-0">Name</label><br />
-                            <TelerikTextBox @bind-Value="@F.Name" MaxLength="65" Width="100%" />
+                            <TelerikTextBox @bind-Value="@F.Name" MaxLength="65" Width="100%" Enabled="@(!IsUsed)" />
                         </div>
                         @if (!string.IsNullOrEmpty(NameErrorMsg)) { <div class="txt-red small mb-2">@NameErrorMsg</div> }
+                        @if (IsUsed) { <div class="txt-red small mb-2">This section is already in use and cannot be edited.</div> }
                         <div class="d-flex gap-2">
-                            <TelerikButton OnClick="@SaveEntry" Enabled="@(!IsSaving)" ThemeColor="primary">Save</TelerikButton>
+                            <TelerikButton OnClick="@SaveEntry" Enabled="@(!IsSaving && !IsUsed)" ThemeColor="primary">Save</TelerikButton>
                             <TelerikButton OnClick="@(() => ShowEntry = false)">Cancel</TelerikButton>
                         </div>
                     </div>
@@ -106,7 +107,7 @@
     List<RsectionModel> GridItems = new();   // same records, a new one goes first
     int GridPage = 1;
     RsectionModel F = new();
-    bool ShowEntry, ShowDelete, IsEdit, IsSaving;
+    bool ShowEntry, ShowDelete, IsEdit, IsSaving, IsUsed;
     string? NameErrorMsg;
     string? SNameErrorMsg;
 
@@ -145,11 +146,15 @@
     void OpenAdd()
     {
         F = new RsectionModel { Departmentid = DeptId };
-        IsEdit = false; SNameErrorMsg = null; NameErrorMsg = null; ShowEntry = true;
+        IsEdit = false; IsUsed = false; SNameErrorMsg = null; NameErrorMsg = null; ShowEntry = true;
     }
 
-    void OpenEdit(RsectionModel d)
+    async Task OpenEdit(RsectionModel d)
     {
+        // Already in use : the form is view only
+        try { IsUsed = await _da._02CheckIfExist(d.Id, Uc.SchemaUserPis, Uc.OpisDb, Uc.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the section.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         F = new RsectionModel { Id = d.Id, Departmentid = d.Departmentid, Sname = d.Sname, Name = d.Name };
         IsEdit = true; SNameErrorMsg = null; NameErrorMsg = null; ShowEntry = true;
     }
