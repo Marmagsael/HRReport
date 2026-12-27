@@ -254,8 +254,8 @@
     };
     private async Task OpenEntryModal(OEmpstatModel rec)
     {
-        // Already in use : the form is view only
-        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.Name) && await _empstat._02CheckIfExist(rec.Code, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0; }
+        // Already in use or Newly Hired ("_") : Code and Description are disabled
+        try { V.IsUsed = rec.Code?.Trim() == "_" || (!string.IsNullOrWhiteSpace(rec.Name) && await _empstat._02CheckIfExist(rec.Code, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0); }
         catch { NotificationRef?.Show("Unable to open the employee status.", ThemeConstants.Notification.ThemeColor.Error); return; }
 
         V.CodeErrorMsg = string.Empty;
