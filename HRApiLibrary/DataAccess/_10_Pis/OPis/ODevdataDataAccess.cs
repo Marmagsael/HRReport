@@ -28,12 +28,14 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
             return res.FirstOrDefault();
         }
 
-        public async Task<int?> _02ByMaxDevNo(string? schema, string? conn)
+        // Transactions, penalties and the deviations under this group
+        public async Task<int> _02CheckIfExist(string? code, string? schema, string? conn)
         {
-
-            var sql = $@"select  LPAD(MAX(CAST(DEV_NO AS UNSIGNED)) + 1, 5, 0) from {schema}.Devdata ";
-            var clnumber = await _sql.FetchLegacy<int?, dynamic>(sql, new { }, conn);
-            return clnumber.FirstOrDefault();
+            string? sql = $@"select (select count(*) from {schema}.DevTran where Dev_No = @Code)
+                                  + (select count(*) from {schema}.Penalty where Dev_No = @Code)
+                                  + (select count(*) from {schema}.DevData where Dev_Parent = @Code) as Cnt";
+            var data = await _sql.FetchLegacy<int, dynamic>(sql, new { Code = code }, conn);
+            return data.FirstOrDefault();
         }
 
         public async Task<ODevdataModel?> _02(int id, string schema, string conn)
@@ -50,20 +52,20 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
             return data;
         }
 
-        public async Task<List<ODevdataModel?>?> _02ByDevName(string devname, string schema, string conn)
+        public async Task<List<ODevdataModel?>?> _02ByNoOrName(string code, string name, string schema, string conn)
         {
-            string sql = $@"SELECT * FROM {schema}.Devdata  WHERE TRIM(UPPER(DEV_NAME)) = TRIM(UPPER(@DEV_NAME))  ";
+            string sql = $@"SELECT * FROM {schema}.Devdata  WHERE TRIM(UPPER(DEV_NO)) = TRIM(UPPER(@Code)) OR TRIM(UPPER(DEV_NAME)) = TRIM(UPPER(@Name))";
 
-            var data = await _sql.FetchLegacy<ODevdataModel?, dynamic>(sql, new { DEV_NAME = devname }, conn);
+            var data = await _sql.FetchLegacy<ODevdataModel?, dynamic>(sql, new { Code = code, Name = name }, conn);
             return data;
         }
 
-        public async Task<ODevdataModel?> _03FromDeviationEntryModule( ODevdataModel dev, string schema, string conn)
+        public async Task<ODevdataModel?> _03FromDeviationEntryModule(string oldCode, ODevdataModel dev, string schema, string conn)
         {
 
-            string sql = $@"UPDATE {schema}.Devdata SET Dev_No = @Dev_No, Dev_Name = @Dev_Name WHERE TRIM(UPPER(Dev_No)) =  TRIM(UPPER(@Dev_No));";
+            string sql = $@"UPDATE {schema}.Devdata SET Dev_No = @Dev_No, Dev_Name = @Dev_Name WHERE TRIM(UPPER(Dev_No)) = TRIM(UPPER(@oldCode));";
 
-            await _sql.ExecuteLegacyCmd<dynamic>(sql, dev, conn);
+            await _sql.ExecuteLegacyCmd<dynamic>(sql, new { oldCode, dev.Dev_No, dev.Dev_Name }, conn);
 
             sql = $@"SELECT * FROM {schema}.Devdata x WHERE TRIM(UPPER(x.Dev_No)) = TRIM(UPPER(@Dev_No)) ;";
 
@@ -86,11 +88,11 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
     public interface IODevdataDataAccess
     {
         Task<ODevdataModel?> _01(ODevdataModel devdata, string schema, string conn);
-        Task<int?> _02ByMaxDevNo(string? schema, string? conn);
+        Task<int> _02CheckIfExist(string? code, string? schema, string? conn);
         Task<ODevdataModel?> _02(int id, string schema, string conn);
         Task<List<ODevdataModel?>?> _02(string schema, string conn);
-        Task<List<ODevdataModel?>?> _02ByDevName(string devname, string schema, string conn);
-        Task<ODevdataModel?> _03FromDeviationEntryModule( ODevdataModel dev, string schema, string conn);
+        Task<List<ODevdataModel?>?> _02ByNoOrName(string code, string name, string schema, string conn);
+        Task<ODevdataModel?> _03FromDeviationEntryModule(string oldCode, ODevdataModel dev, string schema, string conn);
         Task<ODevdataModel?> _04(string dev_no, string schema, string conn);
     }
 }

@@ -134,12 +134,16 @@
 
     private async Task OpenEntryModal(ODevdataModel rec)
     {
+        // Already in use : the form is view only
+        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.Dev_No) && await _deviation._02CheckIfExist(rec.Dev_No, V.OPisdb, V.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the deviation type.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         V.DevNoErrorMsg = string.Empty;
         V.DevNameErrorMsg = string.Empty;
 
 
         V.Deviation = new ODevdataModel();
-        // V.DeviationOriginalState = null;
+        V.DeviationOriginalState = null;
         V.IsEditEntry = false;
 
         V.ModalCaption = "Add Deviation Type";
@@ -149,32 +153,11 @@
             V.IsEditEntry   = true;
             V.ModalCaption  = "Edit Deviation Type";
             V.Deviation     = MapRecord(rec);
-            // V.DeviationOriginalState = MapRecord(rec);
-        }
-
-        if (V.IsEditEntry == false)
-        {
-            await _02FetchMaxDevNo();
+            V.DeviationOriginalState = MapRecord(rec);
         }
 
         V.ShowEntryModal = true;
         await ChildAction.InvokeAsync();
-    }
-
-
-    private async Task _02FetchMaxDevNo()
-    {
-        try
-        {
-            int? maxClnumber = await _deviation._02ByMaxDevNo(V.OPisdb, V.Conn);
-            V.Deviation.Dev_No = maxClnumber?.ToString("D5");
-        }
-        catch (Exception ex)
-        {
-
-            NotificationRef.Show("Unable to get the  code", ThemeConstants.Notification.ThemeColor.Error);
-            return;
-        }
     }
 
 
@@ -187,7 +170,12 @@
         try
         {
 
-            //Add Validation --------------------------------
+            // In use : do not delete ---
+            if (await _deviation._02CheckIfExist(rec.Dev_No, V.OPisdb, V.Conn) > 0)
+            {
+                NotificationRef?.Show("This deviation type is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
 
             var res = await _deviation._04(rec.Dev_No, V.OPisdb, V.Conn);
 
@@ -195,7 +183,7 @@
             {
                 V.Deviations.Remove(rec);
                 RebindGrid();
-                NotificationRef?.Show("Deviation type deleted successfylly.", ThemeConstants.Notification.ThemeColor.Success);
+                NotificationRef?.Show("Deviation type deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
 
             }
             else
@@ -218,8 +206,8 @@
     {
         return new ODevdataModel
         {
-            Dev_No = rec.Dev_No,
-            Dev_Name = rec.Dev_Name,
+            Dev_No = rec.Dev_No?.Trim(),
+            Dev_Name = rec.Dev_Name?.Trim(),
         };
     }
 

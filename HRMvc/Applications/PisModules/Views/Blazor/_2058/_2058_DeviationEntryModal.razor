@@ -15,11 +15,13 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
+                    disabled="@(IsSaving || V.IsUsed)"
                     tabindex="3">
                 Save
             </button>
 
         </div>
+        @if (V.IsUsed) { <div class="txt-red small px-2 ps-md-3 pt-2">This deviation type is already in use and cannot be edited.</div> }
 
          <div class="px-2 ps-md-3 pt-3">
             
@@ -33,13 +35,11 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.Deviation.Dev_No"
+                    <TelerikTextBox @bind-Value="@V.Deviation.Dev_No" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
-                                    MaxLength="10"
-                                    ReadOnly
-                                    Enabled="false"
+                                    MaxLength="5"
                                     Class="@(string.IsNullOrWhiteSpace(V.DevNoErrorMsg) ? "" : "k-invalid")" />
 
                         @if (!string.IsNullOrWhiteSpace(V.DevNoErrorMsg))
@@ -60,7 +60,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.Deviation.Dev_Name"
+                    <TelerikTextBox @bind-Value="@V.Deviation.Dev_Name" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     MaxLength="40"
@@ -93,41 +93,47 @@
     public EventCallback ChildAction { get; set; }
 
 
+    bool IsSaving;
+
     private async Task SaveRecord()
     {
+        if (IsSaving || V.IsUsed) return;   // double click on Save
+
         ResetErrorMessage();
+        V.Deviation.Dev_No   = (V.Deviation.Dev_No ?? "").Trim().ToUpper();
+        V.Deviation.Dev_Name = (V.Deviation.Dev_Name ?? "").Trim();
         if (!IsFormValid()) return;
 
-
-        // Validate if code and name already exist
-        var existingRecord = await _deviation._02ByDevName(V.Deviation.Dev_Name.Trim().ToUpper(), V.OPisdb, V.Conn);
-
-        if (existingRecord != null && existingRecord.Any())
+        IsSaving = true;
+        try
         {
+            var code     = V.Deviation.Dev_No;
+            var name     = V.Deviation.Dev_Name.ToUpper();
+            var origcode = V.DeviationOriginalState?.Dev_No?.Trim().ToUpper();
 
+            // Validate if code and description already exist (other than the record being edited)
+            var others = (await _deviation._02ByNoOrName(code, name, V.OPisdb, V.Conn) ?? new())
+                            .Where(x => x?.Dev_No?.Trim().ToUpper() != origcode).ToList();
 
-            var devname = V.Deviation.Dev_Name.Trim().ToUpper();
-            var devno   = V.Deviation.Dev_No.Trim().ToUpper();
+            if (others.Any(x => x?.Dev_No?.Trim().ToUpper() == code))   V.DevNoErrorMsg   = "Code already exists.";
+            if (others.Any(x => x?.Dev_Name?.Trim().ToUpper() == name)) V.DevNameErrorMsg = "Description already exists.";
+            if (V.DevNoErrorMsg != "" || V.DevNameErrorMsg != "") return;
 
-            bool nameExists = existingRecord.Any( n => n.Dev_No.Trim().ToUpper() != devno);
-
-
-            if (nameExists)
+            if (V.IsEditEntry == false)
             {
-                V.DevNameErrorMsg = "Deviation type already exists";
-                return;
+                await _01InsertRecord();
             }
-
+            else
+            {
+                await _03UpdateRecord();
+            }
         }
-
-        if (V.IsEditEntry == false)
+        catch (Exception ex)
         {
-            await _01InsertRecord();
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to validate deviation type.", ThemeConstants.Notification.ThemeColor.Error);
         }
-        else
-        {
-            await _03UpdateRecord();
-        }
+        finally { IsSaving = false; }
     }
 
     private async Task _01InsertRecord()
@@ -148,8 +154,6 @@
             V.Action = "RefreshDeviationGrid";
             NotificationRef.Show("Deviation type saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
-
-            await _02FetchMaxDevNo();
         }
         catch (Exception ex)
         {
@@ -165,11 +169,11 @@
     {
         try
         {
-            var res = await _deviation._03FromDeviationEntryModule( V.Deviation, V.OPisdb, V.Conn);
+            var res = await _deviation._03FromDeviationEntryModule(V.DeviationOriginalState!.Dev_No!, V.Deviation, V.OPisdb, V.Conn);
 
             if (res == null)
             {
-                NotificationRef.Show("Unable to update position.", ThemeConstants.Notification.ThemeColor.Error);
+                NotificationRef.Show("Unable to update deviation type.", ThemeConstants.Notification.ThemeColor.Error);
                 return;
 
             }
@@ -188,27 +192,10 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef.Show("Unable to update position.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef.Show("Unable to update deviation type.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
     }
-
-
-    private async Task _02FetchMaxDevNo()
-    {
-        try
-        {
-            int? maxClnumber = await _deviation._02ByMaxDevNo(V.OPisdb, V.Conn);
-            V.Deviation.Dev_No = maxClnumber?.ToString("D5");
-        }
-        catch (Exception ex)
-        {
-
-            NotificationRef.Show("Unable to get the  code", ThemeConstants.Notification.ThemeColor.Error);
-            return;
-        }
-    }
-
 
 
     private bool IsFormValid()

@@ -1226,7 +1226,9 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `DEV_NAME` varchar(40) DEFAULT NULL,
                         `DEV_TYPE` varchar(1) DEFAULT NULL,
                         `DEV_LEVEL` varchar(1) DEFAULT NULL,
-                        `DEV_PARENT` varchar(10) DEFAULT NULL
+                        `DEV_PARENT` varchar(10) DEFAULT NULL,
+                        PRIMARY KEY (`DEV_NO`),
+                        UNIQUE KEY `uq_devdata_name` (`DEV_NAME`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
     }
