@@ -26,6 +26,10 @@ namespace HRMvc.Applications.PisModules.Vars
         public IEnumerable<OEmpstatModel> RepDtls { get; set; } = new List<OEmpstatModel>();
         public OEmpstatModel? EmpStatOriginalState { get; set; } = null;
 
+        // Codes used by the system ("" = RTU)
+        public bool IsSystemCode(string? code)
+            => new[] { "", "_", "A", "0", "B", "H", "I", "U", "W" }.Contains((code ?? "").Trim());
+
         //Error Message ----------------------------
         public string CodeErrorMsg { get; set; } = string.Empty;
         public string DescriptionErrorMsg { get; set; } = string.Empty;

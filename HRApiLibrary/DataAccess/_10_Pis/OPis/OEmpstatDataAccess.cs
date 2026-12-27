@@ -49,6 +49,18 @@ public class OEmpstatDataAccess : IOEmpstatDataAccess
     }
 
 
+    public async Task<int> _02CheckIfExist(string? code, string? schema, string? opisSchema, string? conn)
+    {
+        // DepRec holds the status Id, not the Code
+        string? sql = $@"select (select count(*) from {opisSchema}.Empmas where EmpStat_ = @Code)
+                              + (select count(*) from {opisSchema}.EmpmasArchieved where EmpStat_ = @Code)
+                              + (select count(*) from {opisSchema}.DepRec where EmpStatusId = (select Id from {opisSchema}.Empstat where Code = @Code))
+                              + (select count(*) from {schema}.DepRec where EmpStatusId = (select Id from {opisSchema}.Empstat where Code = @Code)) as Cnt";
+        var data = await _sql.FetchLegacy<int, dynamic>(sql, new { Code = code }, conn);
+        return data.FirstOrDefault();
+    }
+
+
     public async Task<OEmpstatModel?> _03(string code, OEmpstatModel empstat, string? schema, string? conn)
     {
 
@@ -68,6 +80,7 @@ public class OEmpstatDataAccess : IOEmpstatDataAccess
         };
 
         string? sql = $@"Update {schema}.Empstat set 
+							CODE = @Code, 
 							NAME = @NAME, 
 							IsResigned = @IsResigned, 
 							isonleaved = @isonleaved, 
@@ -105,6 +118,7 @@ public interface IOEmpstatDataAccess
     Task<List<OEmpstatModel?>?> _02ByCodes(string? code, string? schema, string? conn);
     Task<List<OEmpstatModel?>?> _02ByCodeOrName(string code, string name, string schema, string conn);
     Task<List<OEmpstatModel?>?> _02s(string? schema, string? conn); 
+    Task<int> _02CheckIfExist(string? code, string? schema, string? opisSchema, string? conn);
     Task<OEmpstatModel?> _03(string code, OEmpstatModel empstat, string? schema, string? conn);
     Task<OEmpstatModel?> _04(string? code, string? schema, string? conn);
     

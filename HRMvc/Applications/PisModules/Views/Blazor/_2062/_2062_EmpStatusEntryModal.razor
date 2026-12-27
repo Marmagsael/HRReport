@@ -12,6 +12,7 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
+                    disabled="@IsSaving"
                     tabindex="6">
                 Save
             </button>
@@ -190,6 +191,9 @@
     [CascadingParameter]
     public V2062Model V { get; set; } = new();
 
+    [CascadingParameter]
+    public UserClaimsModel Uc { get; set; } = new();
+
 
     [CascadingParameter]
     public V00_RepVars Rv { get; set; } = new();
@@ -204,76 +208,88 @@
     public DialogFactory? DialogsRef { get; set; }
 
 
+    bool IsSaving;
+
     private async Task SaveRecord()
     {
+        if (IsSaving) return;   // double click on Save
+
         ResetErrorMessage();
         V.EmpStat.Code = (V.EmpStat.Code ?? "").Trim().ToUpper();
         V.EmpStat.Name = (V.EmpStat.Name ?? "").Trim().ToUpper();
         if (!IsFormValid()) return;
 
-
-
-        // ---------- Check Duplicate ---------------------------
-        List<OEmpstatModel?>? existingRecord = null;
-
-        var code = V.EmpStat.Code.Trim().ToUpper();
-        var name = V.EmpStat.Name.Trim().ToUpper();
-
-
-        var origcode = V.EmpStatOriginalState?.Code?.Trim().ToUpper();
-        var origname = V.EmpStatOriginalState?.Name?.Trim().ToUpper();
-
+        IsSaving = true;
         try
         {
-            existingRecord = await _empstat._02ByCodeOrName(code, name, V.OPisdb, V.Conn);
-        }
-        catch (Exception ex)
-        {
-            NotificationRef.Show("Unable to validate employee status.", ThemeConstants.Notification.ThemeColor.Error);
-            return;
-        }
+            // ---------- Check Duplicate ---------------------------
+            List<OEmpstatModel?>? existingRecord = null;
 
-        if (existingRecord != null && existingRecord.Any())
-        {
+            var code = V.EmpStat.Code.Trim().ToUpper();
+            var name = V.EmpStat.Name.Trim().ToUpper();
 
+            var origcode = V.EmpStatOriginalState?.Code?.Trim().ToUpper();
+            var origname = V.EmpStatOriginalState?.Name?.Trim().ToUpper();
 
-            bool codeExists = existingRecord.Any(c => c.Code?.Trim().ToUpper() == code && c.Code?.Trim().ToUpper() != origcode);
-            bool nameExists = existingRecord.Any(n => n.Name?.Trim().ToUpper() == name && n.Name?.Trim().ToUpper() != origname);
-
-            var exist = false;
-
-            if (codeExists)
+            try
             {
-                V.CodeErrorMsg = "Code already exists.";
-                exist = true;
+                existingRecord = await _empstat._02ByCodeOrName(code, name, V.OPisdb, V.Conn);
+            }
+            catch (Exception ex)
+            {
+                NotificationRef.Show("Unable to validate employee status.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
             }
 
-            if (nameExists)
+            if (existingRecord != null && existingRecord.Any())
             {
-                V.DescriptionErrorMsg = "Description already exists.";
-                exist = true;
+                bool codeExists = existingRecord.Any(c => c.Code?.Trim().ToUpper() == code && c.Code?.Trim().ToUpper() != origcode);
+                bool nameExists = existingRecord.Any(n => n.Name?.Trim().ToUpper() == name && n.Name?.Trim().ToUpper() != origname);
+
+                var exist = false;
+
+                if (codeExists)
+                {
+                    V.CodeErrorMsg = "Code already exists.";
+                    exist = true;
+                }
+
+                if (nameExists)
+                {
+                    V.DescriptionErrorMsg = "Description already exists.";
+                    exist = true;
+                }
+                if (exist) return;
             }
-            if (exist) return;
 
+            // Code used by the system : do not change ---
+            if (V.EmpStatOriginalState != null && code != origcode && V.IsSystemCode(origcode))
+            {
+                V.CodeErrorMsg = "Code is used by the system and cannot be changed.";
+                return;
+            }
 
+            // Code already used by an employee : do not change ---
+            if (V.EmpStatOriginalState != null && code != origcode
+                && await _empstat._02CheckIfExist(origcode, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0)
+            {
+                V.CodeErrorMsg = "Code is already in use and cannot be changed.";
+                return;
+            }
+
+            // --------------------------------------------------------------
+
+            if (V.EmpStatOriginalState == null)
+            {
+                await InsertRecord();
+            }
+            else
+            {
+                await UpdateRecord();
+            }
         }
-
-        // --------------------------------------------------------------
-
-
-
-
-
-        if (V.EmpStatOriginalState == null)
-        {
-            await InsertRecord();
-        }
-        else
-        {
-            await UpdateRecord();
-        }
+        finally { IsSaving = false; }
     }
-
 
     private async Task InsertRecord()
     {
@@ -297,7 +313,7 @@
             V.EmpStat = new OEmpstatModel();
 
             V.Action = "RefreshGrid";
-            NotificationRef.Show("Employee status type inserted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef.Show("Employee status inserted successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
@@ -348,7 +364,8 @@
     {
         bool isValid = true;
 
-        if (string.IsNullOrWhiteSpace(V.EmpStat.Code))
+        bool isRtu = V.EmpStatOriginalState != null && string.IsNullOrWhiteSpace(V.EmpStatOriginalState.Code);
+        if (!isRtu && string.IsNullOrWhiteSpace(V.EmpStat.Code))
         {
             V.CodeErrorMsg = "Code is required";
             isValid = false;

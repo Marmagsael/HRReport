@@ -1788,6 +1788,7 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `isDeviation` smallint unsigned NOT NULL DEFAULT '0',
                         `Id` int unsigned NOT NULL AUTO_INCREMENT,
                         PRIMARY KEY (`CODE`),
+                        UNIQUE KEY `uq_empstat_name` (`NAME`),
                         UNIQUE KEY `Id` (`Id`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
