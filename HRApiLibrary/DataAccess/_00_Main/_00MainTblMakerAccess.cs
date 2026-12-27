@@ -45,6 +45,7 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         await _01MenuCoTypeId("MainPis", connName);
         await _01MenuCoTypeId("MainPay", connName);
         await _01MenuSecurityOnly(connName);
+        await _01MenuRecordManagement(connName);
         await _01MenuSystemApplication(schema, connName);
         await _01MenuInventorySettings(connName);
         await _01MenuIconsFontAwesome(schema, connName);
@@ -932,6 +933,15 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Type = 'Dtl-Report', IdParent = 2301, Indent = 1, Icon = 'report_problem', DispText = 'Deviation Penalty', Action = '14/2309', Odr = 2310, CoTypeCode = 'SEC' WHERE Id = 2309 AND Type = 'Type'", new { }, connName);
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2303, 2304, 2305, 2307, 2308, 2309, 2392, 2393, 2202, 2204, 2205, 2206, 2207, 2208, 2209, 2210, 2211, 2212, 2214, 2215, 2216, 2217) AND CoTypeCode = 'ALL'", new { }, connName);
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2201, 2203, 2213) AND CoTypeCode = 'ALL'", new { }, connName);
+    }
+
+    // -- Record Management (2051): Area Code Entry is now Zone Entry --
+    private async Task _01MenuRecordManagement(string? connName)
+    {
+        var tbl = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.tables where lower(table_schema) = 'mainpis' and lower(table_name) = 'menu'", new { }, connName);
+        if (tbl.FirstOrDefault() == 0) return;
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET DispText = 'Zone Entry' WHERE Id = 2059 AND DispText <> 'Zone Entry'", new { }, connName);
     }
 
     // -- Menu.Icon: Material icon names (Google font) become Font Awesome classes, so icons do not need the internet --
