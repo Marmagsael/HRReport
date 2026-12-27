@@ -2443,6 +2443,7 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `sort` varchar(2) NOT NULL DEFAULT '99',
                         `Id` int unsigned NOT NULL AUTO_INCREMENT,
                         PRIMARY KEY (`CODE`),
+                        UNIQUE KEY `uq_position_name` (`NAME`),
                         UNIQUE KEY `Id` (`Id`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);

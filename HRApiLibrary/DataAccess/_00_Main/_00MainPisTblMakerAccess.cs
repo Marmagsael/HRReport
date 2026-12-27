@@ -2039,7 +2039,7 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
     {
         string? sql = $@"CREATE TABLE   if not exists {schema}.Position (
                             Id          INTEGER UNSIGNED    NOT NULL AUTO_INCREMENT,
-                            CODE        varchar(10)             Default '',
+                            CODE        varchar(5)              Default '',
                             NAME        varchar(60)             DEFAULT NULL,
                             ISGUARD     varchar(1)              DEFAULT '',
                             sort        varchar(2)         NOT NULL DEFAULT '99',
