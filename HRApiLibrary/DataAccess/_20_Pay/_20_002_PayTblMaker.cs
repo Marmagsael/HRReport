@@ -1110,6 +1110,7 @@ public class _20_002_PayTblMaker : I_20_002_PayTblMaker
                         UPDATE MainPis.Menu SET Odr = 2080 WHERE IdParent = 2051 AND Id = 2054;
                         UPDATE MainPis.Menu SET DispText = 'State / Province Entry' WHERE Id = 2060;
                         UPDATE MainPis.Menu SET DispText = 'City / Municipality Entry' WHERE Id = 2061;
+                        UPDATE MainPis.Menu SET DispText = 'Zone Entry' WHERE Id = 2059;
                         DELETE FROM MainPis.Menu WHERE Id = 2056 AND DispText = 'Leave Type Entry';
                         DELETE FROM MainPis.Menu WHERE Id = 2064 AND DispText = 'Employee Archiving';
                         DELETE FROM MainPis.Menu WHERE Id = 2004 AND DispText = 'Attendance Management';
