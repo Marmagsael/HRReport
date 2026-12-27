@@ -428,10 +428,14 @@
 
 
 
+    string NameExistsMsg => T("Deployment name already exists. Add the zone or location to the name.");
+
     private async Task SaveRecord()
     {
         ResetErrorMessage();
         if (!IsFormValid()) return;
+
+        V.Client.ClName = V.Client.ClName?.Trim();
 
         // Check If Deployment Name Already Exists --------------------------
         try
@@ -443,9 +447,8 @@
 
             if (existingRecords != null && existingRecords.Any(c => c.ClNumber?.Trim().ToUpper() != clnumber))
             {
-                // There are already existing duplicate deployment names in the database.
-                var confirmed = await DialogsRef?.ConfirmAsync( T($"'{V.Client.ClName}' deployment name already exists. Do you still want to continue saving this entry?"),"Confirm Save");
-                if (!confirmed) return;
+                V.DeploymentNameErrorMsg = NameExistsMsg;
+                return;
             }
         }
         catch (Exception ex)
@@ -491,11 +494,18 @@
 
             await _rdeployment._01Sync(res.ClNumber, res.ClName, Uc.SchemaUserPis, Uc.Conn);
 
+            res.AreaName = V.Areas?.FirstOrDefault(a => a?.AreaCode == res.AreaCode)?.AreaName;
+            V.NewClient  = res;
+
             V.ShowEntryModal = false;
             V.Action = "RefreshDeploymentGrid";
             NotificationRef.Show(T("Deployment inserted successfully."), ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
 
+        }
+        catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_client_clname"))
+        {
+            V.DeploymentNameErrorMsg = NameExistsMsg;
         }
         catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1062)
         {
@@ -528,6 +538,10 @@
             V.Action = "CloseEntryModalAndRefreshGrid";
             NotificationRef.Show(T("Deployment updated successfully."), ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
+        }
+        catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1062 && ex.Message.Contains("uq_client_clname"))
+        {
+            V.DeploymentNameErrorMsg = NameExistsMsg;
         }
         catch (Exception ex)
         {

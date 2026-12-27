@@ -905,7 +905,8 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `isLumpsum` int unsigned DEFAULT '0',
                         `withSIL` int unsigned DEFAULT '1',
                         `IsMotherUnit` tinyint unsigned NOT NULL DEFAULT '0',
-                        PRIMARY KEY (`CLNUMBER`)
+                        PRIMARY KEY (`CLNUMBER`),
+                        UNIQUE KEY `uq_client_clname` (`CLNAME`)
                         ) ENGINE=MyISAM DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
 

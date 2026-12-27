@@ -27,6 +27,7 @@ namespace HRMvc.Applications.PisModules.Vars
         public List<OClientModel?>?         Clients                 { get; set; } = [];
         public OClientModel?                Client                  { get; set; } = new();
         public OClientModel?                ClientOriginalState     { get; set; } = new();
+        public OClientModel?                NewClient               { get; set; }
 
         public List<OClientstatusModel?>?   ClientStatus        { get; set; } = [];
         public List<OAreaModel?>?           Areas               { get; set; } = [];

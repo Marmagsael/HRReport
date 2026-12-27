@@ -220,6 +220,15 @@
         try
         {
             var result      = await _client._02Grid(request, Uc.OpisDb, Uc.Conn);
+
+            // new record on top, only right after saving
+            if (V.NewClient != null && result?.Data != null)
+            {
+                result.Data.RemoveAll(c => c.ClNumber == V.NewClient.ClNumber);
+                result.Data.Insert(0, V.NewClient);
+                V.NewClient = null;
+            }
+
             args.Data       = result?.Data ?? new List<OClientModel>();
             args.Total      = result?.Total ?? 0;
 
@@ -251,7 +260,8 @@
         {
             V.IsEditEntry   = true;
             V.ModalCaption  = T("Edit Deployment");
-            V.Client        = client;
+            // a copy : unsaved changes must not show in the grid
+            V.Client        = System.Text.Json.JsonSerializer.Deserialize<OClientModel>(System.Text.Json.JsonSerializer.Serialize(client))!;
         }
 
 
@@ -296,14 +306,12 @@
 
         if (confirmed != true) return;
 
-        // Check if the deployment exists in empmas table ---
+        // In use by an employee or a transaction : do not delete ---
         try
         {
-            var recordExists = await _client._02ByClNumbersCheckIfRecordExistOnTransactionTbl( client.ClNumber,  Uc.OpisDb, Uc.Conn );
-
-            if (recordExists?.Any() == true)
+            if (await _client._02CheckIfExist(client.ClNumber, Uc.SchemaUserPis, Uc.OpisDb, Uc.OpayDb, Uc.Conn) > 0)
             {
-                NotificationRef?.Show(  T("Unable to delete this deployment. It is linked to another transaction."),ThemeConstants.Notification.ThemeColor.Warning );
+                NotificationRef?.Show(T("This deployment is already in use and cannot be deleted. Set the status to Inactive instead."), ThemeConstants.Notification.ThemeColor.Warning);
                 return;
             }
         }

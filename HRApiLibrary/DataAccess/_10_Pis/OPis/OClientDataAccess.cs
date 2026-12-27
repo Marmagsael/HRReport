@@ -45,7 +45,7 @@ public class OClientDataAccess : IOClientDataAccess
                 await _sql.ExecuteLegacyCmd<dynamic>(sql, client, conn);
                 break;
             }
-            catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1062 && autoCode && attempt < 9)
+            catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1062 && autoCode && attempt < 9 && !ex.Message.Contains("uq_client_clname"))
             {
             }
         }
@@ -66,11 +66,31 @@ public class OClientDataAccess : IOClientDataAccess
         return clnumber.FirstOrDefault();
     }
 
-    public async Task<List<OClientModel?>?> _02ByClNumbersCheckIfRecordExistOnTransactionTbl(string? clnumber, string? schema, string? conn)
+    public async Task<int> _02CheckIfExist(string? clNumber, string? schema, string? opisSchema, string? opaySchema, string? conn)
     {
-        string sql = $@"select * from {schema}.empmas where TRIM(UPPER(client_)) = TRIM(UPPER(@ClNumber)) ";
-        var data = await _sql.FetchLegacy<OClientModel?, dynamic>(sql, new { clnumber }, conn);
-        return data;
+        // PIS tables hold RDeployment.Id, not the client code
+        var id = (await _sql.FetchData<int?, dynamic>($"select Id from {schema}.RDeployment where Sname = @ClNumber", new { ClNumber = clNumber }, conn)).FirstOrDefault();
+
+        string? sql = $@"select (select count(*) from {opisSchema}.Empmas where Client_ = @ClNumber)
+                              + (select count(*) from {opisSchema}.MoveHdr where ClNumber = @ClNumber)
+                              + (select count(*) from {opisSchema}.DevTran where ClNumber = @ClNumber)
+                              + (select count(*) from {opisSchema}.InvRequestHdr where ClNumber = @ClNumber)
+                              + (select count(*) from {opisSchema}.InvIssuanceHdr where ClNumber = @ClNumber)
+                              + (select count(*) from {opisSchema}.InvAccountabilityHdr where ClNumber = @ClNumber or FromClNumber = @ClNumber)
+                              + (select count(*) from {opisSchema}.DepRec where IdDeployment = @Id)
+                              + (select count(*) from {schema}.DepRec where IdDeployment = @Id)
+                              + (select count(*) from {schema}.EmpBlockPost where DeploymentId = @Id)
+                              + (select count(*) from {schema}.TranDeployment where IdDeployment = @Id)
+                              + (select count(*) from {schema}.TranDeploymentApproval where IdDeployment = @Id)
+                              + (select count(*) from {schema}.TranReinstatement where IdDeployment = @Id)
+                              + (select count(*) from {schema}.TranReinstatementApproval where IdDeployment = @Id)
+                              + (select count(*) from {opaySchema}.PayrollGrp_Client where ClNumber = @ClNumber)
+                              + (select count(*) from {opaySchema}.Fixed_Earnings_Grp where ClNumber = @ClNumber)
+                              + (select count(*) from {opaySchema}.DedMandatoryExemption where ClNumber = @ClNumber)
+                              + (select count(*) from {opaySchema}.TblTranDeployment where ClNumber = @ClNumber)
+                              + (select count(*) from {opaySchema}.PisVal_EmpDeploymentHist where Client_ = @ClNumber) as Cnt";
+        var data = await _sql.FetchLegacy<int, dynamic>(sql, new { ClNumber = clNumber, Id = id }, conn);
+        return data.FirstOrDefault();
     }
 
 
@@ -311,7 +331,7 @@ public interface IOClientDataAccess
     Task<OClientModel?> _01(OClientModel client, string? schema, string? conn);
     Task<List<OClientModel?>?> _02(string? schema, string? conn);
     Task<int?>                  _02ByMaxClNumber(string? schema, string? conn);
-    Task<List<OClientModel?>?> _02ByClNumbersCheckIfRecordExistOnTransactionTbl(string? clnumber, string? schema, string? conn);
+    Task<int> _02CheckIfExist(string? clNumber, string? schema, string? opisSchema, string? opaySchema, string? conn);
     Task<List<OClientModel?>?> _02ByClNumbers(string? clnumber, string? schema, string? conn);
     Task<List<OClientModel?>?> _02ByStatuss(string? status, string? schema, string? conn);
     Task<List<OClientModel?>?> _02ByClientName(string? clname, string? schema, string? conn);
