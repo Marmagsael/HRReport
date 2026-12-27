@@ -17,11 +17,13 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
+                    disabled="@(IsSaving || V.IsUsed)"
                     tabindex="3">
                 Save
             </button>
 
         </div>
+        @if (V.IsUsed) { <div class="txt-red small px-2 ps-md-3 pt-2">This zone code is already in use and cannot be edited.</div> }
 
          <div class="px-2 ps-md-3 pt-3">
             
@@ -56,7 +58,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.Area.AreaCode"
+                    <TelerikTextBox @bind-Value="@V.Area.AreaCode" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
@@ -82,7 +84,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.Area.AreaName"
+                    <TelerikTextBox @bind-Value="@V.Area.AreaName" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -116,56 +118,67 @@
 
 
 
+    bool IsSaving;
+
     private async Task SaveRecord()
     {
+        if (IsSaving || V.IsUsed) return;   // double click on Save
+
         ResetErrorMessage();
+        V.Area.AreaCode = (V.Area.AreaCode ?? "").Trim().ToUpper();
+        V.Area.AreaName = (V.Area.AreaName ?? "").Trim();
         if (!IsFormValid()) return;
 
-        var code = V.Area.AreaCode.Trim().ToUpper();
-        var name = V.Area.AreaName.Trim().ToUpper();
-
-
-        var origcode = V.AreaOriginalState?.AreaCode?.Trim().ToUpper();
-        var origname = V.AreaOriginalState?.AreaName?.Trim().ToUpper();
-
-
-        // Validate if code and name already exist
-        var existingRecord = await _ac._02ByCodeOrByName(code, name, V.OPisdb, V.Conn);
-
-        if (existingRecord != null && existingRecord.Any())
+        IsSaving = true;
+        try
         {
-                
+            var code = V.Area.AreaCode.Trim().ToUpper();
+            var name = V.Area.AreaName.Trim().ToUpper();
 
-            bool codeExists = existingRecord.Any(c => c.AreaCode?.Trim().ToUpper() == code && c.AreaCode?.Trim().ToUpper() != origcode);
-            bool nameExists = existingRecord.Any(n => n.AreaName?.Trim().ToUpper() == name && n.AreaName?.Trim().ToUpper() != origname);
+            var origcode = V.AreaOriginalState?.AreaCode?.Trim().ToUpper();
+            var origname = V.AreaOriginalState?.AreaName?.Trim().ToUpper();
 
-            var exist = false;
+            // Validate if code and name already exist
+            var existingRecord = await _ac._02ByCodeOrByName(code, name, V.OPisdb, V.Conn);
 
-            if (codeExists)
+            if (existingRecord != null && existingRecord.Any())
             {
-                V.CodeErrorMsg = "Code already exists.";
-                exist = true;
+
+                bool codeExists = existingRecord.Any(c => c.AreaCode?.Trim().ToUpper() == code && c.AreaCode?.Trim().ToUpper() != origcode);
+                bool nameExists = existingRecord.Any(n => n.AreaName?.Trim().ToUpper() == name && n.AreaName?.Trim().ToUpper() != origname);
+
+                var exist = false;
+
+                if (codeExists)
+                {
+                    V.CodeErrorMsg = "Code already exists.";
+                    exist = true;
+                }
+
+                if (nameExists)
+                {
+                    V.LocationErrorMsg = "Location already exists.";
+                    exist = true;
+                }
+                if (exist) return;
+
             }
 
-            if (nameExists)
+            if (V.AreaOriginalState == null)
             {
-                V.LocationErrorMsg = "Location already exists.";
-                exist = true;
+                await _01InsertRecord();
             }
-            if (exist) return;
-
-
+            else
+            {
+                await _03UpdateRecord();
+            }
         }
-
-
-        if (V.AreaOriginalState == null)
+        catch (Exception ex)
         {
-            await _01InsertRecord();
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to validate zone code.", ThemeConstants.Notification.ThemeColor.Error);
         }
-        else
-        {
-            await _03UpdateRecord();
-        }
+        finally { IsSaving = false; }
     }
 
     private async Task _01InsertRecord()
@@ -176,7 +189,7 @@
 
             if (res == null)
             {
-                NotificationRef.Show("Unable to save area code.", ThemeConstants.Notification.ThemeColor.Error);
+                NotificationRef.Show("Unable to save zone code.", ThemeConstants.Notification.ThemeColor.Error);
                 return;
             }
 
@@ -185,13 +198,13 @@
             V.Area = new OAreaModel();
 
             V.Action = "RefreshaGrid";
-            NotificationRef.Show("Area code saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef.Show("Zone code saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.Write(ex);
-            NotificationRef.Show("Unable to save area code.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef.Show("Unable to save zone code.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
     }
@@ -206,7 +219,7 @@
 
             if (res == null)
             {
-                NotificationRef.Show("Unable to update area code.", ThemeConstants.Notification.ThemeColor.Error);
+                NotificationRef.Show("Unable to update zone code.", ThemeConstants.Notification.ThemeColor.Error);
                 return;
             }
 
@@ -218,13 +231,13 @@
 
 
             V.Action = "LoadAreaCodes";
-            NotificationRef.Show("Area code updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef.Show("Zone code updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef.Show("Unable to update area code.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef.Show("Unable to update zone code.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
     }
@@ -238,7 +251,7 @@
 
         if (string.IsNullOrWhiteSpace(V.Area.AreaCode))
         {
-            V.CodeErrorMsg = "Area code is required.";
+            V.CodeErrorMsg = "Zone code is required.";
             isValid = false;
         }
 

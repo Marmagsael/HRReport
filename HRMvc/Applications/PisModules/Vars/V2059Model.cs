@@ -19,6 +19,7 @@ namespace HRMvc.Applications.PisModules.Vars
 
         public string?      ModalCaption                    { get; set; } = string.Empty;
         public bool         ShowEntryModal                  { get; set; } = false;
+        public bool         IsUsed                          { get; set; } = false;   // already in use : the form is view only
 
 
         public string       LastAreaCodeUsed                { get; set; } = string.Empty;
