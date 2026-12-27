@@ -1,0 +1,195 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+@using Telerik.SvgIcons
+
+@inject IInvmovementDataAccess _da
+
+<link rel="stylesheet" href="css/inv-movement.css" />
+
+<TelerikRootComponent>
+    <div class="invmv">
+        <h5 class="invmv-title">Inventory Movement</h5>
+
+        <div class="invmv-bar">
+            <div class="invmv-field">
+                <label>Category</label>
+                <TelerikDropDownList Data="@categories" Value="@category" ValueChanged="@((string v) => { category = v; Filter(); })" Width="170px" />
+            </div>
+            <div class="invmv-field">
+                <label>Type</label>
+                <TelerikDropDownList Data="@types" Value="@type" ValueChanged="@((string v) => { type = v; Filter(); })" Width="170px" />
+            </div>
+            <div class="invmv-field">
+                <label>Search</label>
+                <TelerikTextBox Value="@search" ValueChanged="@((string v) => { search = v; Filter(); })" DebounceDelay="250" Placeholder="Item code or name" Width="240px" />
+            </div>
+            <div class="invmv-field">
+                <label>From</label>
+                <TelerikDatePicker @bind-Value="@DateFrom" Format="MM/dd/yyyy" Width="150px" />
+            </div>
+            <div class="invmv-field">
+                <label>To</label>
+                <TelerikDatePicker @bind-Value="@DateTo" Format="MM/dd/yyyy" Width="150px" />
+            </div>
+            <TelerikButton OnClick="@Reload" ThemeColor="primary" Icon="@SvgIcon.Search" Enabled="@(!busy)">Show</TelerikButton>
+            <div class="invmv-summary">Items: @shown.Count</div>
+        </div>
+        <div class="invmv-note">Select an item to see its receiving, issuance, return and adjustment movement in the date range.</div>
+
+        @if (error != null)
+        {
+            <div class="alert alert-danger py-2">@error</div>
+        }
+
+        <TelerikLoaderContainer Visible="@busy" />
+
+        <TelerikGrid Data="@shown" TItem="InvmovementModel" Pageable="true" PageSize="25" Sortable="true" Resizable="true" Height="38vh" Size="@ThemeConstants.Grid.Size.Small" SelectionMode="GridSelectionMode.Single" SelectedItems="@selected" SelectedItemsChanged="@((IEnumerable<InvmovementModel> v) => SelectItem(v))">
+            <GridSettings>
+                <GridPagerSettings PageSizes="@pageSizes" />
+            </GridSettings>
+            <GridColumns>
+                <GridColumn Field="@nameof(InvmovementModel.ItemCode)" Title="Item Code" Width="110px" />
+                <GridColumn Field="@nameof(InvmovementModel.ItemName)" Title="Item" Width="240px" />
+                <GridColumn Field="@nameof(InvmovementModel.Category)" Title="Category" Width="150px" />
+                <GridColumn Field="@nameof(InvmovementModel.Type)" Title="Type" Width="140px" />
+                <GridColumn Field="@nameof(InvmovementModel.Uom)" Title="UOM" Width="70px" />
+                <GridColumn Field="@nameof(InvmovementModel.Beginning)" Title="Beginning" Width="105px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvmovementModel.Received)" Title="Received" Width="105px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvmovementModel.Returned)" Title="Returned" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvmovementModel.AdjIn)" Title="Adj In" Width="90px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvmovementModel.Issued)" Title="Issued" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvmovementModel.AdjOut)" Title="Adj Out" Width="90px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvmovementModel.Ending)" Title="Ending" Width="105px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+            </GridColumns>
+            <NoDataTemplate>
+                <div class="text-center text-secondary p-4">No items found.</div>
+            </NoDataTemplate>
+        </TelerikGrid>
+
+        <div class="invmv-detail">
+            @if (current == null)
+            {
+                <div class="invmv-note">No item selected.</div>
+            }
+            else
+            {
+                <div class="invmv-detail-head">
+                    <strong>@current.ItemCode - @current.ItemName</strong>
+                    <span class="invmv-summary">@cardSummary</span>
+                </div>
+                <TelerikLoaderContainer Visible="@cardBusy" />
+                <TelerikGrid Data="@card" TItem="InvmoverowModel" Sortable="false" Resizable="true" Height="34vh" Size="@ThemeConstants.Grid.Size.Small">
+                    <GridToolBarTemplate>
+                        <GridCommandButton Command="ExcelExport" Icon="@SvgIcon.FileExcel" Enabled="@(card.Count > 0)">Export to Excel</GridCommandButton>
+                    </GridToolBarTemplate>
+                    <GridExport>
+                        <GridExcelExport FileName="@ExcelName" AllPages="true" />
+                    </GridExport>
+                    <GridColumns>
+                        <GridColumn Field="@nameof(InvmoverowModel.Date)" Title="Date" Width="110px" DisplayFormat="{0:MM/dd/yyyy}" />
+                        <GridColumn Field="@nameof(InvmoverowModel.DocType)" Title="Document" Width="180px" />
+                        <GridColumn Field="@nameof(InvmoverowModel.RefNo)" Title="Ref No" Width="90px" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                        <GridColumn Field="@nameof(InvmoverowModel.ItemCode)" Title="Item Code" Width="110px" />
+                        <GridColumn Field="@nameof(InvmoverowModel.ItemName)" Title="Item" Width="230px" />
+                        <GridColumn Field="@nameof(InvmoverowModel.Uom)" Title="UOM" Width="70px" />
+                        <GridColumn Field="@nameof(InvmoverowModel.Party)" Title="Supplier / Issued To / Reason" Width="240px" />
+                        <GridColumn Field="@nameof(InvmoverowModel.In)" Title="In" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                        <GridColumn Field="@nameof(InvmoverowModel.Out)" Title="Out" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                        <GridColumn Field="@nameof(InvmoverowModel.Balance)" Title="Balance" Width="110px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                    </GridColumns>
+                    <NoDataTemplate>
+                        <div class="text-center text-secondary p-4">No movement in this period.</div>
+                    </NoDataTemplate>
+                </TelerikGrid>
+            }
+        </div>
+    </div>
+</TelerikRootComponent>
+
+@code {
+    [Parameter] public HRApiLibrary.Models._00_Main.UserClaimsModel Uc { get; set; } = new();
+
+    const string AllText = "All";
+    DateTime? DateFrom = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    DateTime? DateTo = DateTime.Today;
+    List<InvmovementModel> rows = [], shown = [], selected = [];
+    List<InvmoverowModel> card = [];
+    List<string> categories = [AllText], types = [AllText];
+    List<int?> pageSizes = [25, 50, 100, 500, null];
+    string category = AllText, type = AllText, search = "", cardSummary = "";
+    InvmovementModel? current;
+    string? error;
+    bool busy, cardBusy;
+
+    string Opis => (Uc.OpisDb ?? "").Trim();
+    string Conn => Uc.Conn ?? "";
+    string ExcelName => $"InventoryMovement_{current?.ItemCode}_{DateFrom:yyyyMMdd}_{DateTo:yyyyMMdd}";
+
+    protected override async Task OnInitializedAsync() => await Reload();
+
+    async Task Reload()
+    {
+        error = null;
+        if (DateFrom == null || DateTo == null) { error = "Enter both dates."; return; }
+        if (DateTo < DateFrom) { error = "The To date is earlier than the From date."; return; }
+        busy = true;
+        try
+        {
+            rows = await _da._02Movement(DateFrom!.Value, DateTo!.Value, Opis, Conn);
+            categories = [AllText, .. rows.Select(r => r.Category).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().OrderBy(c => c)!];
+            types = [AllText, .. rows.Select(r => r.Type).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().OrderBy(c => c)!];
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2441 failed (OpisDb={Opis}): {ex}");
+            rows = [];
+            error = "Unable to load the items.";
+        }
+        finally { busy = false; }
+        Filter();
+        current = rows.FirstOrDefault(r => r.Id == current?.Id);
+        selected = current == null ? [] : [current];
+        await LoadCard();
+    }
+
+    void Filter()
+    {
+        var text = (search ?? "").Trim();
+        shown = rows.Where(r => (category == AllText || r.Category == category)
+                             && (type == AllText || r.Type == type)
+                             && (text == "" || (r.ItemCode ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.ItemName ?? "").Contains(text, StringComparison.OrdinalIgnoreCase))).ToList();
+    }
+
+    async void SelectItem(IEnumerable<InvmovementModel> v)
+    {
+        selected = v.ToList();
+        current = selected.FirstOrDefault();
+        await LoadCard();
+    }
+
+    async Task LoadCard()
+    {
+        card = [];
+        error = null;
+        if (current == null) { StateHasChanged(); return; }
+        if (DateFrom == null || DateTo == null) { cardSummary = "Enter both dates."; StateHasChanged(); return; }
+        if (DateTo < DateFrom) { cardSummary = "The To date is earlier than the From date."; StateHasChanged(); return; }
+        cardBusy = true;
+        StateHasChanged();
+        try
+        {
+            var r = await _da._02Card(current.Id, DateFrom.Value, DateTo.Value, Opis, Conn);
+            InvmoverowModel Map(DateTime? d, string? doc, int? refNo, string? party, decimal i, decimal o, decimal bal) =>
+                new() { Date = d, DocType = doc, RefNo = refNo, ItemCode = current.ItemCode, ItemName = current.ItemName, Uom = current.Uom, Party = party, In = i, Out = o, Balance = bal };
+            card = [Map(DateFrom.Value.Date, "Beginning Balance", null, null, 0, 0, r.Beginning), .. r.Rows.Select(x => Map(x.Date, x.DocType, x.RefNo, x.Party, x.In, x.Out, x.Balance))];
+            cardSummary = $"Transactions: {r.Rows.Count}    In: {r.Rows.Sum(x => x.In):N2}    Out: {r.Rows.Sum(x => x.Out):N2}    Ending: {card[^1].Balance:N2} {current.Uom}";
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2441 card failed (OpisDb={Opis}): {ex}");
+            cardSummary = "Unable to load the movement.";
+        }
+        finally { cardBusy = false; StateHasChanged(); }
+    }
+}

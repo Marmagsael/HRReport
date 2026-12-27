@@ -18,7 +18,7 @@ namespace HRMvc.Applications.PisModules.Vars
         public string?      CodeErrorMsg        { get; set; } = string.Empty;
         public string?      DescriptionErrorMsg { get; set; } = string.Empty;
 
-        public EquiptagsModel          EquipTag  { get; set; } = new();
-        public List<EquiptagsModel>    EquipTags { get; set; } = new();
+        public InvtagsModel          EquipTag  { get; set; } = new();
+        public List<InvtagsModel>    InvTags { get; set; } = new();
     }
 }

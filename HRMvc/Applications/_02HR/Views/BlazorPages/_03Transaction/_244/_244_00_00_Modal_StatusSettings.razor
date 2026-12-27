@@ -1,0 +1,128 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+<div class="msds-modal overflow-hidden ">
+    <div class="msds-modal-content" style="max-width: 980px;">
+        <div class="modal-content  bg-opacity-75">
+            <div class="modal-header  bg-opacity-75">
+                <h1 class="modal-title fs-5">Status Settings</h1>
+                <button type="button" class="btn-close" @onclick="@(()=>ShowHideStatusSettings(false))" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <RadzenDataGrid Data="@V.StatusListGrid"
+                TItem="RempstatModel"
+                @ref="V.StatusGrid"
+                EditMode="DataGridEditMode.Single"
+                AllowSorting="true"
+                AllowPaging="true"
+                PageSize="10"
+                PageSizeOptions="@(new int[]{5, 10, 20, 30})"
+                ColumnWidth="100%">
+                    <Columns>
+                        @* Checkbox *@
+                        <RadzenDataGridColumn Width="15px" Sortable="false" Filterable="false">
+                            <HeaderTemplate>
+                                <RadzenCheckBox TriState="false"
+                                TValue="bool?"
+                                InputAttributes="@(new Dictionary<string, object> { { "aria-label", "Select all items" } })"
+                                 Value="V.IsCheckedAll"
+                                Change="@(args => ToggleAllItems(args))" />
+                            </HeaderTemplate>
+                            <Template Context="data">
+                                <RadzenCheckBox TriState="false"
+                                TValue="bool"
+                                Value="@(data.IsSelected == 1)"
+                                Change="@(args => ToggleSingleItem(data, args))"
+                                InputAttributes="@(new Dictionary<string, object> { { "aria-label", "Select item" } })" />
+                            </Template>
+
+                        </RadzenDataGridColumn>
+
+                        @* Employee Number *@
+                        <RadzenDataGridColumn Property="@nameof(RempstatModel.Name)"
+                        Title="Status"
+                        Frozen="true"
+                        Width="160px" />
+                    </Columns>
+                </RadzenDataGrid>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+
+
+@inject IRempstat_baseDataAccess _discstat;
+
+@code {
+
+    [Parameter]
+    public V244? V { get; set; } = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+    private bool? checkAll = false;
+
+    private async Task ToggleAllItems(bool? isChecked)
+    {
+
+        List<int> existingIds = new();
+        List<int> idsToInsert = new();
+
+        if (V == null) return;
+        if (V.StatusListGrid == null) return;
+
+        if (V.DiscStatusList != null) existingIds = V.DiscStatusList.Select(s => s.Id ?? 0).ToList();
+
+
+        foreach (var s1 in V.StatusListGrid)
+        {
+            if (!existingIds.Contains(s1!.Id ?? 0)) idsToInsert.Add(s1.Id ?? 0);
+
+            s1.IsSelected = isChecked == true ? 1 : 0;
+        }
+
+        if (isChecked == true) await _discstat._01(V.Key ?? "Disciplinary", idsToInsert, V.pisdb!, V.conn!);
+        else await _discstat._04(V.Key ?? "Disciplinary", V.pisdb!, V.conn!);
+
+
+        V.Action = "OnStatusChanged";
+        await ChildAction.InvokeAsync();
+    }
+
+
+    async Task ToggleSingleItem(RempstatModel data, bool isChecked)
+    {
+        if (V == null) return;
+        data.IsSelected = isChecked ? 1 : 0;
+
+        var rempstat = new Rempstat_baseModel()
+            {
+                REmpstatId = data.Id
+            };
+
+        if (isChecked) await _discstat._01(V.Key ?? "Disciplinary",  rempstat, V.pisdb!, V.conn!);
+        else await _discstat._04(V.Key ?? "Disciplinary",  rempstat.REmpstatId, V.pisdb!, V.conn!);
+
+        V.Action = "OnStatusChanged";
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task ShowHideStatusSettings(bool val)
+    {
+        V!.ShowStatusSettingModal = false;
+        await ChildAction.InvokeAsync();
+        StateHasChanged();
+    }
+    
+
+}

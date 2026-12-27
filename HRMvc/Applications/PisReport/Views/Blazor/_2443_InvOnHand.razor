@@ -1,0 +1,159 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+@using Telerik.SvgIcons
+
+@inject IInvmovementDataAccess _da
+
+<link rel="stylesheet" href="css/inv-movement.css" />
+
+<TelerikRootComponent>
+    <div class="invmv">
+        <h5 class="invmv-title">Stock On Hand</h5>
+
+        <div class="invmv-bar">
+            <TelerikButton OnClick="@Load" ThemeColor="primary" Icon="@SvgIcon.Search" Enabled="@(!busy)">Refresh</TelerikButton>
+            <div class="invmv-field">
+                <label>Status</label>
+                <TelerikDropDownList Data="@statuses" Value="@status" ValueChanged="@((string v) => { status = v; Filter(); })" Width="160px" />
+            </div>
+            <div class="invmv-field">
+                <label>Search</label>
+                <TelerikTextBox Value="@search" ValueChanged="@((string v) => { search = v; Filter(); })" DebounceDelay="250" Placeholder="Item code, name or category" Width="260px" />
+            </div>
+            <div class="invmv-summary">@summary</div>
+        </div>
+        <div class="invmv-note">On Hand is the current stock. Value is the unissued quantity of each receiving lot times its unit price. Reorder means On Hand is at or below the item's reorder level.</div>
+
+        @if (error != null)
+        {
+            <div class="alert alert-danger py-2">@error</div>
+        }
+
+        <TelerikLoaderContainer Visible="@busy" />
+
+        <TelerikGrid Data="@shown" TItem="InvonhandModel" Pageable="true" PageSize="50" Sortable="true" Resizable="true" Height="40vh" Size="@ThemeConstants.Grid.Size.Small" SelectionMode="GridSelectionMode.Single" SelectedItems="@selected" SelectedItemsChanged="@((IEnumerable<InvonhandModel> v) => SelectItem(v))">
+            <GridToolBarTemplate>
+                <GridCommandButton Command="ExcelExport" Icon="@SvgIcon.FileExcel" Enabled="@(shown.Count > 0)">Export to Excel</GridCommandButton>
+            </GridToolBarTemplate>
+            <GridExport>
+                <GridExcelExport FileName="StockOnHand" AllPages="true" />
+            </GridExport>
+            <GridSettings>
+                <GridPagerSettings PageSizes="@pageSizes" />
+            </GridSettings>
+            <GridColumns>
+                <GridColumn Field="@nameof(InvonhandModel.ItemCode)" Title="Item Code" Width="120px" />
+                <GridColumn Field="@nameof(InvonhandModel.ItemName)" Title="Item" Width="260px" />
+                <GridColumn Field="@nameof(InvonhandModel.Category)" Title="Category" Width="160px" />
+                <GridColumn Field="@nameof(InvonhandModel.Uom)" Title="UOM" Width="80px" />
+                <GridColumn Field="@nameof(InvonhandModel.OnHand)" Title="On Hand" Width="110px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvonhandModel.ReorderLvl)" Title="Reorder Level" Width="120px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvonhandModel.MinStock)" Title="Min Stock" Width="110px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvonhandModel.Value)" Title="Value" Width="130px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                <GridColumn Field="@nameof(InvonhandModel.Status)" Title="Status" Width="120px" />
+            </GridColumns>
+            <NoDataTemplate>
+                <div class="text-center text-secondary p-4">No records found.</div>
+            </NoDataTemplate>
+        </TelerikGrid>
+
+        <div class="invmv-detail">
+            @if (current == null)
+            {
+                <div class="invmv-note">Select an item above to see its transactions.</div>
+            }
+            else
+            {
+                <div class="invmv-detail-head">
+                    <strong>@current.ItemCode - @current.ItemName</strong>
+                    <span class="invmv-summary">@cardSummary</span>
+                </div>
+                <TelerikLoaderContainer Visible="@cardBusy" />
+                <TelerikGrid Data="@card" TItem="InvcardModel" Sortable="false" Resizable="true" Height="32vh" Size="@ThemeConstants.Grid.Size.Small">
+                    <GridColumns>
+                        <GridColumn Field="@nameof(InvcardModel.Date)" Title="Date" Width="120px" DisplayFormat="{0:MM/dd/yyyy}" />
+                        <GridColumn Field="@nameof(InvcardModel.DocType)" Title="Document" Width="190px" />
+                        <GridColumn Field="@nameof(InvcardModel.RefNo)" Title="Ref No" Width="90px" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                        <GridColumn Field="@nameof(InvcardModel.Party)" Title="Supplier / Issued To / Reason" Width="280px" />
+                        <GridColumn Field="@nameof(InvcardModel.In)" Title="In" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                        <GridColumn Field="@nameof(InvcardModel.Out)" Title="Out" Width="100px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                        <GridColumn Field="@nameof(InvcardModel.Balance)" Title="Balance" Width="110px" DisplayFormat="{0:N2}" TextAlign="@ColumnTextAlign.Right" HeaderClass="text-end" />
+                    </GridColumns>
+                    <NoDataTemplate>
+                        <div class="text-center text-secondary p-4">No transactions.</div>
+                    </NoDataTemplate>
+                </TelerikGrid>
+            }
+        </div>
+    </div>
+</TelerikRootComponent>
+
+@code {
+    [Parameter] public HRApiLibrary.Models._00_Main.UserClaimsModel Uc { get; set; } = new();
+
+    List<InvonhandModel> rows = [], shown = [];
+    List<int?> pageSizes = [25, 50, 100, 500, null];
+    string[] statuses = ["All", "OK", "Reorder", "Out of Stock"];
+    string status = "All", search = "", summary = "";
+    string? error;
+    bool busy;
+
+    string Opis => (Uc.OpisDb ?? "").Trim();
+    string Conn => Uc.Conn ?? "";
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    async Task Load()
+    {
+        error = null;
+        busy = true;
+        try { rows = await _da._02OnHand(Opis, Conn); }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2443 failed (OpisDb={Opis}): {ex}");
+            rows = [];
+            error = "Unable to load the stock on hand.";
+        }
+        finally { busy = false; }
+        Filter();
+    }
+
+    List<InvonhandModel> selected = [];
+    InvonhandModel? current;
+    List<InvcardModel> card = [];
+    string cardSummary = "";
+    bool cardBusy;
+
+    async void SelectItem(IEnumerable<InvonhandModel> v)
+    {
+        selected = v.ToList();
+        current = selected.FirstOrDefault();
+        card = [];
+        if (current == null) { StateHasChanged(); return; }
+        cardBusy = true;
+        StateHasChanged();
+        try
+        {
+            var from = new DateTime(DateTime.Today.Year, 1, 1);
+            var r = await _da._02Card(current.Id, from, DateTime.Today, Opis, Conn);
+            card = [new InvcardModel { Date = from, DocType = "Beginning Balance", Balance = r.Beginning }, .. r.Rows];
+            cardSummary = $"{from:MM/dd/yyyy} - {DateTime.Today:MM/dd/yyyy}    Transactions: {r.Rows.Count}    Ending: {card[^1].Balance:N2} {current.Uom}";
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"14/2443 card failed (OpisDb={Opis}): {ex}");
+            cardSummary = "Unable to load the transactions.";
+        }
+        finally { cardBusy = false; StateHasChanged(); }
+    }
+
+    void Filter()
+    {
+        var text = (search ?? "").Trim();
+        shown = rows.Where(r => (status == "All" || r.Status == status)
+                             && (text == "" || (r.ItemCode ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.ItemName ?? "").Contains(text, StringComparison.OrdinalIgnoreCase)
+                                            || (r.Category ?? "").Contains(text, StringComparison.OrdinalIgnoreCase))).ToList();
+        summary = $"Items: {shown.Count}    Total value: {shown.Sum(r => r.Value):N2}";
+    }
+}

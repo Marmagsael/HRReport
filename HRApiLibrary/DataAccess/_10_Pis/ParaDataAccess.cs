@@ -47,7 +47,7 @@ public class ParaDataAccess : IParaDataAccess
         // Step 3: If it doesn't exist, alter the table
         if (!columnExists)
         {
-            string? alterSql = $@"ALTER TABLE {schema}.Para ADD {columnName} int? DEFAULT 0;";
+            string? alterSql = $@"ALTER TABLE {schema}.Para ADD {columnName} int DEFAULT 0;";
             await _sql.ExecuteCmd<dynamic>(alterSql, new { }, conn);
         }
 

@@ -253,90 +253,449 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         await _01Domainusr(schema, connName);
         await _01EmpmasVisibleStatus(schema, connName);
 
+        await _01Inventory(schema, connName);
 
 
-        // -- Equipment Tables 
-        await _01EquipCategory(schema, connName);
-        await _01EquipType(schema, connName);
-        await _01EquipUsage(schema, connName);
-        await _01EquipMake(schema, connName);
-        await _01EquipModel(schema, connName);
-        await _01EquipTags(schema, connName);
-        await _01EquipUom(schema, connName);
+
+        
+    }
+
+    public async Task _01Inventory(string? schema, string? connName = "MySqlConn")
+    {
+        // -- Inventory tables 
+        await _01InvCategory(schema, connName);
+        await _01InvType(schema, connName);
+        await _01InvUsage(schema, connName);
+        await _01InvMake(schema, connName);
+        await _01InvModel(schema, connName);
+        await _01InvTags(schema, connName);
+        await _01InvItemsTags(schema, connName);
+        await _01InvUom(schema, connName);
+        await _01InvItems(schema, connName);
+        await _01InvReceivingDtl(schema, connName);
+        await _01InvAccountabilityHdr(schema, connName);
+        await _01InvAccountabilityDtl(schema, connName);
+        await _01InvSupplier(schema, connName);
+        await _01InvReceivingHdr(schema, connName);
+        await _01InvApprover(schema, connName);
+        await _01InvRequestHdr(schema, connName);
+        await _01InvRequestDtl(schema, connName);
+        await _01InvIssuanceHdr(schema, connName);
+        await _01InvIssuanceDtl(schema, connName);
+        await _01InvReturn(schema, connName);
+        await _01InvAdjustmentHdr(schema, connName);
+        await AddColumnIfMissing(schema, "invadjustmenthdr", "CountType", "varchar(10) DEFAULT 'Non-blind'", connName);
+        await _01InvAdjustmentDtl(schema, connName);
 
     }
 
 
-    private async Task _01EquipCategory(string? schema, string? connName)
+
+
+
+    private async Task _01InvAdjustmentHdr(string? schema, string? connName)
     {
-        string? sql = @$"CREATE TABLE if not exists {schema}.EquipCategory (
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvAdjustmentHdr (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            TransNo         int unsigned DEFAULT '0',
+                            DocDate         date DEFAULT NULL,
+                            Reason          varchar(20) DEFAULT 'Physical Count',
+                            CountType       varchar(10) DEFAULT 'Non-blind',
+                            Remarks         varchar(255) DEFAULT '',
+                            Status          char(15) DEFAULT 'New',
+                            ApproverId      int unsigned DEFAULT '0',
+                            CreatedBy       int unsigned DEFAULT '0',
+                            LogDate         datetime DEFAULT NULL,
+                            SubmittedDate   datetime DEFAULT NULL,
+                            ApprovedBy      int unsigned DEFAULT '0',
+                            ApprovedDate    datetime DEFAULT NULL,
+                            RejectReason    varchar(255) DEFAULT '',
+                            PostedDate      datetime DEFAULT NULL,
+                            PostedBy        int unsigned DEFAULT '0',
+                            VoidDate        datetime DEFAULT NULL,
+                            VoidBy          int unsigned DEFAULT '0',
+                            PRIMARY KEY (Id),
+                            INDEX idx_transno (TransNo),
+                            INDEX idx_status (Status)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvAdjustmentDtl(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvAdjustmentDtl (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            AdjustmentHdrId int unsigned DEFAULT '0',
+                            InvItemId       int unsigned DEFAULT '0',
+                            Qty             decimal(18,2) DEFAULT '0.00',
+                            QtyBefore       decimal(18,2) DEFAULT '0.00',
+                            ReceivingDtlId  int unsigned DEFAULT '0',
+                            up              decimal(18,2) DEFAULT '0.00',
+                            SerialNo        varchar(30) DEFAULT '',
+                            TagNo           varchar(30) DEFAULT '',
+                            PRIMARY KEY (Id),
+                            INDEX idx_hdr (AdjustmentHdrId),
+                            INDEX idx_item (InvItemId),
+                            INDEX idx_rcvdtl (ReceivingDtlId)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvSupplier(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvSupplier (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(80)     Default '',
+                            Tin             Varchar(25)     Default '',
+                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvReceivingHdr(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvReceivingHdr (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            TransNo         int unsigned DEFAULT '0',
+                            PoNo            char(15) DEFAULT '',
+                            InvSupplierId   int unsigned DEFAULT '0',
+                            DocDate         date DEFAULT NULL,
+                            Status          char(15) DEFAULT 'New',
+                            DelvryType      char(10) DEFAULT 'Partial',
+                            PayTerms        char(25) DEFAULT '',
+                            DrNo            char(30) DEFAULT '',
+                            InvDateRcvd     date DEFAULT NULL,
+                            RefNo           char(25) DEFAULT '',
+                            UserId          int unsigned DEFAULT '0',
+                            LogDate         datetime DEFAULT NULL,
+                            PostedDate      datetime DEFAULT NULL,
+                            PostedBy        int unsigned DEFAULT '0',
+                            VoidDate        datetime DEFAULT NULL,
+                            VoidBy          int unsigned DEFAULT '0',
+                            PRIMARY KEY (Id),
+                            INDEX idx_supplier (InvSupplierId),
+                            INDEX idx_transno (TransNo)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        foreach (var (col, def) in new[] { ("PostedDate", "datetime DEFAULT NULL"), ("PostedBy", "int unsigned DEFAULT '0'"), ("VoidDate", "datetime DEFAULT NULL"), ("VoidBy", "int unsigned DEFAULT '0'") })
+        {
+            var has = await _sql.FetchData<string, dynamic>(
+                "select column_name from information_schema.columns where lower(table_schema) = lower(@Schema) and lower(table_name) = 'invreceivinghdr' and lower(column_name) = lower(@Col)",
+                new { Schema = schema, Col = col }, connName);
+            if (has == null || has.Count == 0)
+                await _sql.ExecuteCmd($"ALTER TABLE {schema}.InvReceivingHdr ADD COLUMN {col} {def}", new { }, connName);
+        }
+    }
+
+    private async Task _01InvApprover(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvApprover (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            EmpNumber       varchar(5) DEFAULT NULL,
+                            Active          tinyint(1) DEFAULT '1',
+                            UserId          int unsigned DEFAULT '0',
+                            LogDate         datetime DEFAULT NULL,
+                            PRIMARY KEY (Id),
+                            INDEX idx_emp (EmpNumber)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvRequestHdr(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvRequestHdr (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            TransNo         int unsigned DEFAULT '0',
+                            DocDate         date DEFAULT NULL,
+                            ClNumber        varchar(5) DEFAULT NULL,
+                            DeptId          int unsigned DEFAULT '0',
+                            SecId           int unsigned DEFAULT '0',
+                            EmpNumber       varchar(5) DEFAULT NULL,
+                            Remarks         varchar(255) DEFAULT '',
+                            Status          char(15) DEFAULT 'New',
+                            RequestedBy     int unsigned DEFAULT '0',
+                            LogDate         datetime DEFAULT NULL,
+                            SubmittedDate   datetime DEFAULT NULL,
+                            ApprovedBy      int unsigned DEFAULT '0',
+                            ApprovedDate    datetime DEFAULT NULL,
+                            RejectReason    varchar(255) DEFAULT '',
+                            PRIMARY KEY (Id),
+                            INDEX idx_transno (TransNo),
+                            INDEX idx_status (Status)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+        await AddColumnIfMissing(schema, "invrequesthdr", "ApproverId", "int unsigned DEFAULT '0'", connName);
+        await AddColumnIfMissing(schema, "invrequesthdr", "DivId", "int unsigned DEFAULT '0'", connName);
+        await AddColumnIfMissing(schema, "invrequesthdr", "RequestedEmpNumber", "varchar(5) DEFAULT NULL", connName);
+    }
+
+    private async Task _01InvRequestDtl(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvRequestDtl (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            RequestHdrId    int unsigned DEFAULT '0',
+                            InvItemId       int unsigned DEFAULT '0',
+                            Qty             decimal(18,2) DEFAULT '0.00',
+                            QtyIssued       decimal(18,2) DEFAULT '0.00',
+                            PRIMARY KEY (Id),
+                            INDEX idx_hdr (RequestHdrId),
+                            INDEX idx_item (InvItemId)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvIssuanceHdr(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvIssuanceHdr (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            TransNo         int unsigned DEFAULT '0',
+                            RequestHdrId    int unsigned DEFAULT '0',
+                            DocDate         date DEFAULT NULL,
+                            ClNumber        varchar(5) DEFAULT NULL,
+                            DeptId          int unsigned DEFAULT '0',
+                            SecId           int unsigned DEFAULT '0',
+                            EmpNumber       varchar(5) DEFAULT NULL,
+                            Remarks         varchar(255) DEFAULT '',
+                            Status          char(15) DEFAULT 'New',
+                            UserId          int unsigned DEFAULT '0',
+                            LogDate         datetime DEFAULT NULL,
+                            PostedDate      datetime DEFAULT NULL,
+                            PostedBy        int unsigned DEFAULT '0',
+                            VoidDate        datetime DEFAULT NULL,
+                            VoidBy          int unsigned DEFAULT '0',
+                            PRIMARY KEY (Id),
+                            INDEX idx_transno (TransNo),
+                            INDEX idx_cl (ClNumber),
+                            INDEX idx_emp (EmpNumber)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+        await AddColumnIfMissing(schema, "invissuancehdr", "DocType", "char(1) DEFAULT 'I'", connName);
+        await AddColumnIfMissing(schema, "invissuancehdr", "DivId", "int unsigned DEFAULT '0'", connName);
+    }
+
+    private async Task AddColumnIfMissing(string? schema, string table, string col, string def, string? connName)
+    {
+        var has = await _sql.FetchData<string, dynamic>(
+            "select column_name from information_schema.columns where lower(table_schema) = lower(@Schema) and lower(table_name) = @Table and lower(column_name) = lower(@Col)",
+            new { Schema = schema, Table = table, Col = col }, connName);
+        if (has == null || has.Count == 0)
+            await _sql.ExecuteCmd($"ALTER TABLE {schema}.{table} ADD COLUMN {col} {def}", new { }, connName);
+    }
+
+    private async Task _01InvReturn(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvReturn (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            IssuanceDtlId   int unsigned DEFAULT '0',
+                            DocDate         date DEFAULT NULL,
+                            Qty             decimal(18,2) DEFAULT '0.00',
+                            ItemCondition   varchar(20) DEFAULT 'Good',
+                            Remarks         varchar(255) DEFAULT '',
+                            Status          char(10) DEFAULT 'Active',
+                            UserId          int unsigned DEFAULT '0',
+                            LogDate         datetime DEFAULT NULL,
+                            PRIMARY KEY (Id),
+                            INDEX idx_dtl (IssuanceDtlId)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvIssuanceDtl(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvIssuanceDtl (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            IssuanceHdrId   int unsigned DEFAULT '0',
+                            InvItemId       int unsigned DEFAULT '0',
+                            ReceivingDtlId  int unsigned DEFAULT '0',
+                            RequestDtlId    int unsigned DEFAULT '0',
+                            Qty             decimal(18,2) DEFAULT '0.00',
+                            up              decimal(18,2) DEFAULT '0.00',
+                            SerialNo        varchar(30) DEFAULT '',
+                            TagNo           varchar(30) DEFAULT '',
+                            PRIMARY KEY (Id),
+                            INDEX idx_hdr (IssuanceHdrId),
+                            INDEX idx_rcvdtl (ReceivingDtlId),
+                            INDEX idx_reqdtl (RequestDtlId),
+                            INDEX idx_item (InvItemId)
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+        await AddColumnIfMissing(schema, "invissuancedtl", "QtyReturned", "decimal(18,2) DEFAULT '0.00'", connName);
+    }
+
+    private async Task _01InvReceivingDtl(string? schema, string? connName)
+{
+    string? sql = @$"CREATE TABLE if not exists {schema}.InvReceivingDtl (
+                            Id              int unsigned NOT NULL AUTO_INCREMENT,
+                            ReceivingHdrId  int unsigned DEFAULT '0',
+                            InvItemId       int unsigned DEFAULT '0',
+                            qtyRcvd         decimal(18,2) DEFAULT '0.00',
+                            QtyReserved     decimal(18,2) DEFAULT '0.00',
+                            QtyIssued       decimal(18,2) DEFAULT '0.00',
+                            Expiration      date DEFAULT NULL,
+                            LocationId      int unsigned DEFAULT '0',
+                            up              decimal(18,2) DEFAULT '0.00',
+                            status          char(10),
+                            SerialNo        varchar(30),
+                            LicNo           varchar(30),
+                            TagNo           varchar(30),
+                            PRIMARY KEY (Id)
+                        ) ENGINE=InnoDB;";
+    await _sql.ExecuteCmd(sql, new { }, connName);
+}
+    
+    private async Task _01InvAccountabilityHdr(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvAccountabilityHdr (
+                                Id                  int unsigned NOT NULL AUTO_INCREMENT,
+                                DocNo               varchar(20),
+                                DocDate             date DEFAULT NULL,
+                                TransType           char(10),            -- ISSUE / TRANSFER / RETURN / DISPOSE
+                                -- Accountable (tatanggap)
+                                DivId               int DEFAULT NULL,
+                                DeptId              int DEFAULT NULL,
+                                SecId               int DEFAULT NULL,
+                                ClNumber            varchar(5) DEFAULT NULL,
+                                EmpNumber           varchar(10) DEFAULT NULL,
+                                LocationId          int unsigned DEFAULT '0',
+                                -- Galing kanino (para sa TRANSFER / RETURN)
+                                FromEmpNumber       varchar(10) DEFAULT NULL,
+                                FromClNumber        varchar(5) DEFAULT NULL,
+                                IssuedBy            varchar(10) DEFAULT NULL,
+                                ApprovedBy          varchar(10) DEFAULT NULL,
+                                Remarks             varchar(255),
+                                status              char(10),            -- DRAFT / POSTED / CANCELLED
+                                CreatedBy           varchar(10) DEFAULT NULL,
+                                CreatedAt           timestamp DEFAULT CURRENT_TIMESTAMP,
+                                PRIMARY KEY (Id),
+                                UNIQUE INDEX uq_docno (DocNo),
+                                INDEX idx_emp (EmpNumber)
+                            ) ENGINE=InnoDB;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvAccountabilityDtl(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvAccountabilityDtl (
+                                Id                      int unsigned NOT NULL AUTO_INCREMENT,
+                                InvAccountabilityHdrId  int unsigned DEFAULT '0',
+                                ReceivingDtlId          int unsigned DEFAULT '0',
+                                InvItemId               int unsigned DEFAULT '0',
+                                TagNo                   varchar(30),
+                                SerialNo                varchar(30),
+                                Qty                     decimal(18,2) DEFAULT '0.00',
+                                up                      decimal(18,2) DEFAULT '0.00',
+                                ItemCondition           char(15),            -- GOOD / DAMAGED / LOST / FOR REPAIR
+                                PrevAccountabilityDtlId int unsigned DEFAULT NULL,
+                                IsCurrentHolder         tinyint(1) DEFAULT '1',
+                                Remarks                 varchar(255),
+                                PRIMARY KEY (Id),
+                                INDEX idx_hdr (InvAccountabilityHdrId),
+                                INDEX idx_rcvdtl (ReceivingDtlId),
+                                INDEX idx_tag_current (TagNo, IsCurrentHolder)
+                            ) ENGINE=InnoDB;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+    
+    private async Task _01InvItems(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvItems (
+                            `Id` int unsigned NOT NULL AUTO_INCREMENT,
+                            `itemcode`      char(25) NOT NULL,
+                            `itemname`      char(80) NOT NULL DEFAULT '',
+                            `barcode`       char(15) NOT NULL DEFAULT '',
+                            `sku`           char(30) NOT NULL DEFAULT '',
+                            `InvCategoryId` int,
+                            `InvTypeId`     int,
+                            `InvUsageId`    int,
+                            `InvMakeId`     int,
+                            `InvModelId`    int,
+                            `uom`           char(10) NOT NULL DEFAULT '',
+                            `ReorderLvl`    decimal(18,4) NOT NULL DEFAULT '0.0000',
+                            `lifespan`      int unsigned NOT NULL DEFAULT '0',
+                            `stock` decimal(18,4) DEFAULT '0.0000',
+                            `minStock` decimal(18,4) DEFAULT '0.0000',
+                            `MonitorInv` int DEFAULT '1',
+                            PRIMARY KEY (`Id`)) ENGINE=InnoDB AUTO_INCREMENT=0 DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+    }
+
+
+    private async Task _01InvCategory(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvCategory (
                             Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                             Code            Varchar(10)     Default '',
                             Name            Varchar(75)     Default '',
                         UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, connName);
 
-        sql = @$"select * from {schema}.EquipCategory limit 1 ";
-        var res = await _sql.FetchData<EquipcategoryModel, dynamic>(sql, new { }, connName);
+        sql = @$"select * from {schema}.InvCategory limit 1 ";
+        var res = await _sql.FetchData<InvcategoryModel, dynamic>(sql, new { }, connName);
         if (res == null || res.Count == 0)
         {
-            sql = $@"insert into {schema}.EquipCategory
+            sql = $@"insert into {schema}.InvCategory
                             (Code,                   Name) values 
-                            ('FRARM',  'Firearms'),
+                            ('F-ARMS',  'Firearms'),
                             ('VHCLE',  'Vehicle'),
-                            ('COMEQ',  'Communication'),
-                            ('OFCEQ',  'Office Equipment'),
-                            ('OPREQ',  'Operating Equipment');";
+                            ('COM-EQUIP',  'Communication Equipment'),
+                            ('OFF-EQUIP',  'Office Equipment'),
+                            ('OP-EQUIP',  'Operating Equipment');";
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
 
     }
 
 
-    private async Task _01EquipUom(string? schema, string? connName)
+    private async Task _01InvUom(string? schema, string? connName)
     {
-        string? sql = @$"CREATE TABLE if not exists {schema}.EquipUom (
-                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                            Code            Varchar(10)     Default '',
-                            Name            Varchar(75)     Default '',
-                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        var oldCols = await _sql.FetchData<string, dynamic>(
+            "select column_name from information_schema.columns where lower(table_schema) = lower(@Schema) and lower(table_name) = 'invuom' and lower(column_name) = 'quantify'",
+            new { Schema = schema }, connName);
+        if (oldCols != null && oldCols.Count > 0)
+            await _sql.ExecuteCmd($"DROP TABLE {schema}.InvUom", new { }, connName);
+
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvUom (
+                            CodeS           Varchar(10)     NOT NULL PRIMARY KEY,
+                            CodeM           Varchar(10)     NOT NULL DEFAULT ''
+                        ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, connName);
 
-        sql = @$"select * from {schema}.EquipUom limit 1 ";
-        var res = await _sql.FetchData<EquipuomModel, dynamic>(sql, new { }, connName);
+        sql = @$"select * from {schema}.InvUom limit 1 ";
+        var res = await _sql.FetchData<InvuomModel, dynamic>(sql, new { }, connName);
         if (res == null || res.Count == 0)
         {
-            sql = $@"insert into {schema}.EquipUom
-                            (Code,                   Name) values 
-                            ('PC',   'Piece'),
-                            ('UNIT', 'Unit'),
-                            ('SET',  'Set'),
-                            ('PAIR', 'Pair'),
-                            ('BOX',  'Box'),
-                            ('PACK', 'Pack'),
-                            ('ROLL', 'Roll'),
-                            ('REAM', 'Ream'),
-                            ('LOT',  'Lot');";
+            sql = $@"insert into {schema}.InvUom
+                            (CodeS, CodeM) values
+                            ('pc',      'pcs'),
+                            ('box',     'boxes'),
+                            ('pack',    'packs'),
+                            ('set',     'sets'),
+                            ('pair',    'pairs'),
+                            ('roll',    'rolls'),
+                            ('ream',    'reams'),
+                            ('lot',     'lots');";
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
 
     }
 
 
-    private async Task _01EquipType(string? schema, string? connName)
+    private async Task _01InvType(string? schema, string? connName)
     {
-        string? sql = @$"CREATE TABLE if not exists {schema}.EquipType (
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvType (
                             Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                             Code            Varchar(10)     Default '',
                             Name            Varchar(75)     Default '',
                         UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, connName);
 
-        sql = @$"select * from {schema}.EquipType limit 1 ";
-        var res = await _sql.FetchData<EquiptypeModel, dynamic>(sql, new { }, connName);
+        sql = @$"select * from {schema}.InvType limit 1 ";
+        var res = await _sql.FetchData<InvtypeModel, dynamic>(sql, new { }, connName);
         if (res == null || res.Count == 0)
         {
-            sql = $@"insert into {schema}.EquipType
+            sql = $@"insert into {schema}.InvType
                             (Code,                   Name) values
                             ('EXPND',  'Expendable'),
                             ('NEXPD',  'Non-Expendable'),
@@ -347,32 +706,58 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
 
     }
 
-    private async Task _01EquipUsage(string? schema, string? connName)
+    private async Task _01InvUsage(string? schema, string? connName)
     {
-        string? sql = @$"CREATE TABLE if not exists {schema}.EquipUsage (
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvUsage (
                             Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                             Code            Varchar(10)     Default '',
                             Name            Varchar(75)     Default '',
                         UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, connName);
 
-        sql = @$"select * from {schema}.EquipUsage limit 1 ";
-        var res = await _sql.FetchData<EquipusageModel, dynamic>(sql, new { }, connName);
+        sql = @$"select * from {schema}.InvUsage limit 1 ";
+        var res = await _sql.FetchData<InvusageModel, dynamic>(sql, new { }, connName);
         if (res == null || res.Count == 0)
         {
-            sql = $@"insert into {schema}.EquipUsage
+            sql = $@"insert into {schema}.InvUsage
                             (Code,                   Name) values
-                            ('INTUS',  'For Internal Use'),
-                            ('FRSLE',  'For Sale'),
-                            ('DSTRB',  'For Distribution');";
+                            ('FIU',    'For Internal Use'),
+                            ('FS',     'For Sale'),
+                            ('FDIST',  'For Distribution');";
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
 
     }
 
-    private async Task _01EquipTags(string? schema, string? connName)
+    private async Task _01InvTags(string? schema, string? connName)
     {
-        string? sql = @$"CREATE TABLE if not exists {schema}.EquipTags (
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvTags (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            Code            Varchar(10)     Default '',
+                            Name            Varchar(75)     Default '',
+                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+        sql = @$"insert ignore into {schema}.InvTags (Code, Name) values
+                            ('SOLD', 'Can be sold'), ('ACCT', 'For accountability'), ('ADMIN', 'For admin use'), ('OFFICE', 'For office use')";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+    }
+
+    private async Task _01InvItemsTags(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvItemsTags (
+                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+                            InvItemId       int,
+                            InvTagsId       int,
+                        UNIQUE KEY  (InvItemId,InvTagsId)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
+        await _sql.ExecuteCmd(sql, new { }, connName);
+
+    }
+
+
+    private async Task _01InvMake(string? schema, string? connName)
+    {
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvMake (
                             Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                             Code            Varchar(10)     Default '',
                             Name            Varchar(75)     Default '',
@@ -382,21 +767,9 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
     }
 
 
-    private async Task _01EquipMake(string? schema, string? connName)
+    private async Task _01InvModel(string? schema, string? connName)
     {
-        string? sql = @$"CREATE TABLE if not exists {schema}.EquipMake (
-                            Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-                            Code            Varchar(10)     Default '',
-                            Name            Varchar(75)     Default '',
-                        UNIQUE KEY  (Code)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
-        await _sql.ExecuteCmd(sql, new { }, connName);
-
-    }
-
-
-    private async Task _01EquipModel(string? schema, string? connName)
-    {
-        string? sql = @$"CREATE TABLE if not exists {schema}.EquipModel (
+        string? sql = @$"CREATE TABLE if not exists {schema}.InvModel (
                             Id              INTEGER  UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
                             Code            Varchar(10)     Default '',
                             Name            Varchar(75)     Default '',

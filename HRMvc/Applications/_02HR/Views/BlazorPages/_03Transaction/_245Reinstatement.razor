@@ -1,0 +1,373 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.DataAccess._20_Pay.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._245._245_01
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._245._245_02
+
+@inject NotificationService _NotificationService;
+@inject DialogService _DialogService;
+
+
+<RadzenDialog />
+<RadzenNotification />
+
+<style>
+    .rz-tabview-panel {
+        padding: 0 !important;
+    }
+</style>
+
+<HRMvc.Applications._02HR.Views.BlazorPages._00Library._02PageHdr pageTitle="Reinstatement" />
+
+@if (v.ShowSearchModal)
+{
+    <_245_01_Modal_SearchEmployee V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+}
+
+@if (v.ShowStatusSettingModal)
+{
+    <_245_01_Modal_StatusSettings V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+}
+<div class="w-100 overflow-auto">
+
+    <_245_02_EmployeeInfo V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+
+        <div class="my-2 mx-1 user-select-none">
+            <RadzenAccordion>
+                <Items>
+                    <RadzenAccordionItem Text="HISTORY" CollapseTitle="Collapse history."
+                                         ExpandTitle="Expand history." CollapseAriaLabel="Collapse the history details."
+                                         ExpandAriaLabel="Expand the history details." class="p-0 border">
+                    <_245_02_History V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+                </RadzenAccordionItem>
+
+                </Items>
+            </RadzenAccordion>
+        </div>
+
+
+
+    <div class="bordered mt-2 br-5">
+        <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
+            <h6>TRANSACTIONS</h6>
+        </div>
+        <RadzenStack Gap="0">
+            <RadzenTabs RenderMode="TabRenderMode.Client" class="no-padding" @bind-SelectedIndex="@activeTab">
+                <Tabs>
+                    <RadzenTabsItem Text="Reinstatement" Style="color:darkblue;">
+                        <div><_245_02_Transaction V="@v" ChildAction="ChildAction" UserClaims="UserClaims" /> </div>
+                    </RadzenTabsItem>
+                </Tabs>
+            </RadzenTabs>
+        </RadzenStack>
+    </div>
+
+   
+
+
+</div>
+
+
+@inject IDeploymodeDataAccess _deployMode;
+@inject IEmploymenttypeDataAccess _employType;
+@inject IRdivisionDataAccess _rdiv;
+@inject IRdepartmentDataAccess _rdept;
+@inject IRsectionDataAccess _rsec;
+@inject IRdeploymentDataAccess _rdeployment;
+@inject IPositionDataAccess _position;
+@inject IDesignationDataAccess _designation;
+@inject IPayrollgrpDataAccess _payrollgrp;
+@inject IRdepapproverDataAccess _rDepApprover;
+@inject I_00UserscompanyDataAccess _uc;
+@inject IPisEmpmasDataAccess _pisEmpmas;
+@inject IDeprecDataAccess _deprec;
+
+@inject IRempstat_baseDataAccess _defstat
+@inject IRempstatDataAccess _status
+@inject IEmpblockpostDataAccess _empblockpost;
+@inject IEmptranmovementDataAccess _emptranmovment;
+
+@inject ITranreinstatementapprovalDataAccess  _tranreinstatementappr;
+@inject ITranreinstatementDataAccess _tranreinstatement
+
+@code {
+    int activeTab = 0;
+    V245 v = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    string invalidType = string.Empty;
+
+
+    protected override async void OnParametersSet()
+    {
+
+        v.pisdb = UserClaims?.SchemaUserPis;
+        v.paydb = UserClaims?.SchemaUserPay;
+        v.conn = UserClaims?.Conn;
+
+        v.SaveDisabled = true;
+        v.PostDisabled = true;
+        v.PrintDisabled = true;
+
+        await _02ReferenceList();
+        StateHasChanged();
+    }
+
+    async Task ChildAction()
+    {
+        if (v.Action == "ViewEmployeeList") { await _02EmployeeList(); }
+        if (v.Action == "OnDepartmentChanged") { OnDepartmentChanged(); }
+        if (v.Action == "OnEmpNoChange") { await OnEmpNoChange(); }
+        if (v.Action == "OnEmploymentTypeChanged") { OnEmploymentTypeChanged(); }
+        if (v.Action == "OnStatusChange") UpdatDefaultStatus();
+
+
+        v.Action = string.Empty;
+    }
+
+    async Task _02ReferenceList()
+    {
+        v.Employtypes       = await _employType._02(v.pisdb!, v.conn!) ?? null;
+        v.Divs              = await _rdiv._02(v.pisdb!, v.conn!) ?? null;
+        v.Depts             = await _rdept._02(v.pisdb!, v.conn!) ?? null;
+        v.SecList           = await _rsec._02(v.pisdb!, v.conn!) ?? null;
+        v.Deployments       = await _rdeployment._02(v.pisdb!, v.conn!) ?? null;
+        v.Positions         = await _position._02(v.pisdb!, v.conn!) ?? null;
+        v.Designations      = await _designation._02(v.pisdb!, v.conn!) ?? null;
+
+        var defaultStatus   = await _defstat._02(v.Key ?? "Reinstatement", v.pisdb!, v.conn!);
+        if (defaultStatus != null) v.DefaultStatusList = defaultStatus;
+
+        var status          = await _status._02(v.pisdb!, v.conn!);
+        if (status != null) v.RempStatusListGrid = status.GroupBy(n => n!.Name).Select(s => s.FirstOrDefault()).ToList();
+
+
+        SelectDefaultStatus();
+
+    }
+
+    async Task _02EmployeeList()
+    {
+        v.EmpmasListGrid    = new();
+        string key          = "reinstatement";
+        v.DepStatus         = await _defstat._02(key, v.pisdb!, v.conn!);
+
+        if (v.DepStatus?.Count > 0)
+        {
+            var statusIds       = v.DepStatus.Select(s => s.REmpstatId ?? 0).ToList();
+
+            v.EmpmasList        = await _pisEmpmas._02ByStatus(statusIds, v.pisdb!, v.conn!);
+            v.EmpmasListGrid    = v.EmpmasList;
+        }
+    }
+
+    async Task OnEmpNoChange()
+    {
+        ResetValues();
+
+        if (string.IsNullOrWhiteSpace(v.Empnumber))
+            return;
+
+        if (v.EmpmasList == null || v.EmpmasList.Count == 0) await _02EmployeeList();
+
+        var qualifiedEmployee = v.EmpmasListGrid?.Where(e => e?.EmpNumber == v.Empnumber).FirstOrDefault();
+
+
+
+        if (qualifiedEmployee != null)
+        {
+            var emptranmovement = await _emptranmovment._02ByEmpmasId(qualifiedEmployee.Id, v.pisdb!, v.conn!);
+            if (emptranmovement != null) v.EmpTranmovement = emptranmovement;
+           
+            v.Empmas = qualifiedEmployee;
+            v.SaveDisabled = false;
+
+            var tranreinstatementapproval     = await _tranreinstatementappr._02ByEmpmasId(qualifiedEmployee.Id, v.pisdb!, v.conn!);
+            if (tranreinstatementapproval != null)
+            {
+                v.PostDisabled = false;
+                v.Tranreinstatementapproval = tranreinstatementapproval;
+            }
+
+
+            var empblocklist = await _empblockpost._02(qualifiedEmployee.Id, v.pisdb!, v.conn!);
+            if (empblocklist != null) v.EmpblockpostList = empblocklist;
+        }
+        else
+        {
+            var empinfo = await _pisEmpmas._02ByEmpnumber(v.Empnumber, v.pisdb!, v.conn!);
+            if (empinfo != null)
+            {
+
+                v.Empmas.Fullname = empinfo.Fullname;
+                var tranreinstatement = await _tranreinstatement._02ByEmpmasId(empinfo.Id, v.pisdb!, v.conn!) ?? null;
+
+                if (tranreinstatement != null)
+                {
+                    v.PrintDisabled = false;
+                    v.Tranreinstatementapproval = ConvertToTranReinstatementApproval(tranreinstatement);
+
+                }
+                else
+                {
+                    await ShowInvalidEmployeeMessage();
+                    return;
+                }
+            }
+            else
+            {
+                invalidType = "Not Exists";
+                await ShowInvalidEmployeeMessage();
+                return;
+            }
+        }
+
+        OnEmploymentTypeChanged();
+        OnDepartmentChanged();
+
+
+        StateHasChanged();
+    }
+
+    private void SelectDefaultStatus()
+    {
+        if (v.RempStatusListGrid != null && v.RempStatusListGrid.Any() &&
+            v.DefaultStatusList != null && v.DefaultStatusList.Any())
+        {
+            foreach (var stat in v.RempStatusListGrid)
+            {
+                if (v.DefaultStatusList.Any(s => s!.REmpstatId == stat!.Id))
+                {
+                    stat!.IsSelected = 1;
+                }
+            }
+
+
+            if (v.RempStatusListGrid.All(s => s?.IsSelected == 0)) return;
+
+            UpdateStatusSelection();
+
+        }
+    }
+
+
+    private void UpdateStatusSelection()
+    {
+        if (v.RempStatusListGrid == null || !v.RempStatusListGrid.Any())
+            return;
+
+        v.IsCheckedAll = v.RempStatusListGrid.All(a => a.IsSelected == 1);
+
+        v.RempStatusList = v.RempStatusListGrid
+            .Where(s => s!.IsSelected == 1)
+            .ToList();
+    }
+
+    private void UpdatDefaultStatus()
+    {
+        UpdateStatusSelection();
+
+        if (v.RempStatusList == null) return;
+
+        var defstat = v.RempStatusList
+         .Where(rs => rs!.IsSelected == 1)
+         .Select(rs => new Rempstat_baseModel
+         {
+             REmpstatId = rs.Id
+         })
+         .ToList();
+
+        if (defstat != null) v.DefaultStatusList = defstat!;
+    }
+
+
+    async Task ShowInvalidEmployeeMessage()
+    {
+        if (invalidType == "Not Exists")
+        {
+            await _DialogService.OpenAsync("Invalid Entry", ds =>
+            @<div><strong>Sorry!</strong> The employee number you entered does not exist. </div>,
+            new DialogOptions { CloseDialogOnOverlayClick = true });
+        }
+        else
+        {
+            await _DialogService.OpenAsync("Invalid Entry", ds =>
+            @<div><strong>Sorry!</strong> The employee is not a candidate for deployment </div>,
+            new DialogOptions { CloseDialogOnOverlayClick = true });
+        }
+
+        v.Empnumber = string.Empty;
+        return;
+
+
+
+    }
+
+    TranreinstatementapprovalModel ConvertToTranReinstatementApproval(TranreinstatementModel data)
+    {
+        return new TranreinstatementapprovalModel()
+        {
+            Id = data.Id,
+            IdEmpmas = data.IdEmpmas,
+            TranNumber = data.TranNumber,
+            PrepDate = data.PrepDate,
+            DepStart = data.DepStart,
+            DepEnd = data.DepEnd,
+            DateApproved = data.DateApproved,
+            Mode = data.Mode,
+            IdEmploymentType = data.IdEmploymentType,
+            IdDivision = data.IdDivision,
+            IdSection = data.IdSection,
+            IdDepartment = data.IdDepartment,
+            IdPosition = data.IdPosition,
+            IdDesignation = data.IdDesignation,
+            IdPayrollGrp = data.IdPayrollGrp,
+            IdDeployment = data.IdDeployment,
+            IdApprover = data.IdApprover,
+            MarkApprove = data.MarkApprove
+        };
+    }
+
+    private void OnEmploymentTypeChanged()
+    {
+        v.DateEndDisabled = false;
+        if (v!.Tranreinstatementapproval.IdEmploymentType == 4 || v!.Tranreinstatementapproval.IdEmploymentType == 5)
+        {
+            v.DateEndDisabled = true;
+            v.Tranreinstatementapproval.DepEnd = DateTime.MinValue;
+        }
+        ;
+        StateHasChanged();
+
+    }
+
+
+    void OnDepartmentChanged()
+    {
+        if (v.SecList!.Count > 0)
+        {
+            v.Secs = v.SecList!.Where(s => s.Departmentid == v!.Tranreinstatementapproval!.IdDepartment).ToList();
+        }
+        ;
+    }
+    void ResetValues()
+    {
+        v.Tranreinstatementapproval = new();
+        v.Tranreinstatement = new();
+        v.EmpTranmovement = null;
+
+        v.SaveDisabled = true;
+        v.PostDisabled = true;
+        v.PrintDisabled = true;
+
+        v.ShowErrorMessage = false;
+
+        v.Empmas = new();
+
+        invalidType = string.Empty;
+    }
+}

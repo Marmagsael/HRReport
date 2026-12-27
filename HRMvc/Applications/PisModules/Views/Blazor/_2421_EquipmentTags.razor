@@ -4,7 +4,7 @@
 @using HRMvc.Applications.PisModules.Views.Blazor._2421
 @using HRMvc.Applications._00GeneralComponents
 
-@inject IEquiptagsDataAccess _da
+@inject IInvtagsDataAccess _da
 @inject HRApiLibrary.DataAccess._10_Pis.OPis.IOCoinfoDataAccess _coinfo
 @inject HRApiLibrary.DataAccess._10_Pis.IRCoInfoDataAccess _rcoinfo
 
@@ -21,7 +21,7 @@
         <CascadingValue Value="@rv">
             <CascadingValue Value="@NotificationRef">
 
-                <_00BT_FullW HdrCaption="Equipment Tags">
+                <_00BT_FullW HdrCaption="Tags">
 
                     <Details>
 
@@ -40,11 +40,22 @@
                             @*--- ENTRY ---*@
                             @if (v.ShowEntryModal == true)
                             {
-                                <_00Modal ModuleCaption="@v.ModalCaption" ChildAction="() => v.ShowEntryModal = false" ModalWidth="60vh">
-                                    <Content>
-                                        <_2421_EquipmentTagsEntry ChildAction="ChildAction" />
-                                    </Content>
-                                </_00Modal>
+                                <TelerikWindow Visible="@v.ShowEntryModal" VisibleChanged="@((bool b) => v.ShowEntryModal = b)"
+                                                Modal="true" Draggable="true" Width="560px" MaxWidth="96vw">
+                                    <WindowTitle>@v.ModalCaption</WindowTitle>
+                                    <WindowActions>
+                                        <WindowAction Name="Close" />
+                                    </WindowActions>
+                                    <WindowContent>
+                                        <CascadingValue Value="@Uc">
+                                        <CascadingValue Value="@v">
+                                        <CascadingValue Value="@NotificationRef">
+                                            <_2421_EquipmentTagsEntry ChildAction="ChildAction" />
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                        </CascadingValue>
+                                    </WindowContent>
+                                </TelerikWindow>
                             }
 
 
@@ -91,7 +102,7 @@
             }
             v.UcLoaded = true;
 
-            v.Pisdb = Uc.SchemaUserPis;
+            v.Pisdb = Uc.OpisDb;
             v.Conn   = Uc.Conn;
 
             await _02LoadItems();
@@ -112,19 +123,19 @@
     {
         try
         {
-            v.EquipTags = await _da._02(v.Pisdb, v.Conn);
+            v.InvTags = await _da._02(v.Pisdb, v.Conn);
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to load equipment tags records.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to load tags records.", ThemeConstants.Notification.ThemeColor.Error);
         }
     }
 
 
     private void InitializeReport()
     {
-        rv.MCaption = "Equipment Tags Listing";
+        rv.MCaption = "Tags Listing";
         rv.RefreshToken = 24210000;
         rv.ReportParams = new()
         {

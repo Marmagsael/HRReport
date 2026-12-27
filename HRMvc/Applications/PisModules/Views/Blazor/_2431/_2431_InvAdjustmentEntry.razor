@@ -1,0 +1,438 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications.PisModules.Views.Blazor.Shared
+
+@inject IInvadjustmentDataAccess _da
+
+<div style="max-height:80vh; overflow:auto">
+
+    <EditForm Model="@V.Hdr" OnValidSubmit="@SaveRecord" class="h-100 d-flex flex-column">
+
+        <div class="p-2 bordered-bottom d-flex bg-lightgray flex-shrink-0">
+            @if (IsEditable)
+            {
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="submit" disabled="@saving">Save</button>
+                <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" disabled="@(saving || !HasTrans)" @onclick="SubmitRecord">Submit</button>
+            }
+            @if (St == "Approved")
+            {
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" disabled="@saving" @onclick="PostRecord">Post</button>
+            }
+            @if (St == "Posted")
+            {
+                <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray" type="button" disabled="@saving" @onclick="VoidRecord">Void</button>
+            }
+            @if (V.IsEdit && (St == "New" || St == "Rejected" || St == "For Approval" || St == "Approved"))
+            {
+                <button class="card p-2 px-3 ms-2 text-center h-35p mb-btn mb-btn-gray" type="button" disabled="@saving" @onclick="@(() => showCancel = true)">Cancel Adjustment</button>
+            }
+            @if (St == "Rejected")
+            {
+                <span class="ms-3 align-self-center txt-red small">Rejected: @V.Hdr.RejectReason. Edit and submit again.</span>
+            }
+            else if (St == "For Approval")
+            {
+                <span class="ms-3 align-self-center text-secondary small">Waiting for approval in EPortal My Obligation. Items are locked.</span>
+            }
+            else if (St == "Approved")
+            {
+                <span class="ms-3 align-self-center text-secondary small">Approved by @V.Hdr.ApprovedByName @(V.Hdr.ApprovedDate?.ToString("MM/dd/yyyy hh:mm tt")). Post to update the stock.</span>
+            }
+            else if (St == "Posted")
+            {
+                <span class="ms-3 align-self-center text-secondary small">Posted @(V.Hdr.PostedDate?.ToString("MM/dd/yyyy hh:mm tt")). View only.</span>
+            }
+            else if (St == "Cancelled" || St == "Void")
+            {
+                <span class="ms-3 align-self-center text-secondary small">@St. View only.</span>
+            }
+        </div>
+
+        <link rel="stylesheet" href="css/inv-receiving.css" />
+        <link rel="stylesheet" href="css/inv-nested-window.css" />
+        <div class="px-3 pt-3 pb-1">
+
+            <div class="inv-doc-header">
+            <div class="inv-doc-title">Header</div>
+            <div class="d-flex justify-content-between align-items-end border-bottom pb-1 mb-2">
+                <div class="fw-bold text-primary fs-5">Adjustment Information</div>
+                <div class="inv-frm-row mb-0">
+                    <label>Status</label>
+                    <div class="inv-frm-ctl inv-frm-w-sm"><TelerikTextBox @bind-Value="@V.Hdr.Status" Enabled="false" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" /></div>
+                </div>
+            </div>
+            <div class="inv-frm mb-3">
+                <div class="inv-frm-row">
+                    <label>Trans No</label>
+                    <div class="inv-frm-ctl inv-frm-w-sm"><TelerikTextBox @bind-Value="@TransNoText" Enabled="false" Class="text-end" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" /></div>
+                </div>
+                <div class="inv-frm-row">
+                    <label>Doc Date</label>
+                    <div class="inv-frm-ctl inv-frm-w-sm"><TelerikDatePicker @bind-Value="@V.Hdr.DocDate" Enabled="@IsEditable" Format="MM/dd/yyyy" TabIndex="1" /></div>
+                    @if (!string.IsNullOrWhiteSpace(V.DateErrorMsg)) { <span class="txt-red small">@V.DateErrorMsg</span> }
+                </div>
+                <div class="inv-frm-row">
+                    <label>Reason</label>
+                    <div class="inv-frm-ctl inv-frm-w-md">
+                        <TelerikDropDownList TItem="string" TValue="string" Data="@InvAdjustmentReasons.All" @bind-Value="@V.Hdr.Reason" Enabled="@IsEditable" TabIndex="2" />
+                    </div>
+                </div>
+                @if (IsCount)
+                {
+                    <div class="inv-frm-row">
+                        <label>Count Type</label>
+                        <div class="inv-frm-ctl inv-frm-w-md">
+                            <TelerikDropDownList TItem="string" TValue="string" Data="@InvAdjustmentReasons.CountTypes" @bind-Value="@V.Hdr.CountType" Enabled="@(IsEditable && !V.Lines.Any())" TabIndex="3" />
+                        </div>
+                    </div>
+                }
+                <div class="inv-frm-row">
+                    <label>Prepared By</label>
+                    <div class="inv-frm-ctl inv-frm-w-md"><TelerikTextBox @bind-Value="@PreparedBy" Enabled="false" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" /></div>
+                </div>
+            </div>
+            <div class="border-top pt-3 inv-frm mb-3">
+                <div class="inv-frm-row">
+                    <label class="text-primary">Approver</label>
+                    <div class="inv-frm-ctl inv-frm-w-md">
+                        @if (IsEditable)
+                        {
+                            <TelerikDropDownList TItem="InvapproverModel" TValue="int?" Data="@V.Approvers" @bind-Value="@V.Hdr.ApproverId" TextField="EmpName" ValueField="Id"
+                                                 DefaultText="Select who will approve..." Filterable="true" TabIndex="3" />
+                        }
+                        else
+                        {
+                            <TelerikTextBox Value="@(V.Hdr.ApproverName?.Trim() ?? "")" ValueChanged="@((string _) => { })" ValueExpression="@(() => approverShown)" Enabled="false" Placeholder="No approver" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(V.ApproverErrorMsg)) { <span class="txt-red small">@V.ApproverErrorMsg</span> }
+                </div>
+                <div class="inv-frm-row">
+                    <label>Remarks</label>
+                    <div class="inv-frm-ctl">
+                        <TelerikTextBox @bind-Value="@V.Hdr.Remarks" Enabled="@IsEditable" MaxLength="255" TabIndex="4" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                    </div>
+                </div>
+            </div>
+            </div>
+
+            <div class="inv-doc-details">
+            <div class="inv-doc-title">Details @if (!HasTrans) {<span class="inv-doc-summary">Save the adjustment first to add items.</span>}</div>
+            <div class="fw-bold text-primary border-bottom pb-1 mb-2">Items Adjusted</div>
+
+            @if (IsEditable)
+            {
+            <div class="mb-2">
+                <button type="button" class="card p-2 px-3 text-center h-35p mb-btn mb-btn-gray d-inline-block" @onclick="OpenAdd" disabled="@(!HasTrans)">Add Item</button>
+            </div>
+            }
+            @if (!showLine && !string.IsNullOrWhiteSpace(V.LineErrorMsg)) { <div class="txt-red small mb-1">@V.LineErrorMsg</div> }
+
+            <table class="table table-sm mb-2">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        @if (!Hidden)
+                        {
+                            <th class="text-end">Before</th>
+                            <th class="text-end">Change</th>
+                        }
+                        <th class="text-end">@(IsCount ? "Counted" : "After")</th>
+                        <th>UOM</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var g in Grouped)
+                    {
+                        <tr>
+                            <td>@g.ItemName</td>
+                            @if (!Hidden)
+                            {
+                                <td class="text-end">@($"{g.Before:N2}")</td>
+                                <td class="text-end @(g.Change < 0 ? "txt-red" : "")">@($"{g.Change:+#,##0.00;-#,##0.00;0.00}")</td>
+                            }
+                            <td class="text-end">@($"{g.Before + g.Change:N2}")</td>
+                            <td>@V.UomText(g.Uom, Hidden ? g.Before + g.Change : g.Change)</td>
+                            <td class="text-end text-nowrap">
+                                @if (IsEditable)
+                                {
+                                    <button type="button" class="card p-1 px-2 mb-btn mb-btn-gray d-inline-block" @onclick="(() => RemoveItem(g.ItemId))">Remove</button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Grouped.Any())
+                    {
+                        <tr><td colspan="@(Hidden ? 4 : 6)" class="text-center text-secondary">No items added.</td></tr>
+                    }
+                </tbody>
+            </table>
+            </div>
+
+        </div>
+    </EditForm>
+
+    <TelerikWindow Class="inv-nested-window" Visible="@showLine" VisibleChanged="@((bool b) => showLine = b)" Modal="true" Draggable="true" Width="520px" MaxWidth="96vw">
+        <WindowTitle>Add Item</WindowTitle>
+        <WindowActions>
+            <WindowAction Name="Close" />
+        </WindowActions>
+        <WindowContent>
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label small text-muted mb-1">Item</label>
+                    <div class="d-flex gap-2">
+                        <TelerikTextBox @bind-Value="@ItemText" Enabled="false" Placeholder="Select an item..." Class="flex-grow-1" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                        <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" OnClick="@(() => showItemLookup = true)">Browse</TelerikButton>
+                    </div>
+                </div>
+                @if (!Hidden)
+                {
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">On Hand</label>
+                        <TelerikNumericTextBox Value="@onHand" Enabled="false" Format="N2" Class="text-end" />
+                    </div>
+                }
+                <div class="col-6">
+                    <label class="form-label small text-muted mb-1">UOM</label>
+                    <TelerikTextBox @bind-Value="@UomDisplay" Enabled="false" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                </div>
+                @if (IsCount)
+                {
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">Counted Qty</label>
+                        <TelerikNumericTextBox @bind-Value="@counted" Format="N2" Min="0m" Class="text-end" />
+                    </div>
+                }
+                else
+                {
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">Action</label>
+                        <TelerikDropDownList TItem="string" TValue="string" Data="@Actions" @bind-Value="@action" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">Qty</label>
+                        <TelerikNumericTextBox @bind-Value="@qty" Format="N2" Min="0m" Class="text-end" />
+                    </div>
+                }
+                @if (!Hidden)
+                {
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">Change</label>
+                        <TelerikTextBox Value="@($"{Change:+#,##0.00;-#,##0.00;0.00}")" Enabled="false" Class="text-end" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-muted mb-1">After</label>
+                        <TelerikTextBox Value="@($"{onHand + Change:N2}")" Enabled="false" Class="text-end" Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
+                    </div>
+                }
+                @if (!string.IsNullOrWhiteSpace(V.LineErrorMsg)) { <div class="col-12 txt-red small">@V.LineErrorMsg</div> }
+                <div class="col-12 d-flex justify-content-end gap-2 pt-2 border-top">
+                    <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@AddLine">Add</TelerikButton>
+                    <TelerikButton ButtonType="Telerik.Blazor.ButtonType.Button" OnClick="@CloseLine">Cancel</TelerikButton>
+                </div>
+            </div>
+        </WindowContent>
+    </TelerikWindow>
+
+    <_InvItemLookup @bind-Visible="showItemLookup" Pisdb="@V.Pisdb" Conn="@V.Conn" OnSelected="@ItemSelected" />
+
+    <TelerikDialog Class="inv-nested-window" @bind-Visible="@showCancel" Title="Cancel Adjustment" Width="400px">
+        <DialogContent>Cancel this adjustment? This cannot be undone.</DialogContent>
+        <DialogButtons>
+            <TelerikButton ThemeColor="@ThemeConstants.Button.ThemeColor.Primary" OnClick="@CancelRecord">Cancel Adjustment</TelerikButton>
+            <TelerikButton OnClick="@(() => showCancel = false)">Close</TelerikButton>
+        </DialogButtons>
+    </TelerikDialog>
+</div>
+
+@code {
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public HRMvc.Applications.PisModules.Vars.V2431Model V { get; set; } = new();
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    record Row(int? ItemId, string? ItemName, string? Uom, decimal Before, decimal Change);
+
+    static readonly string[] Actions = { "Add", "Remove" };
+
+    bool saving;
+    bool showCancel;
+    bool showLine;
+    bool showItemLookup;
+    string approverShown = string.Empty;
+
+    InvitemsModel? item;
+    decimal onHand;
+    decimal? counted;
+    decimal? qty;
+    string action = "Remove";
+
+    string St => V.Hdr.Status?.Trim() ?? string.Empty;
+    bool IsEditable => St == "" || St == "New" || St == "Rejected";
+    bool HasTrans => V.Hdr.TransNo != null;
+    bool IsCount => V.Hdr.Reason == InvAdjustmentReasons.PhysicalCount;
+    bool Hidden => IsCount && IsEditable && V.Hdr.CountType == InvAdjustmentReasons.Blind;
+    string TransNoText { get => V.Hdr.TransNo?.ToString() ?? string.Empty; set { } }
+    string PreparedBy { get => V.Hdr.CreatedByName?.Trim() ?? Uc.UserName ?? string.Empty; set { } }
+    string ItemText { get => item?.itemname?.Trim() ?? string.Empty; set { } }
+    string UomDisplay { get => V.UomText(item?.uom, onHand); set { } }
+
+    decimal Change => item == null ? 0m : IsCount ? (counted ?? onHand) - onHand : (action == "Add" ? 1 : -1) * (qty ?? 0);
+
+    List<Row> Grouped => V.Lines.GroupBy(l => l.InvItemId)
+        .Select(g => new Row(g.Key, g.First().ItemName?.Trim(), g.First().ItemUom, g.First().QtyBefore ?? 0, g.Sum(x => x.Qty ?? 0))).ToList();
+
+    private void OpenAdd()
+    {
+        V.LineErrorMsg = string.Empty;
+        item = null; onHand = 0; counted = null; qty = null; action = "Remove";
+        showLine = true;
+    }
+
+    private void CloseLine()
+    {
+        showLine = false;
+        V.LineErrorMsg = string.Empty;
+    }
+
+    private async Task ItemSelected(InvitemsModel i)
+    {
+        item = i;
+        onHand = await _da._02Stock(i.Id, V.Pisdb, V.Conn);
+        counted = Hidden ? null : onHand;
+        V.LineErrorMsg = string.Empty;
+    }
+
+    private async Task AddLine()
+    {
+        V.LineErrorMsg = string.Empty;
+        if (!HasTrans || !IsEditable) return;
+        if (item == null) { V.LineErrorMsg = "Select an item."; return; }
+        if (IsCount && counted == null) { V.LineErrorMsg = "Enter the counted quantity."; return; }
+        if (Change == 0)
+        {
+            if (IsCount) { CloseLine(); NotificationRef?.Show("Counted. No adjustment needed for this item.", ThemeConstants.Notification.ThemeColor.Info); return; }
+            V.LineErrorMsg = "Enter a quantity greater than zero."; return;
+        }
+        try
+        {
+            var r = await _da._01AddLine(V.Hdr.Id, item.Id, Change, V.Pisdb, V.Conn);
+            if (!r.Ok) { V.LineErrorMsg = r.Msg; return; }
+            V.Lines = await _da._02Lines(V.Hdr.Id, V.Pisdb, V.Conn);
+            CloseLine();
+            V.Action = "LoadItems";
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to add item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private async Task RemoveItem(int? itemId)
+    {
+        if (!HasTrans || !IsEditable) return;
+        try
+        {
+            var r = await _da._04RemoveItem(V.Hdr.Id, itemId, V.Pisdb, V.Conn);
+            if (!r.Ok) { V.LineErrorMsg = r.Msg; return; }
+            V.Lines = await _da._02Lines(V.Hdr.Id, V.Pisdb, V.Conn);
+            V.Action = "LoadItems";
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to remove item.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+    }
+
+    private Task SaveRecord() => SaveCore(false);
+    private Task SubmitRecord() => SaveCore(true);
+
+    private async Task CancelRecord()
+    {
+        showCancel = false;
+        await RunAction(() => _da._08Cancel(V.Hdr.Id, V.Pisdb, V.Conn), "Unable to cancel adjustment.");
+    }
+
+    private Task PostRecord() => RunAction(() => _da._10Post(V.Hdr.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to post adjustment.");
+    private Task VoidRecord() => RunAction(() => _da._11Void(V.Hdr.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to void adjustment.");
+
+    private async Task RunAction(Func<Task<(bool Ok, string Msg)>> act, string failMsg)
+    {
+        saving = true;
+        try
+        {
+            var r = await act();
+            NotificationRef?.Show(r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            if (!r.Ok) return;
+            V.Action = "LoadItems";
+            V.ShowEntryModal = false;
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show(failMsg, ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally { saving = false; }
+    }
+
+    private async Task SaveCore(bool submit)
+    {
+        V.DateErrorMsg = V.ApproverErrorMsg = V.LineErrorMsg = string.Empty;
+        var h = V.Hdr;
+        if (h.DocDate == null) V.DateErrorMsg = "Doc date is required.";
+        if (submit && (h.ApproverId ?? 0) == 0) V.ApproverErrorMsg = "Select the approver before submitting.";
+        if (!string.IsNullOrWhiteSpace(V.DateErrorMsg) || !string.IsNullOrWhiteSpace(V.ApproverErrorMsg)) return;
+
+        h.Remarks = h.Remarks?.Trim() ?? "";
+        h.CreatedBy = V.IsEdit ? h.CreatedBy : Uc.UserId;
+        h.LogDate = DateTime.Now;
+
+        saving = true;
+        try
+        {
+            if (!V.IsEdit)
+            {
+                var created = await _da._01(h, V.Pisdb, V.Conn);
+                if (created == null) { NotificationRef?.Show("Unable to save adjustment.", ThemeConstants.Notification.ThemeColor.Error); return; }
+                created.CreatedByName = h.CreatedByName; created.ApproverName = h.ApproverName;
+                V.Hdr = created;
+                V.IsEdit = true;
+                V.ModalCaption = "Edit Adjustment";
+                V.Lines = new();
+                V.Action = "LoadItems";
+                NotificationRef?.Show($"Adjustment no. {created.TransNo} saved. You can now add items.", ThemeConstants.Notification.ThemeColor.Success);
+                await ChildAction.InvokeAsync();
+                return;
+            }
+
+            await _da._03(h.Id, h, V.Pisdb, V.Conn);
+
+            if (submit)
+            {
+                var r = await _da._05Submit(h.Id, V.Pisdb, V.PisSchema, V.Conn);
+                NotificationRef?.Show(r.Ok ? r.Msg : "Saved, but not submitted: " + r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+                if (!r.Ok) return;
+            }
+            else NotificationRef?.Show($"Adjustment no. {h.TransNo} saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            V.Action = "LoadItems";
+            V.ShowEntryModal = false;
+            await ChildAction.InvokeAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to save adjustment.", ThemeConstants.Notification.ThemeColor.Error);
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

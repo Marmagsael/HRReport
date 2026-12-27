@@ -1,0 +1,28 @@
+@page "/02/0237"
+@layout HRMvc.Components.Layout.PISLayout
+@attribute [Authorize]
+
+@using Microsoft.AspNetCore.Authorization
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+@using HRApiLibrary.Models._00_Main
+@using HRMvc.StartupConfig
+@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction
+@inject UserClaimsContextService ClaimsContext
+
+<div>
+    @if (uc != null)
+    {
+        <_247RecallEmployee @rendermode="InteractiveServer" UserClaims="uc" />
+    }
+</div>
+
+@code {
+    [CascadingParameter] public HttpContext? HttpContext { get; set; }
+
+    UserClaimsModel? uc;
+
+    protected override void OnInitialized()
+    {
+        if (HttpContext != null) uc = ClaimsContext.Build(HttpContext.User);
+    }
+}

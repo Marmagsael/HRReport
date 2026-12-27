@@ -1,0 +1,153 @@
+﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+<div class="msds-modal overflow-hidden ">
+    <div class="msds-modal-content" style="max-width: 980px;">
+        <div class="modal-content  bg-opacity-75">
+            <div class="modal-header  bg-opacity-75">
+                <h1 class="modal-title fs-5">Status Settings</h1>
+                <button type="button" class="btn-close" @onclick=ShowHideStatusSettings data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+                <RadzenDataGrid Data="@V.InvRempStatusListGrid"
+                TItem="RempstatModel"
+                @ref="V.InvRempStatusGrid"
+                EditMode="DataGridEditMode.Single"
+                AllowSorting="true"
+                AllowPaging="true"
+                PageSize="10"
+                PageSizeOptions="@(new int[]{5, 10, 20, 30})"
+                ColumnWidth="100%">
+                    <Columns>
+                        @* Checkbox *@
+                        <RadzenDataGridColumn Width="15px" Sortable="false" Filterable="false">
+                            <HeaderTemplate>
+                                <RadzenCheckBox TriState="false"
+                                TValue="bool?"
+                                InputAttributes="@(new Dictionary<string, object> { { "aria-label", "Select all items" } })"
+                                Value="checkAll"
+                                Change="@(args => ToggleAllItems(args))" />
+                            </HeaderTemplate>
+                            <Template Context="data">
+                                <RadzenCheckBox TriState="false"
+                                TValue="bool"
+                                Value="@(data.IsSelected == 1)"
+                                Change="@(args => ToggleSingleItem(data, args))"
+                                InputAttributes="@(new Dictionary<string, object> { { "aria-label", "Select item" } })" />
+                            </Template>
+
+                        </RadzenDataGridColumn>
+
+                        @* Employee Number *@
+                        <RadzenDataGridColumn Property="@nameof(RempstatModel.Name)"
+                        Title="Status"
+                        Frozen="true"
+                        Width="160px" />
+                    </Columns>
+                </RadzenDataGrid>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+
+
+@inject IRempstatDataAccess _rempstat;
+
+@code {
+
+    [Parameter]
+    public V244? V { get; set; } = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+    private bool? checkAll = false;
+
+
+    protected override void OnParametersSet()
+    {
+        if (V!.InvRempStatusListGrid == null || V?.InvRempStatusListGrid?.Count == 0) return;
+
+        int count = 0;
+        foreach (var item in V.InvRempStatusListGrid)
+        {
+            if (item != null && item.isforinvestigation == 1)
+            {
+                item.IsSelected = 1;
+            }
+            else if (item != null)
+            {
+                count++;
+            }
+        }
+
+
+        checkAll = count == 0 ? true : false;
+    }
+
+    private async Task ToggleAllItems(bool? isChecked)
+    {
+        if (V?.InvRempStatusListGrid == null) return;
+
+        foreach (var item in V.InvRempStatusListGrid)
+        {
+            if (item != null)
+            {
+                item.IsSelected = isChecked == true ? 1 : 0;
+                item!.isforinvestigation = isChecked == true ? 1 : 0;
+            }
+
+        }
+
+        int chk = isChecked == true ? 1 : 0;
+
+        List<int> ids = V.InvRempStatusListGrid.Select(i => i!.Id ?? 0).ToList();
+        await UpdateStatus(ids, chk);
+
+        checkAll = isChecked;
+    }
+
+    private async Task ToggleSingleItem(RempstatModel data, bool isChecked)
+    {
+
+        data.IsSelected = isChecked ? 1 : 0;
+        data.isforinvestigation = isChecked ? 1 : 0;
+        List<int> ids = new List<int>() { data.Id ?? 0 };
+        await UpdateStatus(ids, data.IsSelected ?? 0);
+
+
+
+    }
+
+    private async Task ShowHideStatusSettings()
+    {
+        V!.ShowStatusSettingModalForInvestigate = false;
+        await ChildAction.InvokeAsync();
+        StateHasChanged();
+    }
+
+    private async Task UpdateStatus(List<int> ids, int val)
+    {
+
+        string fieldName = "isforinvestigation";
+        int fieldVal = val;
+
+        var res = await _rempstat._03(ids, fieldName, fieldVal, V!.pisdb!, V.conn!);
+        V!.InvRempStatusList = res.ToList()!;
+
+        V.Action = "OnStatusListChange";
+
+        await ChildAction.InvokeAsync();
+        StateHasChanged();
+    }
+
+}

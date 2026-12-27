@@ -1,0 +1,453 @@
+﻿@using HRApiLibrary.DataAccess._90_Utils
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+
+
+@inject NotificationService _NotificationService;
+@inject DialogService _DialogService;
+
+
+<RadzenDialog />
+<RadzenNotification />
+
+@if (V.TranInvestigateAppr == null) return;
+
+<div>
+    <_244_00_03_DeviationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+    <div class="pb-2">
+        <div class="d-block d-lg-flex align-items-stretch">
+
+            @*------ Allegations -----*@
+            <_244_00_04_AllegationDetails V="@V" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+            @*------ Investigate -----*@
+            <div class="col-12 col-lg-6 background-div p-2 ps-lg-1 ">
+                <div class="bordered mt-1 br-5 h-100">
+                    <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
+                        <h6> Action Taken</h6>
+                    </div>
+
+                    @if (V.InvShowErrorMessage)
+                    {
+                        <div class="px-2">
+                            <RadzenAlert AlertStyle="AlertStyle.Danger" ShowIcon="false" Variant="Variant.Flat" Shade="Shade.Lighter">
+                                Please enter values for the required fields below.
+                            </RadzenAlert>
+                        </div>
+                    }
+
+                    <div class="w-100 p-2  bg-opacity-10 border-bottom d-flex gap-2">
+                        @if (V.EditInvestigate)
+                        {
+                            <RadzenButton Text="Update" class="btn-gray" Click=UpdatePostedRecord Disabled="V.InvUpdateDisabled" />
+
+                        }
+                        else
+                        {
+                            <RadzenButton Text="Save" class="btn-gray" Click=SaveInvestigate Disabled="V.InvSaveDisabled" />
+                            <RadzenButton Text="Post" class="btn-gray" Click=PostInvestigate Disabled="V.InvPostDisabled" />
+                        }
+
+
+                    </div>
+
+                    <div class="p-2">
+                     
+                        <RadzenFieldset Text="Transaction">
+                            @*--- TRN Number *@
+                            <div class="d-flex gap-2 py-1 ">
+                                <div class="@lwidth p-2">TRN Number </div>
+                                <div class="w-100">
+                                    <RadzenTextBox @bind-Value="@V.TranInvestigateAppr.TranNumber" Name="TranNumber" class="w-200p" Disabled />
+                                </div>
+                            </div>
+
+                            @*--- TRN Date *@
+                            <div class="d-flex gap-2 py-1 pb-2 border-bottom">
+                                <div class="@lwidth p-2">TRN Date <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <RadzenDatePicker @bind-Value="@V.TranInvestigateAppr.PrepDate" DateFormat="MM / dd / yyyy " Min=@V.Trandeviation?.PrepDate?.Date  Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=@V.InvSaveDisabled />
+                                </div>
+                            </div>
+
+                            @*--- Date Reported  *@
+                            <div class="d-flex gap-2 pt-2">
+                                <div class="@lwidth p-2"> Date Reported <span class="text-danger">*</span></div>
+                                <div class="w-100">
+                                    <RadzenDatePicker @bind-Value="@V.Trandeviation.DateReported" DateFormat="MM / dd / yyyy " Min=@V.Trandeviation?.PrepDate?.Date  Max=DateTime.Now Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=@V.InvSaveDisabled />
+                                </div>
+                            </div>
+                        </RadzenFieldset>
+
+                        <RadzenFieldset Text="Details" class="fw-bold">
+                            <div class="fw-normal">
+                                <div class="w-100  py-1 ">
+
+                                    <div class=" bordered py-1 bg-secondary bg-opacity-10 br-5">
+                                        @*--- Disciplinary Mode *@
+                                        <div class="d-flex gap-2 py-1 ">
+                                            <div class="@lwidth p-2">Movement  </div>
+                                            <div class="w-100 ">
+                                                <RadzenTextBox Value="For Investigation " Style="width: 100%; max-width: 200px;" Disabled=true />
+                                            </div>
+                                        </div>
+                                   </div>
+
+                                    @*--- Start Date *@
+                                    <div class="d-flex gap-2 py-1">
+                                        <div class="@lwidth p-2">Start Date <span class="text-danger">*</span></div>
+                                        <div class="w-100">
+                                            <RadzenDatePicker @bind-Value="@V.TranInvestigateAppr.StartDate" 
+                                            DateFormat="MM / dd / yyyy " Min=@V.Trandeviation?.PrepDate?.Date 
+                                            Name="prepDate" Style="width: 100%; max-width: 200px;" Disabled=@V.InvSaveDisabled
+                                            Change="OnStartDateChange" />
+                                        </div>
+                                    </div>
+
+
+                                    @*--- End Date *@
+                                    <div class="d-flex gap-2 py-1">
+                                        <div class="@lwidth p-2"> End Date <span class="text-danger"></span></div>
+                                        <div class="w-100">
+                                            <RadzenDatePicker @bind-Value="@V.TranInvestigateAppr.EndDate" 
+                                            DateFormat="MM / dd / yyyy " 
+                                            Min=@V.TranInvestigateAppr.StartDate?.Date Name="prepDate" Style="width: 100%; max-width: 200px;" 
+                                            Disabled=@(V.Trandeviation?.Id == 0 && !V.TranInvestigateAppr.StartDate.HasValue) />
+                                        </div>
+                                    </div>
+
+                                    @* --- Remarks --- *@
+                                    <div class="d-flex gap-2 py-1">
+                                        <div class="@lwidth p-2">Remarks  <span class="text-danger"></span></div>
+                                        <div class="w-100">
+                                            <RadzenTextArea @bind-Value="@V.TranInvestigateAppr.Remarks" Rows="3" class="w-100" MaxLength="180" Disabled=@(V.Trandeviation?.Id == 0) />
+                                        </div>
+                                    </div>
+                                  
+                                </div>
+                            </div>
+                        </RadzenFieldset>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+@inject IParaDataAccess _para;
+@inject ITraninvestigateapprovalDataAccess _traninvappr
+@inject ITraninvestigateapprovalhistoryDataAccess _traninvapprhist
+@inject ITraninvestigateDataAccess _traninv
+@inject IDeprecDataAccess _deprec
+@inject IEmptranmovementDataAccess _emptrnmov
+
+
+@code {
+
+    string col1Width = "w-150p";
+    string lwidth = "w-200p";
+
+    private string notifMessage = string.Empty;
+    private string status = string.Empty;
+
+    [Parameter]
+    public V244? V { get; set; } = new();
+
+    [Parameter]
+    public UserClaimsModel? UserClaims { get; set; } = new();
+
+    [Parameter]
+    public EventCallback ChildAction { get; set; }
+
+    private async Task SaveInvestigate()
+    {
+        if (!IsObjectReady() || !AreFieldsValid()) return;
+        status = "Failed!";
+
+        if ((V.TranInvestigateAppr!.Id ?? 0) == 0) await InsertInvestigate();
+        else await UpdateInvestigate();
+
+
+        V.Action = "OnDateReportedChanged";
+        await ChildAction.InvokeAsync();
+
+        NotifyUpdate(status, notifMessage);
+
+
+    }
+
+    private async Task InsertInvestigate()
+    {
+        if (!IsObjectReady()) return;
+
+        //1. Generate TRN NO.
+        var mode = "INV";
+        var trnNo = await MsdsDataAccess.GenerateTrnNumber(mode, _para, V.pisdb!, V.conn!);
+        int userId = 0;
+        if (UserClaims != null) userId = UserClaims.UserId ?? -1;
+
+        V.TranInvestigateAppr!.IdEmpmas = V.Trandeviation!.IdEmpmas;
+        V.TranInvestigateAppr.TranNumber = trnNo;
+        V.TranInvestigateAppr.Mode = mode;
+        V.TranInvestigateAppr.Prep_ById = userId;
+
+        //2. Insert record into Traninvestigate Approval
+        var insertRes = await _traninvappr._01(V!.TranInvestigateAppr!, V.pisdb!, V.conn!);
+        if (insertRes == null)
+        {
+
+            notifMessage = "Failed to saved record.";
+            return;
+        }
+
+        V.TranInvestigateAppr!.Id = insertRes.Id;
+
+        //3. If Status changed, update deprec and emptranmovement
+        await UpdateDeprecAndMovement("Save");
+
+        status = "Success!";
+        notifMessage = "The record has been saved successfully.";
+        V.InvPostDisabled = false;
+    }
+
+
+    private async Task UpdateInvestigate()
+    {
+        if (!IsObjectReady()) return;
+        var updateRes = await _traninvappr._03(V.TranInvestigateAppr!.Id, V.TranInvestigateAppr, V.pisdb!, V.conn!);
+        if (updateRes == null)
+        {
+
+            notifMessage = "Failed to update record.";
+            return;
+        }
+
+        //2. If Status changed, update deprec and emptranmovement
+        await UpdateDeprecAndMovement("Save");
+
+        status = "Success!";
+        notifMessage = "The record has been updated successfully.";
+
+    }
+
+    private async Task PostInvestigate()
+    {
+        if (!IsObjectReady() || !AreFieldsValid()) return;
+        status = "Failed!";
+
+        //2. Insert record in Traninvestigate Table
+        var traninv = ConvertToTranInv(V!.TranInvestigateAppr);
+        var insertRes = await _traninv._01(traninv, V.pisdb!, V.conn!);
+        if (insertRes == null)
+        {
+            notifMessage = "Failed to post record.";
+            return;
+        }
+        V.TranInvestigateAppr.Id = insertRes.Id;
+        //2. Delete corersponding record from Traninvestigate Appr Table
+        var deleteRes = await _traninvappr._04(V.TranInvestigateAppr!.Id, V.pisdb!, V.conn!);
+        if (deleteRes != null)
+        {
+            notifMessage = "Failed to post record.";
+            return;
+        }
+
+        int userId = 0;
+        if (UserClaims != null) userId = UserClaims.UserId ?? -1;
+
+        //3. Log History
+        var history = new TraninvestigateapprovalhistoryModel()
+        {
+            TranNumber = V.TranInvestigateAppr.TranNumber,
+            Date = DateTime.Now,
+            UserId = userId,
+            Status = "Posted",
+            ApproverId = 0,
+            ApproverRemarks = string.Empty,
+        };
+
+        var insertHisRes = await _traninvapprhist._01(history, V.pisdb!, V.conn!);
+        if (insertHisRes == null)
+        {
+            notifMessage = "Failed to post record.";
+            return;
+        }
+        ;
+
+        // Update Deprec and Emptranmovement
+        await UpdateDeprecAndMovement("Post");
+
+
+        V.Action = "OnDateReportedChanged";
+        await ChildAction.InvokeAsync();
+
+        status = "Success!";
+        notifMessage = "The record has been posted successfully.";
+        NotifyUpdate(status, notifMessage);
+
+        V.InvSaveDisabled = true;
+        V.InvPostDisabled = true;
+
+        if (V.DeviationLineUp != null)
+        {
+            V.DeviationLineUp.Remove(V.DeviatedEmployee);
+            if (V.DeviationLineUpGrid != null)
+            {
+                await V.DeviationLineUpGrid.Reload();
+                StateHasChanged();
+            }
+        }
+
+        V.DeviatedEmployee.IdInvestigate = insertRes.Id;
+        V.InvestigationLineUp.Add(V.DeviatedEmployee);
+        if (V.InvestigationLineUpGrid != null)
+        {
+            await V.InvestigationLineUpGrid.Reload();
+            StateHasChanged();
+        }
+
+    }
+
+    private async Task UpdatePostedRecord()
+    {
+        if (!IsObjectReady()) return;
+        
+        var tranved = ConvertToTranInv(V.TranInvestigateAppr!);
+        var updateRes = await _traninv._03(V.TranInvestigateAppr!.Id, tranved, V.pisdb!, V.conn!);
+        if (updateRes == null)
+        {
+            notifMessage = "Failed to update record.";
+            return;
+        }
+
+        status = "Success!";
+        notifMessage = "The record has been updated successfully.";
+        NotifyUpdate(status, notifMessage);
+    }
+    private async Task UpdateDeprecAndMovement(string actionType)
+    {
+        if (!IsObjectReady()) return;
+
+        var deprec = await _deprec._02(V.Trandeviation!.IdEmpmas, V.pisdb!, V.conn!);
+        if (deprec == null) return;
+
+
+        var newStatusId = V.TranInvestigateAppr?.EmpStatusId;
+        if (actionType == "Save" && (newStatusId == null || newStatusId == deprec.Empstatusid)) return;
+
+
+        int userId = UserClaims!.UserId ?? -1;
+        string remarks = actionType == "Save" ? "Investigation : Changed Status" : "Investigation : Posted";
+
+        // Update deprec
+        if (actionType == "Post")
+        {
+            deprec.IsOnInvestigation    = 1;
+            deprec.IdInvestigate        = V.TranInvestigateAppr!.Id;
+        }
+
+        await _deprec._03(deprec, V.pisdb!, V.conn!);
+
+        // Insert movement record
+        var emptranmov = new EmptranmovementModel
+        {
+            EmpmasId    = V.TranInvestigateAppr.IdEmpmas,
+            MovDate     = V.TranInvestigateAppr.PrepDate,
+            MovNumber   = V.TranInvestigateAppr.TranNumber,
+            UserId      = userId,
+            DateRecorded = DateTime.Now,
+            TranStart   = V.TranInvestigateAppr.PrepDate,
+            TranEnd     = DateTime.MinValue,
+            Remarks     = remarks,
+            EmpStatusId = newStatusId ?? deprec.Empstatusid
+        };
+
+        var emptrnmovInsertRes = await _emptrnmov._01(emptranmov, V.pisdb!, V.conn!);
+        if (emptrnmovInsertRes != null && newStatusId != null)
+        {
+            V.Empmas.EmpStatId = newStatusId;
+        }
+    }
+
+    private void OnStartDateChange()
+    {
+        if(V == null && V.TranInvestigateAppr == null ) return;
+
+        if (V.TranInvestigateAppr?.StartDate > V.TranInvestigateAppr?.EndDate)
+        {
+            V.TranInvestigateAppr.EndDate = V.TranInvestigateAppr.StartDate;
+        }
+    }
+
+    TraninvestigateModel ConvertToTranInv(TraninvestigateapprovalModel rec)
+    {
+        return new TraninvestigateModel()
+        {
+            Id          = rec.Id,
+            IdEmpmas    = rec.IdEmpmas,
+            TranNumber = rec.TranNumber,
+            PrepDate    = rec.PrepDate,
+            Prep_ById   = rec.Prep_ById,
+            Mode        = rec.Mode,
+            EmpStatusId = rec.EmpStatusId,
+            IdApprover  = rec.IdApprover,
+            MarkApprove = rec.MarkApprove,
+            Remarks     = rec.Remarks,
+            StartDate   = rec.StartDate,
+            EndDate     = rec.EndDate
+        };
+    }
+
+
+    private bool IsObjectReady()
+    {
+        return V != null && V.TranInvestigateAppr != null;
+    }
+
+    private bool AreFieldsValid()
+    {
+        if (!IsObjectReady()) return ShowValidationError();
+
+        var tx = V!.TranInvestigateAppr;
+        var tv = V!.Trandeviation;
+
+        if (tx!.PrepDate == DateTime.MinValue) return ShowValidationError();
+        if (tv?.DateReported == null || tv.DateReported == DateTime.MinValue) return ShowValidationError();
+        if (tx!.StartDate == DateTime.MinValue) return ShowValidationError();
+
+
+        V!.InvShowErrorMessage = false;
+        return true;
+    }
+
+    private bool ShowValidationError()
+    {
+        V!.InvShowErrorMessage = true;
+        return false;
+    }
+
+
+
+    void NotifyUpdate(string summary = "Update Status", string details = "Complete")
+    {
+        NotificationMessage msg = new();
+
+        msg.Severity = status == "Success!" ? NotificationSeverity.Success : NotificationSeverity.Error;
+        msg.Summary = @summary;
+        msg.Detail = @details;
+        msg.Duration = 4000;
+
+        _NotificationService.Notify(msg);
+        StateHasChanged();
+    }
+
+    void Reset()
+    {
+        V.InvUpdateDisabled = false;
+    }
+}

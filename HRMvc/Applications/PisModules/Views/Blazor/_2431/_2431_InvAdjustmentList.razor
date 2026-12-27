@@ -1,0 +1,170 @@
+@using HRApiLibrary.DataAccess._10_Pis
+@using HRApiLibrary.Models._10_Pis
+
+@inject IInvadjustmentDataAccess _da
+@inject IInvlookupDataAccess _lk
+
+<TelerikGrid TItem="InvadjustmenthdrModel"
+             Data="@V.Hdrs"
+             SelectionMode="@GridSelectionMode.Single"
+             Navigable="true"
+             OnRowDoubleClick="@OnRowDoubleClick"
+             Pageable="true"
+             @bind-PageSize="@PageSize"
+             Sortable="true"
+             FilterMode="@GridFilterMode.FilterMenu"
+             Height="calc(100vh - 90px)">
+
+    <GridSettings>
+        <GridPagerSettings PageSizes="@PageSizes" />
+    </GridSettings>
+
+    <GridToolBarTemplate>
+        <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue" type="button" @onclick="NewEntry">
+            New Adjustment
+        </button>
+    </GridToolBarTemplate>
+
+    <GridColumns>
+        <GridColumn Field="@nameof(InvadjustmenthdrModel.TransNo)" Title="Trans No" Width="110px" TextAlign="@ColumnTextAlign.Right" />
+        <GridColumn Field="@nameof(InvadjustmenthdrModel.DocDate)" Title="Doc Date" Width="120px" DisplayFormat="{0:MM/dd/yyyy}" />
+        <GridColumn Field="@nameof(InvadjustmenthdrModel.Reason)" Title="Reason" Width="130px" />
+        <GridColumn Field="@nameof(InvadjustmenthdrModel.CreatedByName)" Title="Prepared By" Width="150px" />
+        <GridColumn Field="@nameof(InvadjustmenthdrModel.NetQty)" Title="Net Qty" Width="100px" TextAlign="@ColumnTextAlign.Right" DisplayFormat="{0:+#,##0.##;-#,##0.##;0}" />
+        <GridColumn Field="@nameof(InvadjustmenthdrModel.ApproverName)" Title="Approver" Width="150px" />
+        <GridColumn Field="@nameof(InvadjustmenthdrModel.Status)" Title="Status" Width="100px" />
+
+        <GridCommandColumn Title="Action" Width="360px" HeaderClass="text-center">
+            <Template Context="item">
+                @{ var rec = (InvadjustmenthdrModel)item; }
+                <div class="d-flex justify-content-center gap-2">
+                    @if (Is(rec, "New") || Is(rec, "Rejected"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => SubmitEntry(rec))">Submit</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">Edit</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => CancelEntry(rec))">Cancel</button>
+                        @if (Is(rec, "New"))
+                        {
+                            <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => DeleteEntry(rec))">Delete</button>
+                        }
+                    }
+                    else if (Is(rec, "For Approval"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => CancelEntry(rec))">Cancel</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                    else if (Is(rec, "Approved"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-blue" @onclick="(() => PostEntry(rec))">Post</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => CancelEntry(rec))">Cancel</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                    else if (Is(rec, "Posted"))
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => VoidEntry(rec))">Void</button>
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                    else
+                    {
+                        <button type="button" class="card p-2 text-center h-35p mb-btn mb-btn-gray" @onclick="(() => EditEntry(rec))">View</button>
+                    }
+                </div>
+            </Template>
+        </GridCommandColumn>
+    </GridColumns>
+
+    <NoDataTemplate>
+        <div class="text-center text-secondary p-4">No records found.</div>
+    </NoDataTemplate>
+
+</TelerikGrid>
+
+@code {
+    [CascadingParameter] public UserClaimsModel Uc { get; set; } = new();
+    [CascadingParameter] public HRMvc.Applications.PisModules.Vars.V2431Model V { get; set; } = new();
+    [CascadingParameter] public DialogFactory? Dialogs { get; set; }
+    [CascadingParameter] public TelerikNotification? NotificationRef { get; set; }
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    private int PageSize { get; set; } = 25;
+    private List<int?> PageSizes = new() { 25, 50, 75, 100, null };
+
+    private static bool Is(InvadjustmenthdrModel r, string st) => string.Equals(r.Status?.Trim(), st, StringComparison.OrdinalIgnoreCase);
+
+    private async Task SubmitEntry(InvadjustmenthdrModel item)
+        => await Run(() => _da._05Submit(item.Id, V.Pisdb, V.PisSchema, V.Conn), "Unable to submit adjustment.");
+
+    private async Task PostEntry(InvadjustmenthdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Post adjustment no. {item.TransNo}? Stock will be updated.", "Confirm Post")) return;
+        await Run(() => _da._10Post(item.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to post adjustment.");
+    }
+
+    private async Task VoidEntry(InvadjustmenthdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Void adjustment no. {item.TransNo}? Stock will be reversed.", "Confirm Void")) return;
+        await Run(() => _da._11Void(item.Id, Uc.UserId, V.Pisdb, V.Conn), "Unable to void adjustment.");
+    }
+
+    private async Task CancelEntry(InvadjustmenthdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Cancel adjustment no. {item.TransNo}? This cannot be undone.", "Confirm Cancel")) return;
+        await Run(() => _da._08Cancel(item.Id, V.Pisdb, V.Conn), "Unable to cancel adjustment.");
+    }
+
+    private async Task DeleteEntry(InvadjustmenthdrModel item)
+    {
+        if (Dialogs != null && !await Dialogs.ConfirmAsync($"Are you sure you want to delete adjustment no. {item.TransNo}?", "Confirm Adjustment Deletion")) return;
+        await Run(() => _da._04Delete(item.Id, V.Pisdb, V.Conn), "Unable to delete adjustment.");
+    }
+
+    private async Task Run(Func<Task<(bool Ok, string Msg)>> act, string failMsg)
+    {
+        try
+        {
+            var r = await act();
+            NotificationRef?.Show(r.Msg, r.Ok ? ThemeConstants.Notification.ThemeColor.Success : ThemeConstants.Notification.ThemeColor.Error);
+            if (r.Ok) V.Action = "LoadItems";
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex);
+            NotificationRef?.Show(failMsg, ThemeConstants.Notification.ThemeColor.Error);
+        }
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task NewEntry()
+    {
+        var me = await _lk._02EmployeeByUserId(Uc.UserId, V.Pisdb, V.PisSchema, V.Conn);
+        V.ModalCaption = "New Adjustment";
+        V.IsEdit = false;
+        V.Hdr = new InvadjustmenthdrModel { TransNo = null, DocDate = DateTime.Today, Reason = InvAdjustmentReasons.PhysicalCount, CountType = InvAdjustmentReasons.NonBlind, Remarks = "", Status = "New", CreatedBy = Uc.UserId, CreatedByName = me?.Name ?? Uc.UserName };
+        V.Lines = new();
+        V.DateErrorMsg = V.ApproverErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+
+    private async Task OnRowDoubleClick(GridRowClickEventArgs args)
+    {
+        if (args.Item is InvadjustmenthdrModel rec) await EditEntry(rec);
+    }
+
+    private async Task EditEntry(InvadjustmenthdrModel item)
+    {
+        V.ModalCaption = "Edit Adjustment";
+        V.IsEdit = true;
+        V.Hdr = new InvadjustmenthdrModel
+        {
+            Id = item.Id, TransNo = item.TransNo, DocDate = item.DocDate, Reason = item.Reason?.Trim(), CountType = item.CountType?.Trim(), Remarks = item.Remarks?.Trim(),
+            Status = item.Status?.Trim(), ApproverId = item.ApproverId is > 0 ? item.ApproverId : null, ApproverName = item.ApproverName,
+            CreatedBy = item.CreatedBy, CreatedByName = item.CreatedByName, LogDate = item.LogDate, PostedDate = item.PostedDate,
+            ApprovedBy = item.ApprovedBy, ApprovedDate = item.ApprovedDate, ApprovedByName = item.ApprovedByName, RejectReason = item.RejectReason?.Trim()
+        };
+        V.Lines = await _da._02Lines(item.Id, V.Pisdb, V.Conn);
+        V.DateErrorMsg = V.ApproverErrorMsg = V.LineErrorMsg = string.Empty;
+        V.ShowEntryModal = true;
+        await ChildAction.InvokeAsync();
+    }
+}

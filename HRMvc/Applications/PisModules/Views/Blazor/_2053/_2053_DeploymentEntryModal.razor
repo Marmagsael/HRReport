@@ -1,6 +1,7 @@
 @using HRApiLibrary.DataAccess._10_Pis.OPis;
 @inject Microsoft.Extensions.Configuration.IConfiguration _cfgT;
 @inject IOClientDataAccess _client;
+@inject HRApiLibrary.DataAccess._10_Pis.Interface.IRdeploymentDataAccess _rdeployment;
 
 
 <div style="max-height:60vh">
@@ -480,6 +481,8 @@
                 return;
             }
 
+            await _rdeployment._01Sync(res.ClNumber, res.ClName, Uc.SchemaUserPis, Uc.Conn);
+
             V.ShowEntryModal = false;
             V.Action = "RefreshDeploymentGrid";
             NotificationRef.Show("Deployment inserted successfully.", ThemeConstants.Notification.ThemeColor.Success);
@@ -511,6 +514,8 @@
                 NotificationRef.Show("Unable to update deployment.", ThemeConstants.Notification.ThemeColor.Error);
                 return;
             }
+
+            await _rdeployment._01Sync(res.ClNumber, res.ClName, Uc.SchemaUserPis, Uc.Conn);
 
             V.Action = "CloseEntryModalAndRefreshGrid";
             NotificationRef.Show("Deployment updated successfully.", ThemeConstants.Notification.ThemeColor.Success);

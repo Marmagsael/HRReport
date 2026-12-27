@@ -927,6 +927,7 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         // -- Deviation Penalty (2309) was once saved as the literal header row (Type, DispText ...) --
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Type = 'Dtl-Report', IdParent = 2301, Indent = 1, Icon = 'report_problem', DispText = 'Deviation Penalty', Action = '14/2309', Odr = 2310, CoTypeCode = 'SEC' WHERE Id = 2309 AND Type = 'Type'", new { }, connName);
         await _sql.ExecuteCmd("UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2303, 2304, 2305, 2307, 2308, 2309, 2392, 2393, 2202, 2204, 2205, 2206, 2207, 2208, 2209, 2210, 2211, 2212, 2214, 2215, 2216, 2217) AND CoTypeCode = 'ALL'", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET CoTypeCode = 'SEC' WHERE Id IN (2201, 2203, 2213) AND CoTypeCode = 'ALL'", new { }, connName);
     }
 
     // -- Menu.Icon: Material icon names (Google font) become Font Awesome classes, so icons do not need the internet --
@@ -953,14 +954,43 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         if (tbl.FirstOrDefault() == 0) return;
 
         await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
-                            (2407, 'Dtl-Report', 2401, 1, 'category',     'Equipment Category',  '14/2407', 2390),
-                            (2408, 'Dtl-Report', 2401, 1, 'label',        'Equipment Type',      '14/2408', 2391),
-                            (2409, 'Dtl-Report', 2401, 1, 'style',        'Equipment Usage',     '14/2409', 2392),
-                            (2410, 'Dtl-Report', 2401, 1, 'factory',      'Equipment Make',      '14/2410', 2393),
-                            (2420, 'Dtl-Report', 2401, 1, 'devices',      'Equipment Model',     '14/2420', 2394),
-                            (2421, 'Dtl-Report', 2401, 1, 'build_circle', 'Equipment Tags', '14/2421', 2395),
+                            (2407, 'Dtl-Report', 2401, 1, 'category',     'Category',  '14/2407', 2390),
+                            (2408, 'Dtl-Report', 2401, 1, 'label',        'Type',      '14/2408', 2391),
+                            (2409, 'Dtl-Report', 2401, 1, 'style',        'Usage',     '14/2409', 2392),
+                            (2410, 'Dtl-Report', 2401, 1, 'factory',      'Make',      '14/2410', 2393),
+                            (2420, 'Dtl-Report', 2401, 1, 'devices',      'Model',     '14/2420', 2394),
+                            (2421, 'Dtl-Report', 2401, 1, 'build_circle', 'Tags', '14/2421', 2395),
                             (2422, 'Dtl-Report', 2401, 1, 'straighten',   'Unit of Measurement', '14/2422', 2396),
                             (2423, 'Separator',  2401, 1, NULL,           '-',                   NULL,      2397);", new { }, connName);
+
+        await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (2424, 'Dtl-Report', 2401, 1, 'fa-solid fa-truck-field', 'Supplier', '14/2424', 2397);", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Odr = 2398 WHERE Id = 2423 AND IdParent = 2401", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET DispText = CASE Id WHEN 2407 THEN 'Category' WHEN 2408 THEN 'Type' WHEN 2410 THEN 'Make' WHEN 2420 THEN 'Model' END WHERE Id IN (2407, 2408, 2410, 2420) AND DispText LIKE 'Equipment %'", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET IdParent = 2401, Indent = 1, DispText = 'Items', Icon = 'fa-solid fa-boxes-stacked', Odr = 2389 WHERE Id = 2402 AND IdParent <> 2401", new { }, connName);
+        await _sql.ExecuteCmd(@"INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES
+                            (2425, 'Dtl-Report', 2401, 1, 'fa-solid fa-boxes-packing', 'Receiving', '14/2425', 2399),
+                            (2428, 'Dtl-Report', 2401, 1, 'fa-solid fa-clipboard-list', 'Request', '14/2428', 2400),
+                            (2426, 'Dtl-Report', 2401, 1, 'fa-solid fa-dolly', 'Issuance', '14/2426', 2401),
+                            (2427, 'Dtl-Report', 2401, 1, 'fa-solid fa-user-check', 'Approvers', '14/2427', 2403),
+                            (2429, 'Dtl-Report', 2401, 1, 'fa-solid fa-user-shield', 'Accountability', '14/2429', 2402);", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET Odr = 2403 WHERE Id = 2427 AND Odr = 2402", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2430, 'SHdr-Report', 2000, 1, 'fa-solid fa-right-left', 'Inventory Transaction', NULL, 2430)", new { }, connName);
+        await _sql.ExecuteCmd("UPDATE MainPis.Menu SET IdParent = 2430 WHERE Id IN (2425, 2426, 2428, 2429) AND IdParent = 2401", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2431, 'Dtl-Report', 2430, 1, 'fa-solid fa-scale-balanced', 'Adjustment', '14/2431', 2404)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2440, 'SHdr-Report', 2000, 1, 'fa-solid fa-chart-column', 'Inventory Report', NULL, 2440)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2441, 'Dtl-Report', 2440, 1, 'fa-solid fa-arrow-right-arrow-left', 'Inventory Movement', '14/2441', 2441)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2442, 'Dtl-Report', 2440, 1, 'fa-solid fa-address-card', 'Stock Card', '14/2442', 2442)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2443, 'Dtl-Report', 2440, 1, 'fa-solid fa-boxes-stacked', 'Stock On Hand', '14/2443', 2443)", new { }, connName);
+        await _sql.ExecuteCmd("INSERT IGNORE INTO MainPis.Menu (Id, Type, IdParent, Indent, Icon, DispText, Action, Odr) VALUES (2444, 'Dtl-Report', 2440, 1, 'fa-solid fa-user-shield', 'Accountability Report', '14/2444', 2444)", new { }, connName);
+
+        // -- Old Equipment Entry / Summary / Quick Deployment / Memorandum Receipt pages were removed --
+        await _sql.ExecuteCmd("DELETE FROM MainPis.Menu WHERE IdParent = 2401 AND Id IN (2403, 2404, 2405, 2406)", new { }, connName);
+
+        // -- Rows made before the Kind / Condition / Status pages became Usage / Tags / Unit of Measurement --
+        await _sql.ExecuteCmd(@"UPDATE MainPis.Menu SET DispText = 'Usage',   Icon = 'fa-solid fa-palette'  WHERE Id = 2409 AND DispText <> 'Usage';
+                                UPDATE MainPis.Menu SET DispText = 'Tags',    Icon = 'fa-solid fa-hashtag'  WHERE Id = 2421 AND DispText <> 'Tags';
+                                UPDATE MainPis.Menu SET DispText = 'Unit of Measurement', Icon = 'fa-solid fa-ruler'  WHERE Id = 2422 AND DispText <> 'Unit of Measurement';", new { }, connName);
     }
 
     // -- System Application (15/502) in the left menu; main.Menu itself is not made here --

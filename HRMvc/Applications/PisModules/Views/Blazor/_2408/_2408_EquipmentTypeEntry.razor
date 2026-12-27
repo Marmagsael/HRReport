@@ -3,12 +3,12 @@
 @using HRApiLibrary.Models._10_Pis
 @using HRApiLibrary.Models._10_Pis.OPis
 
-@inject IEquiptypeDataAccess _da
+@inject IInvtypeDataAccess _da
 
 
 <div style="max-height:60vh">
 
-    <EditForm Model="@V.EquipType"
+    <EditForm Model="@V.InvType"
               OnValidSubmit="@SaveRecord"
               class="h-100 d-flex flex-column">
 
@@ -35,7 +35,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.EquipType.Code"
+                    <TelerikTextBox @bind-Value="@V.InvType.Code"
                                     Enabled="@(!V.IsEdit)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
@@ -62,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.EquipType.Name"
+                    <TelerikTextBox @bind-Value="@V.InvType.Name"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -104,8 +104,8 @@
         ResetErrorMessage();
         if (!IsFormValid()) return;
 
-        var code = V.EquipType.Code!.Trim().ToUpper();
-        var name = V.EquipType.Name!.Trim();
+        var code = V.InvType.Code!.Trim().ToUpper();
+        var name = V.InvType.Name!.Trim();
 
         try
         {
@@ -125,17 +125,17 @@
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to validate duplicate equipment type.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to validate duplicate type.", ThemeConstants.Notification.ThemeColor.Error);
             return;
         }
 
-        var rec = new EquiptypeModel { Id = V.EquipType.Id, Code = code, Name = name };
+        var rec = new InvtypeModel { Id = V.InvType.Id, Code = code, Name = name };
 
         if (V.IsEdit) await _03UpdateRecord(rec);
         else          await _01InsertRecord(rec);
     }
 
-    private async Task _01InsertRecord(EquiptypeModel rec)
+    private async Task _01InsertRecord(InvtypeModel rec)
     {
         saving = true;
         try
@@ -143,17 +143,17 @@
             rec = await _da._01(rec, V.Pisdb, V.Conn) ?? rec;
 
             // the form stays open and clears, ready for the next record
-            V.EquipTypes.Insert(0, rec);
-            V.EquipTypes = V.EquipTypes.ToList();
-            V.EquipType = new EquiptypeModel();
+            V.InvTypes.Insert(0, rec);
+            V.InvTypes = V.InvTypes.ToList();
+            V.InvType = new InvtypeModel();
 
-            NotificationRef?.Show("Equipment type saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Type saved successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to save equipment type.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to save type.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -161,7 +161,7 @@
         }
     }
 
-    private async Task _03UpdateRecord(EquiptypeModel rec)
+    private async Task _03UpdateRecord(InvtypeModel rec)
     {
         saving = true;
         try
@@ -169,13 +169,13 @@
             await _da._03(rec.Id, rec, V.Pisdb, V.Conn);
 
             V.Action = "LoadItems";
-            NotificationRef?.Show("Equipment type updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef?.Show("Type updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to update equipment type.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to update type.", ThemeConstants.Notification.ThemeColor.Error);
         }
         finally
         {
@@ -185,8 +185,8 @@
 
     private bool IsFormValid()
     {
-        if (string.IsNullOrWhiteSpace(V.EquipType.Code)) V.CodeErrorMsg        = "Code is required.";
-        if (string.IsNullOrWhiteSpace(V.EquipType.Name)) V.DescriptionErrorMsg = "Description is required.";
+        if (string.IsNullOrWhiteSpace(V.InvType.Code)) V.CodeErrorMsg        = "Code is required.";
+        if (string.IsNullOrWhiteSpace(V.InvType.Name)) V.DescriptionErrorMsg = "Description is required.";
 
         return string.IsNullOrWhiteSpace(V.CodeErrorMsg) && string.IsNullOrWhiteSpace(V.DescriptionErrorMsg);
     }

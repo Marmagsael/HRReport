@@ -17,7 +17,7 @@ public class EmptranmovementDataAccess : IEmptranmovementDataAccess
 
     public async Task<EmptranmovementModel?> _01(EmptranmovementModel emptranmovement, string? schema, string? conn)
     {
-        string? sql = $@"Insert into {schema}.Emptranmovement (id, EmpmasId, MovDate, MovNumber, UserId, DateRecorded, TranStart, TranEnd, Remarks, EmpStatusId) values (@id, @EmpmasId, @MovDate, @MovNumber, @UserId, @DateRecorded,@TranStart, @TranEnd, @Remarks, @EmpStatusId)";
+        string? sql = $@"Insert into {schema}.Emptranmovement (id, EmpmasId, MovDate, MovNumber, EmpNumber, UserId, DateRecorded, TranStart, TranEnd, Remarks, EmpStatusId) values (@id, @EmpmasId, @MovDate, @MovNumber, coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @EmpmasId)), @UserId, @DateRecorded,@TranStart, @TranEnd, @Remarks, @EmpStatusId)";
         await _sql.ExecuteCmd<dynamic>(sql, emptranmovement, conn);
 
         sql = $@"SELECT * FROM {schema}.Emptranmovement WHERE ID = (SELECT @@IDENTITY)";
@@ -30,14 +30,14 @@ public class EmptranmovementDataAccess : IEmptranmovementDataAccess
 
     public async Task<EmptranmovementModel?> _02(int? id, string? schema, string? conn)
     {
-        string? sql = $@"select  id, EmpmasId, MovDate, MovNumber, TranStart, TranEnd, Remarks, EmpStatusId from {schema}.Emptranmovement where Id = @Id";
+        string? sql = $@"select  id, EmpmasId, MovDate, MovNumber, EmpNumber, TranStart, TranEnd, Remarks, EmpStatusId from {schema}.Emptranmovement where Id = @Id";
         var data = await _sql.FetchData<EmptranmovementModel?, dynamic>(sql, new { Id = id }, conn);
         return data?.FirstOrDefault();
     }
 
     public async Task<EmptranmovementModel?> _02ByMovNo(string? movNo, string? schema, string? conn)
     {
-        string? sql = $@"select  id, EmpmasId, MovDate, MovNumber, TranStart, TranEnd, Remarks, EmpStatusId from {schema}.Emptranmovement where MovNumber = @MovNumber";
+        string? sql = $@"select  id, EmpmasId, MovDate, MovNumber, EmpNumber, TranStart, TranEnd, Remarks, EmpStatusId from {schema}.Emptranmovement where MovNumber = @MovNumber";
         var data = await _sql.FetchData<EmptranmovementModel?, dynamic>(sql, new { MovNumber = movNo }, conn);
         return data?.FirstOrDefault();
     }
@@ -54,7 +54,7 @@ public class EmptranmovementDataAccess : IEmptranmovementDataAccess
 
     public async Task<EmptranmovementModel?> _03(int? id, EmptranmovementModel emptranmovement, string? schema, string? conn)
     {
-        string? sql = $@"Update {schema}.Emptranmovement set id = @id, EmpmasId = @EmpmasId, MovDate = @MovDate, MovNumber = @MovNumber, UserId =@UserId, DateRecorded = @DateRecorded, TranStart = @TranStart, TranEnd = @TranEnd, Remarks = @Remarks, EmpStatusId = @EmpStatusId where Id = @Id;";
+        string? sql = $@"Update {schema}.Emptranmovement set id = @id, EmpmasId = @EmpmasId, MovDate = @MovDate, MovNumber = @MovNumber, EmpNumber = coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @EmpmasId)), UserId =@UserId, DateRecorded = @DateRecorded, TranStart = @TranStart, TranEnd = @TranEnd, Remarks = @Remarks, EmpStatusId = @EmpStatusId where Id = @Id;";
         await _sql.ExecuteCmd<dynamic>(sql, emptranmovement, conn);
 
         sql = $@" select  * from {schema}.Emptranmovement x where x.Id = @Id ;";

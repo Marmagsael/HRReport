@@ -1,0 +1,66 @@
+﻿@using HRMvc.Applications._02HR._02Library
+@using HRApiLibrary.Models._10_Pis
+
+
+<div class="msds-modal overflow-hidden">
+    <div class="msds-modal-content" style="max-width: 980px;">
+        <div class="modal-content  bg-opacity-75">
+            <div class="modal-header  bg-opacity-75">
+                <h1 class="modal-title fs-5">Allegation History</h1>
+                <button type="button" class="btn-close" @onclick="ShowHideAllegationHistory" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body">
+
+                @* -------- History --------*@
+
+                <RadzenDataGrid Data="@V.AllegationsHistoryList"
+                TItem="DeviationModel"
+                @ref="V.AllegationGrid"
+                EditMode="DataGridEditMode.Single"
+                AllowSorting=true
+                AllowPaging=true
+                PageSize="10"
+                PageSizeOptions=@(new int[]{5, 10, 20, 30})
+                ColumnWidth="100%">
+                    <Columns>
+
+                        @**** Date Committed *****@
+                        <RadzenDataGridColumn Width="10%" TItem="DeviationModel" Property="Occur_dt" Title="Date" FormatString="{0:yyyy-MM-dd}" />
+
+                        @**** Allegation *****@
+                        <RadzenDataGridColumn Width="30%" TItem="DeviationModel" Property="DevName" Title="Allegation" />
+
+                        @**** Status *****@
+
+                        @**** Action Taken *****@
+                        <RadzenDataGridColumn TItem="DeviationModel" Property="Penalty" Title="Action Taken" Width="30%"/>
+                           
+                    </Columns>
+                </RadzenDataGrid>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@code {
+
+    [Parameter] public V244? V { get; set; } = new();
+    [Parameter] public UserClaimsModel? UserClaims { get; set; } = new();
+    [Parameter] public EventCallback ChildAction { get; set; }
+
+    async void ChildActionCatcher()
+    {
+
+        await ChildAction.InvokeAsync();
+
+    }
+
+    private async Task ShowHideAllegationHistory()
+    {
+        V.ShowAllegationHistoryModal = false;
+        await ChildAction.InvokeAsync();
+        StateHasChanged();
+    }
+}

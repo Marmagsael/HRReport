@@ -53,7 +53,7 @@
         userClaims = ClaimsContext.Build(HttpContext.User);
 
         var parts = new Uri(Nav.Uri).AbsolutePath.Trim('/').Split('/');
-        if (parts.Length == 2 && parts[0] == "14" && int.TryParse(parts[1], out var id))
-            denied = !await Access.CanOpenAsync(HttpContext.User, id);
+        if (parts.Length == 2)
+            denied = !await Access.CanOpenPathAsync(HttpContext.User, parts[0] + "/" + parts[1]);
     }
 }
