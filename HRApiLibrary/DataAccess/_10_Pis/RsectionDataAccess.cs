@@ -46,6 +46,16 @@ public class RsectionDataAccess : IRsectionDataAccess
         return data;
     }
 
+    // -- Duplicate check : sections of the same department that already use the code or the name --
+    public async Task<List<RsectionModel?>?> _02ByCodeorName(int? departmentId, string? code, string? name, string? schema, string? conn)
+    {
+        string? sql = $@"select  * from {schema}.Rsection
+                        where DepartmentId = @DepartmentId
+                          and (trim(upper(SName)) = trim(upper(@Code)) or trim(upper(Name)) = trim(upper(@Name)))";
+        var data = await _sql.FetchData<RsectionModel?, dynamic>(sql, new { DepartmentId = departmentId, Code = code, Name = name }, conn);
+        return data;
+    }
+
     public async Task<RsectionModel?> _03(int? id, RsectionModel rsection, string? schema, string? conn)
     {
         string? sql = $@"Update {schema}.Rsection set 
@@ -59,12 +69,24 @@ public class RsectionDataAccess : IRsectionDataAccess
         return data?.FirstOrDefault();
     }
 
+    // -- Records using this section, same company only : 0 = safe to delete --
+    public async Task<int> _02CheckIfExist(int? id, string? schema, string? opisSchema, string? conn)
+    {
+        string? sql = $@"select (select count(*) from {schema}.DepRec where SecId = @Id)
+                              + (select count(*) from {schema}.EmpmasGrp where SecId = @Id)
+                              + (select count(*) from {schema}.TranDeployment where IdSection = @Id)
+                              + (select count(*) from {schema}.TranDeploymentApproval where IdSection = @Id)
+                              + (select count(*) from {schema}.TranReinstatement where IdSection = @Id)
+                              + (select count(*) from {schema}.TranReinstatementApproval where IdSection = @Id)
+                              + (select count(*) from {opisSchema}.DepRec where SecId = @Id)
+                              + (select count(*) from {opisSchema}.InvRequestHdr where SecId = @Id)
+                              + (select count(*) from {opisSchema}.InvIssuanceHdr where SecId = @Id) as Cnt";
+        var data = await _sql.FetchData<int, dynamic>(sql, new { Id = id }, conn);
+        return data.FirstOrDefault();
+    }
+
     public async Task<RsectionModel?> _04(int? id, string? schema, string? conn)
     {
-        string? chk = $@"select (select count(*) from {schema}.DepRec where SecId = @Id) + (select count(*) from {schema}.EmpmasGrp where SecId = @Id) as Cnt";
-        var used = await _sql.FetchData<int, dynamic>(chk, new { Id = id }, conn);
-        if (used.FirstOrDefault() > 0) throw new InvalidOperationException("This section is already in use and cannot be deleted.");
-
         string? sql = $@"Delete from {schema}.Rsection where Id = @Id;";
         await _sql.ExecuteCmd<dynamic>(sql, new { Id = id }, conn);
 
