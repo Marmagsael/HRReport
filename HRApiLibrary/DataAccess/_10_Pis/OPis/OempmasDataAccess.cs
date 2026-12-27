@@ -193,7 +193,9 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
         string? searchKey = $"{skey}%";
         string? sql = $@"select  e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName,  e.EmpStat_
                         from {schema}.Empmas e 
-                        where (e.EmpLastNm like @SearchKey or e.EmpFirstNm like @SearchKey) and e.empstat_ in @Statuses
+                        where (e.EmpLastNm like @SearchKey or e.EmpFirstNm like @SearchKey
+                               or e.EmpMidNm like @SearchKey or e.EmpNumber like @SearchKey)
+                          and e.empstat_ in @Statuses
                         order by e.EmplastNm, e.EmpFirstNm";
 
         var data = await _sql.FetchLegacy<OEmpmasModel?, dynamic>(sql, new { SearchKey = searchKey , Statuses = statuses }, conn);

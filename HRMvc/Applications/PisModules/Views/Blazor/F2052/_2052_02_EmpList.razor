@@ -30,7 +30,7 @@
     {
         <div class="d-flex gap-2" style="margin-bottom: 10px;">
             <div class="flex-fill" style="min-width: 0;">
-                <input type="text" @oninput="@(() => StateHasChanged())" @bind-value="V.SearchValue" placeholder="Enter last name or first name" class="form-control">
+                <input type="text" @oninput="@(() => StateHasChanged())" @bind-value="V.SearchValue" placeholder="Search by name or emp. no." class="form-control">
             </div>
 
 
@@ -45,12 +45,12 @@
 
                 
         </div>
-        @* @if (showRequiredLength)
+        @if (showRequiredLength)
         {
             <div class="text-danger w-100 p-1" style="font-size:small; border: 1px solid red; border-radius: 3px;">
-                Input not less than 3 character to proceed.
+                Input at least 1 character to proceed.
             </div>
-        } *@
+        }
     }
 
 
@@ -108,7 +108,7 @@
     int selectedId = 0;
 
     bool disableAction = false;
-    // bool showRequiredLength = false;
+    bool showRequiredLength = false;
 
     DA2052? da;
 
@@ -132,7 +132,7 @@
 
         V.EmpmasList = new();
         disableAction = true;
-        // showRequiredLength = false;
+        showRequiredLength = false;
 
         V.EmpListTab = classNo;
 
@@ -191,13 +191,13 @@
     {
         V.EmpmasList = [];
 
-        // if (V.SearchValue.Length < 4)
-        // {
-        //     showRequiredLength = true;
-        //     return;
-        // }
+        if (string.IsNullOrWhiteSpace(V.SearchValue))
+        {
+            showRequiredLength = true;
+            return;
+        }
 
-        // showRequiredLength = false;
+        showRequiredLength = false;
 
         var statuses = new List<string>();
         foreach (var s in V.SelectedStatus)
