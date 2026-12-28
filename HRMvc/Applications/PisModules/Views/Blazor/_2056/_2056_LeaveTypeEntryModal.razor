@@ -13,11 +13,13 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
+                    disabled="@V.IsUsed"
                     tabindex="3">
                 Save
             </button>
 
         </div>
+        @if (V.IsUsed) { <div class="txt-red small px-2 ps-md-3 pt-2">This leave type is already in use and cannot be edited.</div> }
 
          <div class="px-2 ps-md-3 pt-3">
             
@@ -31,7 +33,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.LeaveType.LvCode"
+                    <TelerikTextBox @bind-Value="@V.LeaveType.LvCode" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
@@ -56,7 +58,7 @@
                 </label>
 
                 <div class="col-12 col-md-8">
-                    <TelerikTextBox @bind-Value="@V.LeaveType.LvName"
+                    <TelerikTextBox @bind-Value="@V.LeaveType.LvName" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -92,6 +94,8 @@
 
     private async Task SaveRecord()
     {
+        if (V.IsUsed) return;
+
         ResetErrorMessage();
         if (!IsFormValid()) return;
 

@@ -1,6 +1,7 @@
 ﻿@using HRApiLibrary.DataAccess._10_Pis.OPis;
 
 @inject IOLevtblDataAccess _leavetype
+@inject IOLeaveTypeSyncDataAccess _lvSync
 
 <TelerikGrid TItem="OLevtblModel"
              Data="V.LeaveTypes"
@@ -123,6 +124,10 @@
 
     private async Task OpenEntryModal(OLevtblModel rec)
     {
+        // Already in use : the form is view only
+        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.LvCode) && await _lvSync._02IsUsed(rec.LvCode, V.Pisdb, V.OPisdb, V.Conn); }
+        catch { NotificationRef?.Show("Unable to open the leave type.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         V.CodeErrorMsg = string.Empty;
         V.DescriptionErrorMsg = string.Empty;
 
@@ -153,8 +158,12 @@
 
         try
         {
-
-            //Add Validation --------------------------------
+            // In use : do not delete ---
+            if (await _lvSync._02IsUsed(rec.LvCode, V.Pisdb, V.OPisdb, V.Conn))
+            {
+                NotificationRef?.Show("This leave type is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
 
             var res = await _leavetype._04(rec.LvCode, V.OPisdb, V.Conn);
 

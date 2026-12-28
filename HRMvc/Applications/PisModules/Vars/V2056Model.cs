@@ -5,6 +5,7 @@ namespace HRMvc.Applications.PisModules.Vars
     public class V2056Model
     {
         public string?      OPisdb                          { get; set; } = string.Empty;
+        public string?      Pisdb                           { get; set; } = string.Empty;
         public string?      Maindb                          { get; set; } = string.Empty;
         public string?      Mainpisdb                       { get; set; } = string.Empty;
         public string?      Conn                            { get; set; } = string.Empty;
@@ -16,6 +17,7 @@ namespace HRMvc.Applications.PisModules.Vars
         public bool         IsLoading                       { get; set; } = true;
         public bool?        UcLoaded                        { get; set; } = false;
 
+        public bool         IsUsed                          { get; set; } = false;   // already in use : the form is view only
         public string?      ModalCaption                    { get; set; } = string.Empty;
         public bool         ShowEntryModal                  { get; set; } = false;
 
