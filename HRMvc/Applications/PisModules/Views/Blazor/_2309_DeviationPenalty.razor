@@ -86,7 +86,7 @@
                         </div>
                         <div class="ao-row">
                             <label>Set Employee Status to</label>
-                            <TelerikDropDownList Data="@statuses" @bind-Value="empStat" TextField="Name" ValueField="Code" Width="240px" />
+                            <TelerikDropDownList Data="@StatusList" @bind-Value="empStat" TextField="Name" ValueField="Code" Width="240px" />
                         </div>
                     </div>
                 </TabStripTab>
@@ -123,6 +123,7 @@
     List<M2309_Violation> violations = new();
     List<M2309_Penalty> penalties = new();
     List<M2309_Status> statuses = new();
+    List<M2309_Status> statusesWr = new();
     List<M2309_LineUp> lineUp = new();
     readonly List<OrderOpt> orders = new() { new OrderOpt { Id = 1, Text = "Order by Date" }, new OrderOpt { Id = 2, Text = "Order by Name" } };
 
@@ -130,6 +131,10 @@
     DateTime? prepDate, occurDt, devStart, devEnd;
     int freq, days, orderBy = 1;
     bool busy, entryOn;
+
+    // -- Written Reprimand (WR) also allows Active --
+    List<M2309_Status> StatusList => penaltyNo == "WR" ? statusesWr : statuses;
+    string DefaultStat => statuses.Any(s => s.Code == "H") ? "H" : (statuses.FirstOrDefault()?.Code ?? "");
 
     IEnumerable<M2309_LineUp> LineUpSorted => orderBy == 1
         ? lineUp.OrderBy(x => x.MovDate).ThenBy(x => x.EmpName)
@@ -147,6 +152,7 @@
             p.AddRange(await _dev._02Penalties(Opis, Conn));
             penalties = p;
             statuses = await _dev._02DeviationStatuses(Opis, Conn);
+            statusesWr = (await _dev._02Statuses(Opis, Conn)).Where(s => s.IsDeviation == 1 || s.Code == "A").ToList();
             empStat = statuses.Any(s => s.Code == "H") ? "H" : (statuses.FirstOrDefault()?.Code ?? "");
         }
         catch (Exception ex) { Console.Error.WriteLine("2309 load: " + ex); Warn("Unable to load the lists."); }
@@ -204,6 +210,7 @@
             if (r.Existing == null)
             {
                 devNo = "_"; penaltyNo = "_"; occurDt = null; devStart = null; devEnd = null; freq = 0; days = 0;
+                empStat = DefaultStat;
                 entryOn = true;
             }
             else
@@ -236,6 +243,7 @@
         devStart = null; devEnd = null; occurDt = null; days = 0;
         var p = penalties.FirstOrDefault(x => x.PenaltyNo == v);
         if (p != null && v != "_") days = (int)p.Days;
+        if (!StatusList.Any(s => s.Code == empStat)) empStat = DefaultStat;
     }
 
     void OnDaysChanged(int v)
