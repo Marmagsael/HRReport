@@ -224,6 +224,10 @@ public static class MigrationExt
         new(16, "Inventory : Adjustment (InvAdjustmentHdr, InvAdjustmentDtl)",
             (sp, c, conn) => !string.IsNullOrWhiteSpace(c.OldPis),
             async (sp, c, conn) => await sp.GetRequiredService<IOldPis_TblMakerDataAccess>()._01Inventory(c.OldPis!.Trim(), conn))
+        ,
+        new(17, "PIS transactions : Recall tables, EmpNumber columns, Deviation Control_No 12",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.PISSchema),
+            async (sp, c, conn) => await sp.GetRequiredService<I_00MainPisTblMakerAccess>()._01PisTransactionsRecall(c.PISSchema!.Trim(), conn))
     ];
 
     // -- appsettings "MigrationRun" : empty = only the steps not yet stamped; "2" or "2,3" = run these steps again; "all" = step 1 (everything) and all the steps --

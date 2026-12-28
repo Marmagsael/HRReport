@@ -652,6 +652,16 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
     }
     
 
+    public async Task _01PisTransactionsRecall(string? schema, string? connName)
+    {
+        await _01Deviation(schema, connName);
+        await _01RecreateTranDeployment(schema, connName);
+        await _01RecreateTranDeploymentApproval(schema, connName);
+        await _01RecreateTranReinstatement(schema, connName);
+        await _01RecreateEmpTranMovement(schema, connName);
+        await _01TranRecall(schema, connName);
+    }
+
     public async Task _01AttPunchPhotos(string? schema, string? connName)
     {
         await _sql.ExecuteCmd(@$"CREATE TABLE if not exists {schema}.AttPunchPhotos (

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-HRSeries is an HR / Payroll / Attendance (AMS) / Employee Portal system for Philippine payroll (SSS, PHIC, Pag-IBIG, withholding tax). It is ASP.NET Core (net8.0, SDK pinned to 9.0.308 in `global.json`) on MySQL, accessed with Dapper. There is no ORM.
+HRSeries is an HR / Payroll / Attendance (AMS) / Employee Portal system for Philippine payroll (SSS, PHIC, Pag-IBIG, withholding tax). It is ASP.NET Core (net10.0, SDK pinned to 10.0.400 in `global.json`) on MySQL, accessed with Dapper. There is no ORM.
 
 ## Commands
 
