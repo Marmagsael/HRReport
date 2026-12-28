@@ -42,9 +42,9 @@ public class AsghistDataAccess : IAsghistDataAccess
 
     public async Task<List<AsghistMoveModel>> _02Moves(string empNumber, string? schema, string? conn)
     {
-        string? sql = $@"select trim(a.MODE) Mode, trim(a.NUMBER) Number, if(a.PREPDATE = '0000-00-00', null, a.PREPDATE) PrepDate, trim(a.CLNUMBER) ClNumber,
+        string? sql = $@"select trim(a.MODE) Mode, trim(a.NUMBER) Number, if(cast(a.PREPDATE as char) like '0000-00-00%', null, a.PREPDATE) PrepDate, trim(a.CLNUMBER) ClNumber,
                                 coalesce(trim(concat_ws(' - ', trim(b.CLNAME), trim(d.AREANAME))), '') ClName,
-                                if(c.SADATE = '0000-00-00', null, c.SADATE) SaDate, coalesce(trim(c.REASON), '') Reason
+                                if(cast(c.SADATE as char) like '0000-00-00%', null, c.SADATE) SaDate, coalesce(trim(c.REASON), '') Reason
                          from {schema}.movehdr a
                          left join {schema}.client b on b.CLNUMBER = a.CLNUMBER
                          left join {schema}.movedtl c on c.NUMBER = a.NUMBER and c.MODE = a.MODE
@@ -57,8 +57,8 @@ public class AsghistDataAccess : IAsghistDataAccess
 
     public async Task<List<AsghistLeaveModel>> _02Leaves(string empNumber, string? schema, string? conn)
     {
-        string? sql = $@"select trim(a.LVNUMBER) ControlNo, if(a.LVDATE = '0000-00-00', null, a.LVDATE) DateFiled, coalesce(trim(b.LVNAME), '') LeaveType,
-                                if(a.START = '0000-00-00', null, a.START) DateStart, if(a.END = '0000-00-00', null, a.END) DateEnd,
+        string? sql = $@"select trim(a.LVNUMBER) ControlNo, if(cast(a.LVDATE as char) like '0000-00-00%', null, a.LVDATE) DateFiled, coalesce(trim(b.LVNAME), '') LeaveType,
+                                if(cast(a.START as char) like '0000-00-00%', null, a.START) DateStart, if(cast(a.END as char) like '0000-00-00%', null, a.END) DateEnd,
                                 a.NO_DAYS NoOfDays, coalesce(trim(a.REASON), '') Reason
                          from {schema}.leave1 a left join {schema}.levtbl b on b.LVCODE = a.LVCODE
                          where a.EMPNUMBER = @EmpNumber
