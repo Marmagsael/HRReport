@@ -843,8 +843,10 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
     private async Task _01Civstat(string? schema, string? conn)
     {
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`civstat` (
-                        `CODE` varchar(1) DEFAULT NULL,
-                        `NAME` varchar(10) DEFAULT NULL
+                        `CODE` varchar(1) NOT NULL,
+                        `NAME` varchar(10) DEFAULT NULL,
+                        PRIMARY KEY (`CODE`),
+                        UNIQUE KEY `uq_civstat_name` (`NAME`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
     }
@@ -905,7 +907,8 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `isLumpsum` int unsigned DEFAULT '0',
                         `withSIL` int unsigned DEFAULT '1',
                         `IsMotherUnit` tinyint unsigned NOT NULL DEFAULT '0',
-                        PRIMARY KEY (`CLNUMBER`)
+                        PRIMARY KEY (`CLNUMBER`),
+                        UNIQUE KEY `uq_client_clname` (`CLNAME`)
                         ) ENGINE=MyISAM DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
 
@@ -1210,7 +1213,8 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`designation` (
                         `Code` char(5) NOT NULL,
                         `Name` varchar(45) DEFAULT NULL,
-                        PRIMARY KEY (`Code`)
+                        PRIMARY KEY (`Code`),
+                        UNIQUE KEY `uq_designation_name` (`Name`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
     }
@@ -1222,7 +1226,9 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `DEV_NAME` varchar(40) DEFAULT NULL,
                         `DEV_TYPE` varchar(1) DEFAULT NULL,
                         `DEV_LEVEL` varchar(1) DEFAULT NULL,
-                        `DEV_PARENT` varchar(10) DEFAULT NULL
+                        `DEV_PARENT` varchar(10) DEFAULT NULL,
+                        PRIMARY KEY (`DEV_NO`),
+                        UNIQUE KEY `uq_devdata_name` (`DEV_NAME`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
     }
@@ -1787,6 +1793,7 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `isDeviation` smallint unsigned NOT NULL DEFAULT '0',
                         `Id` int unsigned NOT NULL AUTO_INCREMENT,
                         PRIMARY KEY (`CODE`),
+                        UNIQUE KEY `uq_empstat_name` (`NAME`),
                         UNIQUE KEY `Id` (`Id`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
@@ -2412,11 +2419,13 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
         string? sql = $@"CREATE TABLE IF NOT EXISTS {schema}.`penalty` (
                         `DEV_NO`        varchar(10) DEFAULT NULL,
                         `FREQ`          varchar(1) DEFAULT NULL,
-                        `PENALTY_NO`    varchar(2) DEFAULT NULL,
+                        `PENALTY_NO`    varchar(2) NOT NULL,
                         `DESC_`         varchar(20) DEFAULT NULL,
                         `resetregref`   varchar(1) NOT NULL DEFAULT '0' COMMENT '1true, 2false reset regularization period',
                         `isterminated`  varchar(1) NOT NULL DEFAULT '0',
-                        `days`          double(6,0) NOT NULL DEFAULT '0'
+                        `days`          double(6,0) NOT NULL DEFAULT '0',
+                        UNIQUE KEY `uq_penalty_no` (`PENALTY_NO`),
+                        UNIQUE KEY `uq_penalty_desc` (`DESC_`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);
 
@@ -2442,6 +2451,7 @@ public class OldPis_TblMakerDataAccess : IOldPis_TblMakerDataAccess
                         `sort` varchar(2) NOT NULL DEFAULT '99',
                         `Id` int unsigned NOT NULL AUTO_INCREMENT,
                         PRIMARY KEY (`CODE`),
+                        UNIQUE KEY `uq_position_name` (`NAME`),
                         UNIQUE KEY `Id` (`Id`)
                         ) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await ExecLegacy(sql, conn);

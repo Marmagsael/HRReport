@@ -20,6 +20,9 @@ public class DA_2309O : IDA_2309O
     public async Task<List<M2309_Status>> _02DeviationStatuses(string opis, string conn)
         => await _sql.FetchLegacy<M2309_Status, dynamic>($"select distinct trim(code) Code, trim(name) Name from {opis}.empstat where isDeviation = 1", new { }, conn) ?? [];
 
+    public async Task<List<M2309_Status>> _02Statuses(string opis, string conn)
+        => await _sql.FetchLegacy<M2309_Status, dynamic>($"select trim(code) Code, trim(name) Name, isDeviation IsDeviation from {opis}.empstat order by name", new { }, conn) ?? [];
+
     public async Task<M2309_Rtu?> _02Rtu(string number, string opis, string conn)
     {
         string sql = $@"select trim(h.number) Number, h.prepdate PrepDate, trim(ifnull(h.clnumber, '')) ClNumber, trim(ifnull(d.empnumber, '')) EmpNumber, ifnull(d.reason, '') Reason
@@ -70,6 +73,7 @@ public interface IDA_2309O
     Task<List<M2309_Violation>> _02Violations(string opis, string conn);
     Task<List<M2309_Penalty>> _02Penalties(string opis, string conn);
     Task<List<M2309_Status>> _02DeviationStatuses(string opis, string conn);
+    Task<List<M2309_Status>> _02Statuses(string opis, string conn);
     Task<M2309_Rtu?> _02Rtu(string number, string opis, string conn);
     Task<int> _02Times(string empNumber, int year, string devNo, string opis, string conn);
     Task _01Save(M2309_Save m, string opis, string conn);
@@ -78,7 +82,7 @@ public interface IDA_2309O
 
 public class M2309_Violation { public string DevNo { get; set; } = ""; public string DevName { get; set; } = ""; }
 public class M2309_Penalty { public string PenaltyNo { get; set; } = ""; public string Desc_ { get; set; } = ""; public string ResetRegRef { get; set; } = "0"; public string IsTerminated { get; set; } = "0"; public double Days { get; set; } }
-public class M2309_Status { public string Code { get; set; } = ""; public string Name { get; set; } = ""; }
+public class M2309_Status { public string Code { get; set; } = ""; public string Name { get; set; } = ""; public int IsDeviation { get; set; } }
 public class M2309_Dev { public string DevNo { get; set; } = ""; public string PenaltyNo { get; set; } = ""; public DateTime? OccurDt { get; set; } public DateTime? DevStart { get; set; } public DateTime? DevEnd { get; set; } public string FreqNo { get; set; } = ""; }
 public class M2309_Rtu { public string Number { get; set; } = ""; public DateTime? PrepDate { get; set; } public string ClNumber { get; set; } = ""; public string EmpNumber { get; set; } = ""; public string Reason { get; set; } = ""; public M2309_Dev? Existing { get; set; } }
 public class M2309_LineUp { public string MovNumber { get; set; } = ""; public DateTime? MovDate { get; set; } public string EmpNumber { get; set; } = ""; public string EmpName { get; set; } = ""; }

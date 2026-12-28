@@ -44,7 +44,7 @@
 
         @* --- Name --- *@
         <GridColumn Field="@nameof(OPositionModel.Name)"
-                    Title="Description"
+                    Title="Name"
                     Width="200px" />
 
         @* --- Is Guard --- *@
@@ -156,6 +156,10 @@
 
     private async Task OpenEntryModal(OPositionModel rec)
     {
+        // Already in use : the form is view only
+        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.Code) && await _position._02CheckIfExist(rec.Code, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the position.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         V.CodeErrorMsg          = string.Empty;
         V.DescriptionErrorMsg   = string.Empty;
 
@@ -186,7 +190,12 @@
         try
         {
 
-            //Add Validation --------------------------------
+            // In use by an employee or a transaction : do not delete ---
+            if (await _position._02CheckIfExist(rec.Code, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0)
+            {
+                NotificationRef?.Show("This position is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
 
             var res = await _position._04(rec.Code, V.OPisdb, V.Conn);
 
@@ -195,6 +204,8 @@
                 NotificationRef?.Show("Unable to delete this position.", ThemeConstants.Notification.ThemeColor.Error);
                 return;
             }
+
+            await _position._04SyncPis(rec.Code, Uc.SchemaUserPis, V.Conn);
 
             V.Positions.Remove(rec);
             RebindGrid();

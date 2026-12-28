@@ -79,6 +79,7 @@
             case 3:
                 @Section("Employment Details", Grid(
                     ("Position",            F(V.OPositions?.FirstOrDefault(p => p?.Code == E.Position_)?.Name ?? E.PositionName)),
+                    (Caption,               F(E.ClName)),
                     ("Status",              F(V.OEmpstats?.FirstOrDefault(s => s?.Code?.Trim() == E.EmpStat_?.Trim())?.Name ?? E.EmpStatus)),
                     ("Date Hired",          F(E.DateHired)),
                     ("Date of Regularization", F(E.RegRef)),
@@ -210,6 +211,7 @@
 
 @code {
     [CascadingParameter] public UserClaimsModel       Uc              { get; set; } = new();
+    string Caption => Uc?.CoTypeCode == "SEC" ? "Client" : "Deployment";
     [CascadingParameter] public V2052                 V               { get; set; } = new();
     [CascadingParameter] public V00_RepVars           Rv              { get; set; } = new();
     [CascadingParameter] public TelerikNotification?  NotificationRef { get; set; }

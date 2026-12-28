@@ -45,6 +45,14 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
             return data;
         }
 
+        public async Task<int> _02CheckIfExist(string? code, string? schema, string? conn)
+        {
+            string? sql = $@"select (select count(*) from {schema}.Client where AreaCode = @Code)
+                                  + (select count(*) from {schema}.ClientArchieved where AreaCode = @Code) as Cnt";
+            var data = await _sql.FetchLegacy<int, dynamic>(sql, new { Code = code }, conn);
+            return data.FirstOrDefault();
+        }
+
         public async Task<OAreaModel?> _03(string code, OAreaModel ac, string schema, string conn)
         {
             var parameters = new
@@ -80,6 +88,7 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
         Task<OAreaModel?> _01(OAreaModel area, string schema, string conn);
         Task<List<OAreaModel?>?> _02(string schema, string conn);
         Task<List<OAreaModel?>?> _02ByCodeOrByName(string code, string name, string schema, string conn);
+        Task<int> _02CheckIfExist(string? code, string? schema, string? conn);
         Task<OAreaModel?> _03(string code, OAreaModel ac, string schema, string conn);
         Task<OAreaModel?> _04(string code, string schema, string conn);
     }

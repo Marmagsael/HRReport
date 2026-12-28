@@ -12,11 +12,13 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
+                    disabled="@IsSaving"
                     tabindex="6">
                 Save
             </button>
 
         </div>
+        @if (V.IsUsed) { <div class="txt-red small px-2 ps-md-3 pt-2">This employee status is already in use or used by the system. Code and Description cannot be edited.</div> }
 
         <div class="px-2 ps-md-3 pt-3">
 
@@ -30,7 +32,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.EmpStat.Code"
+                    <TelerikTextBox @bind-Value="@V.EmpStat.Code" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
@@ -56,7 +58,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.EmpStat.Name"
+                    <TelerikTextBox @bind-Value="@V.EmpStat.Name" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -178,6 +180,32 @@
             </div>
 
 
+            @* --- Is On Deviation --- *@
+            <div class="d-flex flex-column flex-md-row mb-2">
+
+                <label class="fw-normal w-180p">
+                    Is On Deviation
+                </label>
+
+                <div class="col-12 col-md-4">
+
+                    <TelerikDropDownList Data="@V.YesNoOptions"
+                                         @bind-Value="@IsDeviation"
+                                         Rounded="@ThemeConstants.DropDownList.Rounded.Large"
+                                         FillMode="@ThemeConstants.DropDownList.FillMode.Solid"
+                                         TabIndex="4">
+
+
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="auto" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+
+                </div>
+
+            </div>
+
+
            
 
         </div>
@@ -189,6 +217,9 @@
 @code {
     [CascadingParameter]
     public V2062Model V { get; set; } = new();
+
+    [CascadingParameter]
+    public UserClaimsModel Uc { get; set; } = new();
 
 
     [CascadingParameter]
@@ -204,76 +235,95 @@
     public DialogFactory? DialogsRef { get; set; }
 
 
-    private async Task SaveRecord()
+    bool IsSaving;
+
+    // IsDeviation is a number, the Yes / No options are text
+    string IsDeviation
     {
-        ResetErrorMessage();
-        V.EmpStat.Code = (V.EmpStat.Code ?? "").Trim().ToUpper();
-        V.EmpStat.Name = (V.EmpStat.Name ?? "").Trim().ToUpper();
-        if (!IsFormValid()) return;
-
-
-
-        // ---------- Check Duplicate ---------------------------
-        List<OEmpstatModel?>? existingRecord = null;
-
-        var code = V.EmpStat.Code.Trim().ToUpper();
-        var name = V.EmpStat.Name.Trim().ToUpper();
-
-
-        var origcode = V.EmpStatOriginalState?.Code?.Trim().ToUpper();
-        var origname = V.EmpStatOriginalState?.Name?.Trim().ToUpper();
-
-        try
-        {
-            existingRecord = await _empstat._02ByCodeOrName(code, name, V.OPisdb, V.Conn);
-        }
-        catch (Exception ex)
-        {
-            NotificationRef.Show("Unable to validate employee status.", ThemeConstants.Notification.ThemeColor.Error);
-            return;
-        }
-
-        if (existingRecord != null && existingRecord.Any())
-        {
-
-
-            bool codeExists = existingRecord.Any(c => c.Code?.Trim().ToUpper() == code && c.Code?.Trim().ToUpper() != origcode);
-            bool nameExists = existingRecord.Any(n => n.Name?.Trim().ToUpper() == name && n.Name?.Trim().ToUpper() != origname);
-
-            var exist = false;
-
-            if (codeExists)
-            {
-                V.CodeErrorMsg = "Code already exists.";
-                exist = true;
-            }
-
-            if (nameExists)
-            {
-                V.DescriptionErrorMsg = "Description already exists.";
-                exist = true;
-            }
-            if (exist) return;
-
-
-        }
-
-        // --------------------------------------------------------------
-
-
-
-
-
-        if (V.EmpStatOriginalState == null)
-        {
-            await InsertRecord();
-        }
-        else
-        {
-            await UpdateRecord();
-        }
+        get => V.EmpStat?.IsDeviation == 1 ? "1" : "0";
+        set => V.EmpStat.IsDeviation = value == "1" ? 1 : 0;
     }
 
+    private async Task SaveRecord()
+    {
+        if (IsSaving) return;   // double click on Save
+
+        ResetErrorMessage();
+        V.EmpStat.Code = (V.EmpStat.Code ?? "").Trim().ToUpper();
+        if (!V.IsUsed) V.EmpStat.Name = (V.EmpStat.Name ?? "").Trim().ToUpper();
+        if (!IsFormValid()) return;
+
+        IsSaving = true;
+        try
+        {
+            // ---------- Check Duplicate ---------------------------
+            List<OEmpstatModel?>? existingRecord = null;
+
+            var code = V.EmpStat.Code.Trim().ToUpper();
+            var name = V.EmpStat.Name.Trim().ToUpper();
+
+            var origcode = V.EmpStatOriginalState?.Code?.Trim().ToUpper();
+            var origname = V.EmpStatOriginalState?.Name?.Trim().ToUpper();
+
+            try
+            {
+                existingRecord = await _empstat._02ByCodeOrName(code, name, V.OPisdb, V.Conn);
+            }
+            catch (Exception ex)
+            {
+                NotificationRef.Show("Unable to validate employee status.", ThemeConstants.Notification.ThemeColor.Error);
+                return;
+            }
+
+            if (existingRecord != null && existingRecord.Any())
+            {
+                bool codeExists = existingRecord.Any(c => c.Code?.Trim().ToUpper() == code && c.Code?.Trim().ToUpper() != origcode);
+                bool nameExists = existingRecord.Any(n => n.Name?.Trim().ToUpper() == name && n.Name?.Trim().ToUpper() != origname);
+
+                var exist = false;
+
+                if (codeExists)
+                {
+                    V.CodeErrorMsg = "Code already exists.";
+                    exist = true;
+                }
+
+                if (nameExists)
+                {
+                    V.DescriptionErrorMsg = "Description already exists.";
+                    exist = true;
+                }
+                if (exist) return;
+            }
+
+            // Code used by the system : do not change ---
+            if (V.EmpStatOriginalState != null && code != origcode && V.IsSystemCode(origcode))
+            {
+                V.CodeErrorMsg = "Code is used by the system and cannot be changed.";
+                return;
+            }
+
+            // Code already used by an employee : do not change ---
+            if (V.EmpStatOriginalState != null && code != origcode
+                && await _empstat._02CheckIfExist(origcode, Uc.SchemaUserPis, V.OPisdb, V.Conn) > 0)
+            {
+                V.CodeErrorMsg = "Code is already in use and cannot be changed.";
+                return;
+            }
+
+            // --------------------------------------------------------------
+
+            if (V.EmpStatOriginalState == null)
+            {
+                await InsertRecord();
+            }
+            else
+            {
+                await UpdateRecord();
+            }
+        }
+        finally { IsSaving = false; }
+    }
 
     private async Task InsertRecord()
     {
@@ -283,7 +333,6 @@
             V.EmpStat.IsInPayroll = 0;
             V.EmpStat.InLicVer = 0;
             V.EmpStat.InOe = 0;
-            V.EmpStat.IsDeviation = 0;
 
             var res = await _empstat._01(V.EmpStat, V.OPisdb, V.Conn);
 
@@ -297,7 +346,7 @@
             V.EmpStat = new OEmpstatModel();
 
             V.Action = "RefreshGrid";
-            NotificationRef.Show("Employee status type inserted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef.Show("Employee status inserted successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
@@ -348,7 +397,8 @@
     {
         bool isValid = true;
 
-        if (string.IsNullOrWhiteSpace(V.EmpStat.Code))
+        bool isRtu = V.EmpStatOriginalState != null && string.IsNullOrWhiteSpace(V.EmpStatOriginalState.Code);
+        if (!isRtu && string.IsNullOrWhiteSpace(V.EmpStat.Code))
         {
             V.CodeErrorMsg = "Code is required";
             isValid = false;

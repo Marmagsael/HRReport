@@ -88,10 +88,17 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
     public async Task<List<EmpmasInternalModel?>?> _02FilterByName(string? name, string? schema, string? conn)
     {
         string? vname = "%"+name.Trim()+"%";
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, e.*  
-                        from {schema}.Empmas e
-                        where e.EmplastNm like @Vname or e.EmpfirstNm like @Vname
-                        order by EmpLastNm, EmpFirstNm, EmpMidNm";
+        // string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, e.*  
+        //                 from {schema}.Empmas e
+        //                 where e.EmplastNm like @Vname or e.EmpfirstNm like @Vname
+        //                 order by EmpLastNm, EmpFirstNm, EmpMidNm";
+
+        string? sql = $@"select  concat_ws(' ', concat(trim(e.Emplastnm), ','), trim(e.Empfirstnm), nullif(trim(e.Empmidnm), '')) Fullname, e.*
+                from {schema}.Empmas e
+                where e.EmplastNm like @Vname or e.EmpfirstNm like @Vname
+                order by EmpLastNm, EmpFirstNm, EmpMidNm";
+
+                
         var data = await _sql.FetchData<EmpmasInternalModel?, dynamic>(sql, new { Vname = vname }, conn);
         return data;
     }

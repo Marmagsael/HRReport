@@ -33,6 +33,20 @@ public class OLeaveTypeSyncDataAccess : IOLeaveTypeSyncDataAccess
     public Task _04Delete(string? code, string? opisdb, string? conn) =>
         _sql.ExecuteLegacyCmd<dynamic>($"delete from {opisdb}.levtbl where trim(upper(LVCODE)) = trim(upper(@Code))", new { Code = code }, conn);
 
+    // used = with a leave application, a leave credit, or a leave record in the old PIS
+    public async Task<bool> _02IsUsed(string? code, string? pisdb, string? opisdb, string? conn)
+    {
+        var p   = new { Code = code };
+        var ids = $"select t.Id from {pisdb}.Leavetype t where trim(upper(t.Code)) = trim(upper(@Code))";
+        var pis = await _sql.FetchData<long, dynamic>(
+            $@"select (select count(*) from {pisdb}.LeaveApplication where LeaveTypeId in ({ids}))
+                    + (select count(*) from {pisdb}.LvCredit where LeaveTypeId in ({ids}))", p, conn);
+        if (pis.FirstOrDefault() > 0) return true;
+
+        var old = await _sql.FetchLegacy<long, dynamic>($"select count(*) from {opisdb}.leave1 where trim(upper(LVCODE)) = trim(upper(@Code))", p, conn);
+        return old.FirstOrDefault() > 0;
+    }
+
     // one time : both lists get the leave types the other one has (2 character codes only)
     public async Task _05SyncAll(string? pisdb, string? opisdb, string? conn)
     {
@@ -52,6 +66,7 @@ public class OLeaveTypeSyncDataAccess : IOLeaveTypeSyncDataAccess
 public interface IOLeaveTypeSyncDataAccess
 {
     bool CodeFits(string? code);
+    Task<bool> _02IsUsed(string? code, string? pisdb, string? opisdb, string? conn);
     Task _01Upsert(string? code, string? name, string? opisdb, string? conn);
     Task _03Rename(string? oldCode, string? newCode, string? name, string? opisdb, string? conn);
     Task _04Delete(string? code, string? opisdb, string? conn);

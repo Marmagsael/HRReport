@@ -27,6 +27,7 @@ namespace HRMvc.Applications.PisModules.Vars
         public List<OClientModel?>?         Clients                 { get; set; } = [];
         public OClientModel?                Client                  { get; set; } = new();
         public OClientModel?                ClientOriginalState     { get; set; } = new();
+        public OClientModel?                NewClient               { get; set; }
 
         public List<OClientstatusModel?>?   ClientStatus        { get; set; } = [];
         public List<OAreaModel?>?           Areas               { get; set; } = [];
@@ -42,5 +43,6 @@ namespace HRMvc.Applications.PisModules.Vars
         public string DeploymentNameErrorMsg    { get; set; } = string.Empty;
         public string AreaErrorMsg              { get; set; } = string.Empty;
         public string RegionErrorMsg            { get; set; } = string.Empty;
+        public string ContEndErrorMsg           { get; set; } = string.Empty;
     }
 }

@@ -29,7 +29,7 @@
         <div class="d-flex justify-content-between align-items-center w-100">
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     @onclick="@(() => OpenEntryModal(new OAreaModel()))">
-                Add Area Code
+                Add Zone
             </button>
 
 
@@ -92,7 +92,7 @@
 
     <NoDataTemplate>
         <div class="text-center text-secondary p-4">
-            No area code records found.
+            No zone code records found.
         </div>
     </NoDataTemplate>
 
@@ -134,6 +134,10 @@
 
     private async Task OpenEntryModal(OAreaModel rec)
     {
+        // Already in use : the form is view only
+        try { V.IsUsed = !string.IsNullOrWhiteSpace(rec.AreaCode) && await _ac._02CheckIfExist(rec.AreaCode, V.OPisdb, V.Conn) > 0; }
+        catch { NotificationRef?.Show("Unable to open the zone code.", ThemeConstants.Notification.ThemeColor.Error); return; }
+
         V.CodeErrorMsg = string.Empty;
         V.LocationErrorMsg = string.Empty;
 
@@ -142,11 +146,11 @@
         V.AreaOriginalState = null;
 
 
-        V.ModalCaption = "Add Area Code";
+        V.ModalCaption = "Add Zone";
 
         if (!string.IsNullOrWhiteSpace(rec.AreaCode))
         {
-            V.ModalCaption = "Edit Area Code";
+            V.ModalCaption = "Edit Zone Code";
             V.Area = MapRecord(rec);
             V.AreaOriginalState = MapRecord(rec);
         }
@@ -157,14 +161,19 @@
 
     private async Task _04Delete(OAreaModel rec)
     {
-        var confirmed = await DialogsRef?.ConfirmAsync($"Are you sure you want to delete '{rec.AreaName}' record?", "Confirm Area Code Deletion");
+        var confirmed = await DialogsRef?.ConfirmAsync($"Are you sure you want to delete '{rec.AreaName}' record?", "Confirm Zone Code Deletion");
         if (!confirmed) return;
 
 
         try
         {
 
-            //Add Validation --------------------------------
+            // In use by a client : do not delete ---
+            if (await _ac._02CheckIfExist(rec.AreaCode, V.OPisdb, V.Conn) > 0)
+            {
+                NotificationRef?.Show("This zone code is already in use and cannot be deleted.", ThemeConstants.Notification.ThemeColor.Warning);
+                return;
+            }
 
             var res = await _ac._04(rec.AreaCode, V.OPisdb, V.Conn);
 
@@ -172,18 +181,18 @@
             {
                 V.Areas.Remove(rec);
                 RebindGrid();
-                NotificationRef?.Show("Area code deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
+                NotificationRef?.Show("Zone code deleted successfully.", ThemeConstants.Notification.ThemeColor.Success);
 
             }
             else
             {
-                NotificationRef?.Show("Unable to delete area code.", ThemeConstants.Notification.ThemeColor.Error);
+                NotificationRef?.Show("Unable to delete zone code.", ThemeConstants.Notification.ThemeColor.Error);
             }
         }
         catch (Exception ex)
         {
             Console.WriteLine(ex);
-            NotificationRef?.Show("Unable to delete area code.", ThemeConstants.Notification.ThemeColor.Error);
+            NotificationRef?.Show("Unable to delete zone code.", ThemeConstants.Notification.ThemeColor.Error);
         }
     }
 
@@ -225,7 +234,7 @@
                 return r;
             }).ToList();
 
-            Rv.ReportParams["ReportTitle"] = "Area Code Listing";
+            Rv.ReportParams["ReportTitle"] = "Zone Code Listing";
             Rv.RelativePath = "Reports/_01Pis/J_2059_AC.trdp";
             Rv.SelectedFormat = "PDF";
 
@@ -253,7 +262,7 @@
     string outputFormat = "PDF";
     List<string> outputFormats = ["PDF", "Excel"];
 
-    // an Area Code Listing row : the area plus the company logo
+    // a Zone Code Listing row : the area plus the company logo
     public class R2059Row : OAreaModel { public byte[]? Logo { get; set; } }
 
     public void RebindGrid()

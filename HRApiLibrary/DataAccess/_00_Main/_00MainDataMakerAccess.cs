@@ -269,8 +269,8 @@ public class _00MainDataMakerAccess : I_00MainDataMakerAccess
         {
             sql = @$"insert into {schema}.Currency 
                   (Code, Name, Symbol) values 
-                  ('CAD', 'Canada', 'C$'), 
-		          ('PHP', 'Philippines','Php'); ";
+                  ('CAD', 'Canadian Dollar', 'C$'), 
+		          ('PHP', 'Philippine Peso','Php'); ";
             await _sql.ExecuteCmd(sql, new { }, connNam);
         }
 

@@ -17,6 +17,7 @@ namespace HRMvc.Applications.PisModules.Vars
 
         public string?      ModalCaption             { get; set; } = string.Empty;
         public bool         ShowEntryModal           { get; set; } = false;
+        public bool         IsUsed                   { get; set; } = false;   // already in use : the form is view only
           
 
         public OEmpstatModel? EmpStat                { get; set; } = new();
@@ -25,6 +26,10 @@ namespace HRMvc.Applications.PisModules.Vars
 
         public IEnumerable<OEmpstatModel> RepDtls { get; set; } = new List<OEmpstatModel>();
         public OEmpstatModel? EmpStatOriginalState { get; set; } = null;
+
+        // Codes used by the system ("" = RTU)
+        public bool IsSystemCode(string? code)
+            => new[] { "", "_", "A", "0", "B", "H", "I", "U", "W" }.Contains((code ?? "").Trim());
 
         //Error Message ----------------------------
         public string CodeErrorMsg { get; set; } = string.Empty;

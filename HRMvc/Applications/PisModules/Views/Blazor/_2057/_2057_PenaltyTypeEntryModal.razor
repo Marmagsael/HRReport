@@ -16,11 +16,13 @@
 
             <button class="card p-2 px-3 text-center h-35p mb-btn mb-btn-blue"
                     type="submit"
+                    disabled="@(IsSaving || V.IsUsed)"
                     tabindex="6">
                 Save
             </button>
 
         </div>
+        @if (V.IsUsed) { <div class="txt-red small px-2 ps-md-3 pt-2">This penalty type is already in use and cannot be edited.</div> }
 
          <div class="px-2 ps-md-3 pt-3">
             
@@ -34,7 +36,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikTextBox @bind-Value="@V.Penalty.Penalty_No"
+                    <TelerikTextBox @bind-Value="@V.Penalty.Penalty_No" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="1"
@@ -60,7 +62,7 @@
 
                 <div class="col-12 col-md-8">
 
-                    <TelerikTextBox @bind-Value="@V.Penalty.Desc_"
+                    <TelerikTextBox @bind-Value="@V.Penalty.Desc_" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="2"
@@ -87,7 +89,7 @@
                 <div class="col-12 col-md-4">
 
                     <TelerikDropDownList Data="@V.YesNoOptions"
-                                         @bind-Value="@V.Penalty.ResetRegRef"
+                                         @bind-Value="@V.Penalty.ResetRegRef" Enabled="@(!V.IsUsed)"
                                          Rounded="@ThemeConstants.DropDownList.Rounded.Large"
                                          FillMode="@ThemeConstants.DropDownList.FillMode.Solid"
                                          TabIndex="3">
@@ -114,7 +116,7 @@
                 <div class="col-12 col-md-4">
 
                     <TelerikDropDownList Data="@V.YesNoOptions"
-                                         @bind-Value="@V.Penalty.IsTerminated"
+                                         @bind-Value="@V.Penalty.IsTerminated" Enabled="@(!V.IsUsed)"
                                          Rounded="@ThemeConstants.DropDownList.Rounded.Large"
                                          FillMode="@ThemeConstants.DropDownList.FillMode.Solid"
                                          TabIndex="4">
@@ -139,7 +141,7 @@
 
                 <div class="col-12 col-md-4">
 
-                    <TelerikNumericTextBox @bind-Value="@V.Penalty.Days"
+                    <TelerikNumericTextBox @bind-Value="@V.Penalty.Days" Enabled="@(!V.IsUsed)"
                                     Rounded="@ThemeConstants.TextBox.Rounded.Large"
                                     FillMode="@ThemeConstants.TextBox.FillMode.Solid"
                                     TabIndex="5">
@@ -167,61 +169,49 @@
 
 
 
+    bool IsSaving;
+
     private async Task SaveRecord()
     {
+        if (IsSaving || V.IsUsed) return;   // double click on Save
+
         ResetErrorMessage();
+        V.Penalty.Penalty_No = (V.Penalty.Penalty_No ?? "").Trim().ToUpper();
+        V.Penalty.Desc_      = (V.Penalty.Desc_ ?? "").Trim();
+        V.Penalty.Days     ??= 0;
         if (!IsFormValid()) return;
 
-
-
-        // ---------- Check Duplicate ---------------------------
-        List<OPenaltyModel?>? existingRecord = null;
-
-        var penaltyNo   = V.Penalty.Penalty_No.Trim().ToUpper();
-        var desc        = V.Penalty.Desc_.Trim().ToUpper();
-
-
-        var origpenaltyNo   = V.PenaltyvOriginalState?.Penalty_No?.Trim().ToUpper();
-        var origdesc        = V.PenaltyvOriginalState?.Desc_?.Trim().ToUpper();
-
+        IsSaving = true;
         try
         {
-            existingRecord = await _penalty._02ByPenaltyNoByDescNo(penaltyNo, desc, V.OPisdb, V.Conn);
+            // ---------- Check Duplicate (other than the record being edited) ---------------------------
+            var code     = V.Penalty.Penalty_No;
+            var desc     = V.Penalty.Desc_.ToUpper();
+            var origcode = V.PenaltyvOriginalState?.Penalty_No?.Trim().ToUpper();
+            var origdesc = V.PenaltyvOriginalState?.Desc_?.Trim().ToUpper();
+
+            var others = (await _penalty._02ByNoOrDesc(code, desc, V.OPisdb, V.Conn) ?? new())
+                            .Where(x => x?.Penalty_No?.Trim().ToUpper() != origcode || x?.Desc_?.Trim().ToUpper() != origdesc).ToList();
+
+            if (others.Any(x => x?.Penalty_No?.Trim().ToUpper() == code)) V.PenaltyNoErrorMsg   = "Code already exists.";
+            if (others.Any(x => x?.Desc_?.Trim().ToUpper() == desc))      V.DescriptionErrorMsg = "Description already exists.";
+            if (V.PenaltyNoErrorMsg != "" || V.DescriptionErrorMsg != "") return;
+
+            if (V.PenaltyvOriginalState == null)
+            {
+                await InsertRecord();
+            }
+            else
+            {
+                await UpdateRecord();
+            }
         }
         catch (Exception ex)
         {
-            NotificationRef.Show("Unable to validate penalty type.", ThemeConstants.Notification.ThemeColor.Error);
-            return;
+            Console.WriteLine(ex);
+            NotificationRef?.Show("Unable to validate penalty type.", ThemeConstants.Notification.ThemeColor.Error);
         }
-
-        if (existingRecord?.Any() == true)
-        {
-
-            // confirm if duplicate code && decription is allowed -- 
-            bool recordExists = V.PenaltyvOriginalState == null ? true : existingRecord.Any(c => c.Penalty_No.Trim().ToUpper() != origpenaltyNo || c.Desc_.Trim().ToUpper() != origdesc);
-
-            if (recordExists)
-            {
-                V.PenaltyNoErrorMsg = "Code already exists.";
-                V.DescriptionErrorMsg = "Description already exists";
-                return;
-            }
-        }
-
-        // --------------------------------------------------------------
-
-
-
-
-
-        if (V.PenaltyvOriginalState == null)
-        {
-            await InsertRecord();
-        }
-        else
-        {
-            await UpdateRecord();
-        }
+        finally { IsSaving = false; }
     }
 
 
@@ -274,7 +264,7 @@
 
 
             V.Action = "LoadPenaltyTypes";
-            NotificationRef.Show("Penalty type  updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
+            NotificationRef.Show("Penalty type updated successfully.", ThemeConstants.Notification.ThemeColor.Success);
             await ChildAction.InvokeAsync();
         }
         catch (Exception ex)
