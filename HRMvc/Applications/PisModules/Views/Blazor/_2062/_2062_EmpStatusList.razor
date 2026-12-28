@@ -177,6 +177,36 @@
         </GridColumn>
 
 
+        @* --- Is On Deviation --- *@
+        <GridColumn Field="@nameof(OEmpstatModel.IsDeviation)"
+                    Title="Is On Deviation"
+                    Width="100px">
+            <FilterMenuTemplate Context="filterContext">
+                <TelerikDropDownList Data="@V.YesNoOptions"
+                                     TextField="@nameof(V2062Model.YesNoOption.Text)"
+                                     ValueField="@nameof(V2062Model.YesNoOption.Value)"
+                                     Value="@V.EmpStat.IsDeviation?.ToString()"
+                                     ValueChanged="@((string val) => OnIsDeviationChanged(val, filterContext))"
+                                     DefaultText="Select...">
+                </TelerikDropDownList>
+            </FilterMenuTemplate>
+
+            <Template Context="item">
+                @{
+                    var isDeviation = ((OEmpstatModel)item).IsDeviation;
+                }
+                <div class="d-flex justify-content-center">
+                    @if (isDeviation != null)
+                    {
+                        <span class="badge @(isDeviation == 1 ? "bg-success" : "bg-secondary")">
+                            @(isDeviation == 1 ? "Yes" : "No")
+                        </span>
+                    }
+                </div>
+            </Template>
+        </GridColumn>
+
+
 
         @* --- ACTIONS --- *@
         <GridCommandColumn Title="Action"
@@ -481,6 +511,23 @@
                 Member = nameof(OEmpstatModel.IsSuspended),
                 Operator = Telerik.DataSource.FilterOperator.IsEqualTo,
                 Value = value
+            });
+        }
+    }
+
+    private void OnIsDeviationChanged(string value, FilterMenuTemplateContext filterContext)
+    {
+        V.EmpStat.IsDeviation = int.TryParse(value, out var v) ? v : null;
+
+        filterContext.FilterDescriptor.FilterDescriptors.Clear();
+
+        if (!string.IsNullOrEmpty(value))
+        {
+            filterContext.FilterDescriptor.FilterDescriptors.Add(new Telerik.DataSource.FilterDescriptor
+            {
+                Member = nameof(OEmpstatModel.IsDeviation),
+                Operator = Telerik.DataSource.FilterOperator.IsEqualTo,
+                Value = v
             });
         }
     }

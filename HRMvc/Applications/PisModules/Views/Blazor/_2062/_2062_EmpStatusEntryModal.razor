@@ -180,6 +180,32 @@
             </div>
 
 
+            @* --- Is On Deviation --- *@
+            <div class="d-flex flex-column flex-md-row mb-2">
+
+                <label class="fw-normal w-180p">
+                    Is On Deviation
+                </label>
+
+                <div class="col-12 col-md-4">
+
+                    <TelerikDropDownList Data="@V.YesNoOptions"
+                                         @bind-Value="@IsDeviation"
+                                         Rounded="@ThemeConstants.DropDownList.Rounded.Large"
+                                         FillMode="@ThemeConstants.DropDownList.FillMode.Solid"
+                                         TabIndex="4">
+
+
+                        <DropDownListSettings>
+                            <DropDownListPopupSettings Height="auto" />
+                        </DropDownListSettings>
+                    </TelerikDropDownList>
+
+                </div>
+
+            </div>
+
+
            
 
         </div>
@@ -210,6 +236,13 @@
 
 
     bool IsSaving;
+
+    // IsDeviation is a number, the Yes / No options are text
+    string IsDeviation
+    {
+        get => V.EmpStat?.IsDeviation == 1 ? "1" : "0";
+        set => V.EmpStat.IsDeviation = value == "1" ? 1 : 0;
+    }
 
     private async Task SaveRecord()
     {
@@ -300,7 +333,6 @@
             V.EmpStat.IsInPayroll = 0;
             V.EmpStat.InLicVer = 0;
             V.EmpStat.InOe = 0;
-            V.EmpStat.IsDeviation = 0;
 
             var res = await _empstat._01(V.EmpStat, V.OPisdb, V.Conn);
 
