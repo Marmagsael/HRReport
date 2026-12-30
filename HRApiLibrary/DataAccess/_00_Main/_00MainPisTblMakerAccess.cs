@@ -1880,12 +1880,11 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
     {
         string? sql = $@"CREATE TABLE  if not exists {schema}.RDivision (
                           Id int unsigned NOT NULL AUTO_INCREMENT,
-                          SName         Char(5)      Default NULL,
-                          Name          varchar(65)   Default NULL,
-                          SupervisorId  int           Default 0,
+                          SName         Char(5)      Default NULL, 
+                          Name          varchar(65)   Default NULL, 
+                          SupervisorId  int           Default 0, 
                           PRIMARY KEY (`Id`),
-                          UNIQUE KEY uq_rdivision_sname (SName),
-                          UNIQUE KEY uq_rdivision_name  (Name)) ENGINE=InnoDB DEFAULT CHARSET=latin1; ";
+                          UNIQUE KEY (SName)) ENGINE=InnoDB DEFAULT CHARSET=latin1; ";
         await _sql.ExecuteCmd(sql, new { }, conn);
 
         //--- Division ----------------------------------------------------------------
@@ -1905,12 +1904,11 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
     {
         string? sql = $@"CREATE TABLE  if not exists {schema}.RDepartment (
                           Id int unsigned NOT NULL AUTO_INCREMENT,
-                          SName         Char(5)       Default NULL, 
+                          SName         Char(10)      Default NULL, 
                           Name          varchar(65)   Default NULL, 
                           SupervisorId  int           Default 0, 
                           PRIMARY KEY (`Id`),
-                          UNIQUE KEY uq_rdepartment_sname (SName),
-                          UNIQUE KEY uq_rdepartment_name  (Name)) ENGINE=InnoDB DEFAULT CHARSET=latin1; ";
+                          UNIQUE KEY (SName)) ENGINE=InnoDB DEFAULT CHARSET=latin1; ";
         await _sql.ExecuteCmd(sql, new { }, conn);
 
         //--- Department ----------------------------------------------------------------
@@ -1940,11 +1938,9 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
         string? sql = $@"CREATE TABLE  if not exists {schema}.RSection (
                           Id            int unsigned NOT NULL AUTO_INCREMENT,
                           DepartmentId  int           Default 0,
-                          SName         Char(5)       Default NULL, 
+                          SName         Char(10)      Default NULL, 
                           Name          varchar(65)   Default NULL, 
-                          PRIMARY KEY (`Id`),
-                          UNIQUE KEY uq_rsection_sname (DepartmentId, SName),
-                          UNIQUE KEY uq_rsection_name  (DepartmentId, Name)) ENGINE=InnoDB DEFAULT CHARSET=latin1; ";
+                          PRIMARY KEY (`Id`)) ENGINE=InnoDB DEFAULT CHARSET=latin1; ";
         await _sql.ExecuteCmd(sql, new { }, conn);
         //--- Section ----------------------------------------------------------------
         sql = $"select * from {schema}.RSection limit 1";
