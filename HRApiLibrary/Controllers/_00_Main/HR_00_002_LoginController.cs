@@ -3,7 +3,6 @@ using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.Models._00_Main;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MySqlX.XDevAPI;
 
 namespace HRApiLibrary.Controllers._00_Main;
 [AllowAnonymous]

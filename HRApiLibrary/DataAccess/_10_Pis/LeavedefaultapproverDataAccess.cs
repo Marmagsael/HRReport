@@ -44,7 +44,7 @@ public class LeavedefaultapproverDataAccess : ILeavedefaultapproverDataAccess
     public async Task<List<LeavedefaultapproverModel?>?> _02ByLvl(int? lvl, string? schema, string? conn)
     {
         string? sql = $@"select l.Id, l.Lvl, l.EmpmasId, l.Designation,  
-                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ',trim(e.EmpMidNm)) Fullname
+                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ',trim(ifnull(e.EmpMidNm,''))) Fullname
                         from {schema}.Leavedefaultapprover l 
                         left join {schema}.empmas e on e.Id = l.EmpmasId 
                         where Lvl = @Lvl 

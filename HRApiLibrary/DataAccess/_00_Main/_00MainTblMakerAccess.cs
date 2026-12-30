@@ -529,6 +529,7 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
                     EmployeeCnt     INT             NOT NULL DEFAULT 100,
                     TimeZone        VARCHAR (50)    NOT NULL DEFAULT 'Asia/Manila',
                     CoTypeCode      VARCHAR (10)    NOT NULL DEFAULT '',
+                    MaxPunchHours   INT             NOT NULL DEFAULT 24,
                     PRIMARY KEY (`Id`),
                     UNIQUE KEY uq_userscompany_companycode (CompanyCode)) Engine = InnoDB;";
         await _sql.ExecuteCmd(sql, new { }, connName);
@@ -567,6 +568,11 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
         if (!columns.Any(c => c.Field == "TimeZone"))
         {
             sql = $@"ALTER TABLE {schema}.UsersCompany ADD COLUMN TimeZone VARCHAR (50) NOT NULL DEFAULT 'Asia/Manila'";
+            await _sql.ExecuteCmd(sql, new { }, connName);
+        }
+        if (!columns.Any(c => c.Field == "MaxPunchHours"))
+        {
+            sql = $@"ALTER TABLE {schema}.UsersCompany ADD COLUMN MaxPunchHours INT NOT NULL DEFAULT 24";
             await _sql.ExecuteCmd(sql, new { }, connName);
         }
         if (!columns.Any(c => c.Field == "CoTypeCode"))

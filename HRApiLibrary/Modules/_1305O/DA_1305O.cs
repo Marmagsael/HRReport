@@ -63,7 +63,7 @@ public class DA_1305O : IDA_1305O
 
         string esel = @"e.empnumber EmpNumber, e.emplastnm EmpLastNm, e.empfirstnm EmpFirstNm, e.empmidnm EmpMidNm, e.datehired DateHired, e.separate Separate,
                         e.empbirth EmpBirth, e.empstat_ EmpStat_, e.tin Tin, e.sss Sss, e.hdmf Hdmf, e.pagibigno PagibigNo, e.phic Phic, e.sex_ Sex_,
-                        concat(ifnull(trim(e.emplastnm), ''), ', ', ifnull(trim(e.empfirstnm), ''), ' ', ifnull(left(trim(e.empmidnm), 1), '')) EmpName";
+                        concat(ifnull(trim(e.emplastnm), ''), ', ', ifnull(trim(e.empfirstnm), ''), ' ', ifnull(left(trim(ifnull(e.empmidnm,'')), 1), '')) EmpName";
         string esql = $@"select {esel} from {opis}.empmas e
                          union
                          select {esel} from {opis}.empmasarchieved e where e.empnumber not in (select empnumber from {opis}.empmas)";

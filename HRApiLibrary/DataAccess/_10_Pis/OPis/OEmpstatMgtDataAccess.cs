@@ -45,6 +45,12 @@ public class OEmpstatMgtDataAccess : IOEmpstatMgtDataAccess
         await _sql.ExecuteLegacyCmd<dynamic>(sql, new { EmpNumber = empnumber, NewStatus = newStatus, Separate = separate, Remarks = remarks }, conn);
     }
 
+    public async Task _03EmpStat(string? empnumber, string? statusCode, string? schema, string? conn)
+    {
+        string sql = $@"update {schema}.empmas set empstat_ = @Code where empnumber = @EmpNumber;";
+        await _sql.ExecuteLegacyCmd<dynamic>(sql, new { EmpNumber = empnumber, Code = statusCode }, conn);
+    }
+
     public async Task _01StatusMovement(string? empnumber, string? user, string? statFrom, string? statTo, string? module, string? schema, string? conn)
     {
         string sql = $@"insert into {schema}.empstatmovement (empnumber, user, stat_from, stat_to, datemove, module)
@@ -59,5 +65,6 @@ public interface IOEmpstatMgtDataAccess
     Task<string?> _02Remarks(string? empnumber, string? schema, string? conn);
     Task _01UpsertRemarks(string? empnumber, string? remarks, string? schema, string? conn);
     Task _03ChangeStatus(string? empnumber, string? newStatus, DateTime? separate, bool setSeparate, bool setRemarks, string? remarks, string? schema, string? conn);
+    Task _03EmpStat(string? empnumber, string? statusCode, string? schema, string? conn);
     Task _01StatusMovement(string? empnumber, string? user, string? statFrom, string? statTo, string? module, string? schema, string? conn);
 }

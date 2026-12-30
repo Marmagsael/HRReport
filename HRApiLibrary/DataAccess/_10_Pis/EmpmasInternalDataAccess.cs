@@ -29,7 +29,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
 
     public async Task<EmpmasInternalModel?> _02(int? id, string? schema, string? conn)
     {
-        string? sql = $@"select concat(trim(EmpLastNm),', ', trim(EmpFirstNm),' ' , trim(EmpMidNm)) Fullname, e.* from {schema}.Empmas e where e.Id = @Id";
+        string? sql = $@"select concat(trim(EmpLastNm),', ', trim(EmpFirstNm),' ' , trim(ifnull(EmpMidNm,''))) Fullname, e.* from {schema}.Empmas e where e.Id = @Id";
         var data = await _sql.FetchData<EmpmasInternalModel?, dynamic>(sql, new { Id = id }, conn);
         return data?.FirstOrDefault();
     }
@@ -51,7 +51,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
 
     public async Task<List<EmpmasInternalModel?>?> _02(string? schema, string? conn)
     {
-        string? sql = $@"select  concat(trim(EmpLastNm),', ', trim(EmpFirstNm),' ' , trim(EmpMidNm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(EmpLastNm),', ', trim(EmpFirstNm),' ' , trim(ifnull(EmpMidNm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
         var data = await _sql.FetchData<EmpmasInternalModel?, dynamic>(sql, new {  }, conn);
@@ -60,7 +60,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
     
     public async Task<List<EmpmasInternalModel?>?> _02byEmpnumber(string? empnumber, string? schema, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, 
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, 
                             e.*, s.Name EmpStatus  
                         from {schema}.Empmas e
                             left join {schema}.deprec    d on d.EmpmasId = e.Id
@@ -73,7 +73,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
 
     public async Task<List<EmpmasInternalModel?>?> _02byEmpnumber(string? empnumber, string? pisdb, string? paydb, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, 
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, 
                             e.*, s.Name EmpStatus, d.PayrollgrpId, g.Name  PayrollGrp 
                         from {pisdb}.Empmas e
                             left join {pisdb}.deprec        d on d.EmpmasId = e.Id
@@ -88,7 +88,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
     public async Task<List<EmpmasInternalModel?>?> _02FilterByName(string? name, string? schema, string? conn)
     {
         string? vname = "%"+name.Trim()+"%";
-        // string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, e.*  
+        // string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, e.*  
         //                 from {schema}.Empmas e
         //                 where e.EmplastNm like @Vname or e.EmpfirstNm like @Vname
         //                 order by EmpLastNm, EmpFirstNm, EmpMidNm";
@@ -106,7 +106,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
     public async Task<List<EmpmasInternalModel?>?> _02FilterByName(string? name, string? pisdb, string? paydb, string? conn)
     {
         string? vname = "%"+name.Trim()+"%";
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, 
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, 
                             e.*, s.Name EmpStatus, d.PayrollgrpId, g.Name  PayrollGrp 
                         from {pisdb}.Empmas e
                             left join {pisdb}.deprec        d on d.EmpmasId = e.Id
@@ -114,7 +114,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
                             left join {paydb}.payrollgrp    g on g.Id       = d.PayrollgrpId 
                         where   e.EmplastNm like @Vname     or 
                                 e.EmpfirstNm like @Vname    or 
-                                concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) like @Vname 
+                                concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) like @Vname 
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
         var data = await _sql.FetchData<EmpmasInternalModel?, dynamic>(sql, new { Vname = vname }, conn);
         return data;
@@ -124,7 +124,7 @@ public class EmpmasInternalDataAccess : IEmpmasInternalDataAccess
     public async Task<List<EmpmasInternalModel?>?> _02FilterByName(string? name, int? approverlvl, string? schema, string? conn)
     {
         string? vname = "%"+name.Trim()+"%";
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         where (e.EmplastNm like @Vname or e.EmpfirstNm like @Vname) and 
                                 Id not in (select EmpmasId from {schema}.LeaveDefaultApprover where Lvl = @Lvl )

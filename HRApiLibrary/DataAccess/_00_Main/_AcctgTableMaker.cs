@@ -3,7 +3,6 @@ using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._00_Main;
 using HRApiLibrary.Models._00_MainPis;
-using MySqlX.XDevAPI;
 using System.Xml.Linq;
 using HRApiLibrary.DataAccess._20_Pay.Interface;
 

@@ -366,6 +366,13 @@ protected override async Task OnAfterRenderAsync(bool firstRender)
 
         var now = await CompanyNow();
 
+        // -- the page stayed open past the limit : reload, it now offers Punch IN --
+        if (HRApiLibrary.Modules._12008O.DA_12008O.PunchIsExpired(Attpunches1_Current.PunchInDate, now, await _face._02MaxPunchHours(uc.SchemaUserPis!, uc.Conn!)))
+        {
+            NavigationManager.NavigateTo(NavigationManager.Uri, true);
+            return;
+        }
+
         AttdailyModel attDaily = new AttdailyModel()
         {
             EmpmasId    = uc?.UserId ?? 0,

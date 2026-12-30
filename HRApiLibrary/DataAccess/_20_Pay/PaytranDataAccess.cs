@@ -132,7 +132,7 @@ public class PaytranDataAccess : IPaytranDataAccess
 
     public async Task<List<PaytranModel?>?> _02ByTrn(string? trn, string? paydb, string? pisdb, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.empLastnm), ', ', trim(e.empfirstNm), '', trim(e.empMidNm)) EmpName, p.* from {paydb}.Paytran p 
+        string? sql = $@"select  concat(trim(e.empLastnm), ', ', trim(e.empfirstNm), '', trim(ifnull(e.empMidNm,''))) EmpName, p.* from {paydb}.Paytran p 
                         left join {pisdb}.Empmas e on e.Id = p.EmpmasId 
                         where Trn = @Trn";
         var data = await _sql.FetchData<PaytranModel?, dynamic>(sql, new { Trn = trn }, conn);

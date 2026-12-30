@@ -2,7 +2,7 @@ using HRApiLibrary.DataAccess._20_Pay.OPay;
 using HRApiLibrary.DataAccess._90_Utils;
 using Microsoft.Extensions.Configuration;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using Dapper;
 
 namespace HRApiLibrary.Tests._20_Pay;

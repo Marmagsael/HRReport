@@ -983,7 +983,7 @@ public class Da605DataAccess : IDa605DataAccess
     public async Task<List<EmpratesModel>> _02EmployeeToAdd(string? skey, string? trn, int? payrollgrpId, string? paydb, string? pisdb, string? conn)
     {
         var sql = $"""
-                    Select concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName, 
+                    Select concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName, 
                            g.Name PayrollGrpName, 
                            e.Id EmpmasId, e.EmpNumber, r.PayrollgrpId, r.EmpRate, 
                            r.PayrateId, r.UsePaygrpRates, r.RatePerHr, r.RatePerDay, r.RatePerMonth, r.RatePerYr, 
@@ -1200,7 +1200,7 @@ public class Da605DataAccess : IDa605DataAccess
     {
         var sql = $"""
                    Select distinct 
-                          t.EmpmasId, e.EmpNumber, concat(trim(e.EmpLastNm), ', ',trim(e.empFirstNm), ' ', trim(e.empmidNm)) EmpName, 
+                          t.EmpmasId, e.EmpNumber, concat(trim(e.EmpLastNm), ', ',trim(e.empFirstNm), ' ', trim(ifnull(e.empmidNm,''))) EmpName, 
                           t.Rate            Emprate, 
                           t.RateTypeId      PayrateId, 
                           el.PayrollgrpId, 

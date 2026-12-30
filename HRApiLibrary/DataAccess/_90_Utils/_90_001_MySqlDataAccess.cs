@@ -1,7 +1,7 @@
 ﻿using Dapper;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using Microsoft.Extensions.Configuration;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 using System.Data;
 
 namespace HRApiLibrary.DataAccess._90_Utils;

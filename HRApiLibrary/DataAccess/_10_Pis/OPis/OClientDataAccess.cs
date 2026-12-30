@@ -2,7 +2,6 @@ using HRApiLibrary.DataAccess._90_Utils;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._10_Pis.OPis;
 using HRApiLibrary.Models._90_Utils;
-using MySqlX.XDevAPI;
 
 namespace HRApiLibrary.DataAccess._10_Pis.OPis;
 
@@ -45,7 +44,7 @@ public class OClientDataAccess : IOClientDataAccess
                 await _sql.ExecuteLegacyCmd<dynamic>(sql, client, conn);
                 break;
             }
-            catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1062 && autoCode && attempt < 9 && !ex.Message.Contains("uq_client_clname"))
+            catch (MySqlConnector.MySqlException ex) when (ex.Number == 1062 && autoCode && attempt < 9 && !ex.Message.Contains("uq_client_clname"))
             {
             }
         }

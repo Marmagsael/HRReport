@@ -9,6 +9,7 @@
 
 @inject NotificationService _NotificationService;
 @inject DialogService       _DialogService;
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEmpstatMgtDataAccess _opisStat;
 
 
 <RadzenDialog />
@@ -496,10 +497,13 @@
             return;
         }
 
-        var updatedDeprec = UpdateDeprec(existingDeprec, V.Trandeployment);
+        var updatedDeprec = await UpdateDeprec(existingDeprec, V.Trandeployment);
 
         if (updatedDeprec != null)
         {
+            if (!string.IsNullOrWhiteSpace(UserClaims?.OpisDb))
+                await _opisStat._03EmpStat(V.Empmas.EmpNumber, "A", UserClaims.OpisDb, conn);
+
             var empTrnMov = new EmptranmovementModel()
             {
                EmpmasId     = V.Trandeployment.IdEmpmas,

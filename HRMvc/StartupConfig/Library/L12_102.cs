@@ -16,12 +16,16 @@ public class L12_102
 
     private readonly HRApiLibrary.Modules._12008O.IDA_12008O _zone;
 
+    private readonly HRApiLibrary.Modules._LeaveObConflict.IDA_LeaveObConflict _leaveOb;
+
     public L12_102(HRApiLibrary.Modules._12008O.IDA_12008O zone,
+                   HRApiLibrary.Modules._LeaveObConflict.IDA_LeaveObConflict leaveOb,
                    IOEmpmasDataAccess OEmpmas, 
                    IAtttemplateDataAccess attTemplate, 
                    IAttpunches1DataAccess attpunches1)
     {
         _zone           = zone;
+        _leaveOb        = leaveOb;
         _OEmpmas        = OEmpmas;
         _attTemplate    = attTemplate;
         _attpunches1     = attpunches1;
@@ -74,12 +78,17 @@ public class L12_102
         {
             v12_102.Attpunches1_Current = v12_102.Attpunches1_7days.FirstOrDefault();
             
-            if(v12_102.Attpunches1_Current.Status == "L")   
+            var zone = await _zone._02CompanyZone(pisdb!, conn!);
+            var now  = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
+            var max  = await _zone._02MaxPunchHours(pisdb!, conn!);
+
+            // -- closed, or the IN is older than the company limit : the next punch is a new IN --
+            if(v12_102.Attpunches1_Current.Status == "L"
+               || HRApiLibrary.Modules._12008O.DA_12008O.PunchIsExpired(v12_102.Attpunches1_Current.PunchInDate, now, max))
             {
                 v12_102.Attpunches1_Current = new();
                 v12_102.Attpunches1_Current.EmpmasId    = empmasid;
-                var zone = await _zone._02CompanyZone(pisdb!, conn!);
-                v12_102.Attpunches1_Current.PunchInDate = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone).Date;
+                v12_102.Attpunches1_Current.PunchInDate = now.Date;
                 v12_102.Attpunches1_Current.Status = "-";
             }
         }
@@ -88,6 +97,11 @@ public class L12_102
 
 
 
+
+        var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, await _zone._02CompanyZone(pisdb!, conn!)).Date;
+        var hits  = await _leaveOb._02(new() { EmpmasId = Math.Max(uc.EmpmasId ?? 0, 0), EmpNumber = uc.OempNumber, Start = today, End = today },
+                                       pisdb!, uc.OpisDb!, conn!);
+        v12_102.TodayLeaveOb = hits.Where(h => h.Status?.Trim() == "A").ToList();
 
         return v12_102;
     }

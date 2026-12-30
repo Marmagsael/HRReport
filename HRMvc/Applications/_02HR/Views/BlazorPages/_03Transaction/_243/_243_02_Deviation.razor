@@ -141,27 +141,6 @@
                             </div>
 
 
-                            @* Set Status To *@
-                            @*--- Status *@
-                            <div class="d-flex gap-2 py-1 pt-2">
-                                <div class="@lwidth p-2">Set Status To <span class="text-danger">*</span></div>
-                                <div class="w-100">
-                                    <div class="">
-                                        <RadzenDropDown TValue="int?"
-                                        @bind-Value="@V.TrandeviationAppr.EmpStatusId"
-                                        Data="@V.RempStatusList"
-                                        ValueProperty="Id"
-                                        TextProperty="Name"
-                                        Style="width: 100%; max-width: 405px;"
-                                        Name="ddRempStat"
-                                        Disabled=@V.SaveDisabled
-                                        /> 
-                                        @* modal, check the status to display in the dd *@
-                                        @* <button class="btn btn-sm b-btn-black-outline" @onclick="ShowStatusSettingModal" disabled=@V.SaveDisabled>...</button>  *@
-                                    </div>
-                                </div>
-                            </div>
-
                             @*--- Mark as Approve ---------------- *@
                             <div class="d-flex gap-2 py-2 d-none">
                                 <div class="@lwidth p-2"> &nbsp; </div>
@@ -243,6 +222,7 @@
         V.TrandeviationAppr!.TranNumber  = trnno;
         V.TrandeviationAppr.IdEmpmas    = V.Employee!.EmpmasId;
         V.TrandeviationAppr.Mode        = V.Mode ?? "Dev";
+        V.TrandeviationAppr.EmpStatusId = V.Employee.Empstatusid;
 
 
         //2. Insert record into trandevappr
@@ -254,9 +234,6 @@
             return;
         }
         V.TrandeviationAppr.Id = insertRes.Id;
-
-        //3. Check if status has changed
-        await UpdateDeprecAndMovement("Save");
 
         status          = "Success!";
         notifMessage    = "The record has been saved successfully.";
@@ -277,9 +254,6 @@
             return;
         }
 
-        //2. Check if status has changed
-        await UpdateDeprecAndMovement("Save");
-
         status          = "Success!";
         notifMessage    = "The record has been updated successfully.";
     }
@@ -293,8 +267,8 @@
         isLoading = true;
          StateHasChanged();   
 
-        //1. Check if Status has change
-        await UpdateDeprecAndMovement("Save");
+        //1. Status is not changed by a deviation : keep the current one on the transaction
+        V.TrandeviationAppr!.EmpStatusId = V.Employee!.Empstatusid;
 
         //2. Insert record in Trandevappr
         var trandev = ConvertToTrandev(V.TrandeviationAppr!);
@@ -355,7 +329,7 @@
 
         var inserDeviationRes = await _deviation._01(deviation, V.pisdb!, V.conn!);
 
-        if (deviation == null)
+        if (inserDeviationRes == null)
         {
             status = "Failed!";
             notifMessage = "Failed to post the record.";
@@ -363,7 +337,7 @@
         }
 
         V.Deviation = inserDeviationRes;
-        await UpdateDeprecAndMovement("Post");
+        await StampDeviation();
 
        
         status = "Success!";
@@ -377,51 +351,27 @@
         StateHasChanged();   
     }
 
-    private async Task UpdateDeprecAndMovement(string actionType)
+    private async Task StampDeviation()
     {
-        if (!IsDeviationObjectReady()) return;
-        if (V!.Employee == null) return;
+        int empmasId = V!.TrandeviationAppr!.IdEmpmas ?? 0;
 
-        //1. Get Status in Deprec
-        var deprec = await _deprec._02ByEmpnumber(V.Employee!.Empnumber!, V.pisdb!, V.conn!);
-        if (deprec == null) return;
+        await _deprec._03ByField(empmasId, "IsOnDeviation", 1, V.pisdb!, V.conn!);
+        await _deprec._03ByField(empmasId, "IdDeviation", V.Deviation!.Id ?? 0, V.pisdb!, V.conn!);
 
-        if (actionType == "Save" && deprec.Empstatusid == V.TrandeviationAppr!.EmpStatusId) return;
-
-        int userId      = UserClaims!.UserId ?? -1;
-        string remarks  = "Deviation: Changed Status";
-
-        //2. Update record in Deprec
-        deprec.Empstatusid = V.TrandeviationAppr!.EmpStatusId;
-        if (actionType == "Post")
-        {
-            deprec.IsOnDeviation    = 1;
-            deprec.IdDeviation      = V.Deviation!.Id;
-            remarks = "Deviation: Posted";
-        }
-
-        await _deprec._03(deprec, V.pisdb!, V.conn!);
-
-
-        //3. Insert record in Emptranmovement
         var emptranmov = new EmptranmovementModel
         {
-            EmpmasId        = V.TrandeviationAppr.IdEmpmas,
+            EmpmasId        = empmasId,
             MovDate         = V.TrandeviationAppr.PrepDate,
             MovNumber       = V.TrandeviationAppr.TranNumber,
-            UserId          = userId,
+            UserId          = UserClaims!.UserId ?? -1,
             DateRecorded    = DateTime.Now,
             TranStart       = V.TrandeviationAppr.PrepDate,
             TranEnd         = DateTime.MinValue,
-            Remarks         = remarks,
+            Remarks         = "Deviation: Posted",
             EmpStatusId     = V.TrandeviationAppr.EmpStatusId
         };
 
-        var emptrnmovInsertRes = await _emptrnmov._01(emptranmov, V.pisdb!, V.conn!);
-        if (emptrnmovInsertRes != null)
-        {
-            V.Employee.Empstatusid = V.TrandeviationAppr.EmpStatusId;
-        }
+        await _emptrnmov._01(emptranmov, V.pisdb!, V.conn!);
     }
 
 
@@ -455,7 +405,6 @@
         if (td.ReportDate == null || td.ReportDate == DateTime.MinValue) return ShowValidationError();
         if (td.OccurDate == null || td.OccurDate == DateTime.MinValue) return ShowValidationError();
         if (string.IsNullOrWhiteSpace(td.Allegation)) return ShowValidationError();
-        if (td.EmpStatusId == 0) return ShowValidationError();
         if (string.IsNullOrWhiteSpace(td.Remarks)) return ShowValidationError();
         if (string.IsNullOrWhiteSpace(td.Link)) return ShowValidationError();
 

@@ -1,4 +1,3 @@
-﻿using Google.Protobuf.WellKnownTypes;
 
 namespace HRApiLibrary.Models._20_Pay;
 

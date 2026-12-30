@@ -1,6 +1,6 @@
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Modules._2308O;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 
 namespace HRApiLibrary.Modules._12111O;
 

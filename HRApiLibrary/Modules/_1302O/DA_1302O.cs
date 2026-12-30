@@ -15,7 +15,7 @@ public class DA_1302O : IDA_1302O
         var res = new M1302_Fetch();
 
         string esql = $@"select trim(x.empnumber) EmpNumber,
-                                concat(trim(e.emplastnm), ', ', trim(e.empfirstnm), ' ', trim(e.empmidnm)) EmpName,
+                                concat(trim(e.emplastnm), ', ', trim(e.empfirstnm), ' ', trim(ifnull(e.empmidnm,''))) EmpName,
                                 trim(e.client_) PayGrpCd, trim(c.clname) PayGrp, trim(s.name) EmpStatus, trim(e.taxcode) TaxCode, ifnull(ex.exemption, 0) Exemption
                          from (select distinct empnumber from {opay}.tbltran where left(trn, 2) = @Yy and acctnumber = 'D001') x
                               left join {opis}.empmas e on e.empnumber = x.empnumber

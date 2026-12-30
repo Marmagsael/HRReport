@@ -115,6 +115,9 @@ public class DA_12008O : IDA_12008O
         }
         else open = (await _punches._02NoPunchOut(systemId, pisdb, conn))?.FirstOrDefault(x => x != null);
 
+        // -- an IN older than the company limit stays without OUT : this punch is a new IN --
+        if (open != null && PunchIsExpired(open.PunchInDate, now, await _02MaxPunchHours(pisdb, conn))) open = null;
+
         if (open == null)
         {
             var at = (await _tpl._02s(systemId, pisdb, conn))?.FirstOrDefault(x => x != null) ?? (await _tpl._02NoSchedule(systemId, pisdb, conn))!;
@@ -192,7 +195,7 @@ public class DA_12008O : IDA_12008O
         var zone = await CompanyZone(pisdb, conn);
 
         var open = (await _punches._02NoPunchOut(emp.SystemId, pisdb, conn))?.FirstOrDefault(x => x != null);
-        if (open != null) { st.NextAction = "OUT"; st.LastAt = open.PunchInDate; st.LastType = "IN"; st.LastAtUtc = open.PunchInDate == null ? null : ToUtc(open.PunchInDate.Value, zone); return st; }
+        if (open != null && !PunchIsExpired(open.PunchInDate, TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone), await _02MaxPunchHours(pisdb, conn))) { st.NextAction = "OUT"; st.LastAt = open.PunchInDate; st.LastType = "IN"; st.LastAtUtc = open.PunchInDate == null ? null : ToUtc(open.PunchInDate.Value, zone); return st; }
 
         var last = (await _punches._02LastPunches(emp.SystemId, 1, pisdb, conn))?.FirstOrDefault(x => x != null);
         if (last != null)
@@ -202,6 +205,23 @@ public class DA_12008O : IDA_12008O
         }
         return st;
     }
+
+    public async Task<int> _02MaxPunchHours(string pisdb, string conn)
+    {
+        try
+        {
+            var r = await _sql.FetchData<int, dynamic>("select MaxPunchHours from Main.UsersCompany where PISSchema = @Pis limit 1", new { Pis = pisdb }, conn);
+            if (r.FirstOrDefault() > 0) return r.First();
+        }
+        catch (Exception ex) { Console.Error.WriteLine("MaxPunchHours not read: " + ex.Message); }
+        return 24;
+    }
+
+    public async Task _03MaxPunchHours(string pisdb, int hours, string conn) =>
+        await _sql.ExecuteCmd("update Main.UsersCompany set MaxPunchHours = @Hours where PISSchema = @Pis", new { Hours = hours, Pis = pisdb }, conn);
+
+    public static bool PunchIsExpired(DateTime? punchIn, DateTime now, int maxHours) =>
+        punchIn != null && now - punchIn.Value > TimeSpan.FromHours(maxHours);
 
     // -- Time of the punch follows the company time zone (Main.UsersCompany.TimeZone, default Asia/Manila), not the server clock --
     public Task<TimeZoneInfo> _02CompanyZone(string pisdb, string conn) => CompanyZone(pisdb, conn);
@@ -273,6 +293,8 @@ public interface IDA_12008O
     Task<List<string>> _02OwnSamples(int empmasId, string pisdb, string conn);
     Task<M12008_MobileStatus> _02MobileStatus(int empmasId, string pisdb, string opisdb, string conn);
     Task<TimeZoneInfo> _02CompanyZone(string pisdb, string conn);
+    Task<int> _02MaxPunchHours(string pisdb, string conn);
+    Task _03MaxPunchHours(string pisdb, int hours, string conn);
     Task<string?> _02CompanyZoneId(string pisdb, string conn);
     Task _03CompanyZoneId(string pisdb, string zoneId, string conn);
 }

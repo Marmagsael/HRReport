@@ -18,8 +18,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using MySql.Data.MySqlClient;
-using MySqlX.XDevAPI;
+using MySqlConnector;
 using System.Security.Claims;
 
 namespace HRMvc.Controllers.Main;

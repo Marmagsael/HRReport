@@ -16,12 +16,10 @@ public class DeviationDataAccess : IDeviationDataAccess
 
     public async Task<DeviationModel?> _01(DeviationModel deviation, string? schema, string? conn)
     {
-        string? sql = $@"Insert into {schema}.Deviation (Control_No, Prep_ById, Prep_Dt, CoId, EmpNumber, Dev_NO, Occur_Dt, Freq_No, Penalty_No, Appr_BYId, Appr_DT, DevStart, DevEnd) values (@Control_No, @Prep_ById, @Prep_Dt, @CoId, @EmpNumber, @Dev_NO, @Occur_Dt, @Freq_No, @Penalty_No, @Appr_BYId, @Appr_DT, @DevStart, @DevEnd)";
-        await _sql.ExecuteCmd<dynamic>(sql, deviation, conn);
+        string? sql = $@"Insert into {schema}.Deviation (Control_No, Prep_ById, Prep_Dt, CoId, EmpNumber, Dev_NO, Occur_Dt, Freq_No, Penalty_No, Appr_BYId, Appr_DT, DevStart, DevEnd) values (@Control_No, @Prep_ById, @Prep_Dt, @CoId, @EmpNumber, @Dev_NO, @Occur_Dt, @Freq_No, @Penalty_No, @Appr_BYId, @Appr_DT, @DevStart, @DevEnd);
+                        SELECT * FROM {schema}.Deviation WHERE Id = LAST_INSERT_ID();";
 
-        sql = $@"SELECT * FROM {schema}.Deviation WHERE ID = (SELECT @@IDENTITY)";
-
-        var res = await _sql.FetchData<DeviationModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<DeviationModel?, dynamic>(sql, deviation, conn);
 
         return res.FirstOrDefault();
     }

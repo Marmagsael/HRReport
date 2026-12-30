@@ -16,6 +16,7 @@
    ===================================================================================== *@
 
 <RadzenDialog />
+<link rel="stylesheet" href="css/ob-request.css" />
 <RadzenNotification />
 @inject DialogService       _DialogService
 @inject NotificationService _NotificationService
@@ -117,6 +118,7 @@
 }
 
 <div class="card-body p-0 @(IsLocked ? "" : " disabled-div-75 ")">
+    <div class="ob-legend"><span class="ob-star">*</span> Required field</div>
     <table class="table table-small table-bordered">
         <tbody>
             @* --- Control No. / Status ------------------------------------ *@
@@ -137,7 +139,7 @@
 
             @* --- Date Filed ------------------------------------ *@
             <tr>
-                <td class="w-150p align-middle">Date Filed<span class="txt-red">*</span></td>
+                <td class="w-150p align-middle">Date Filed<span class="ob-star">*</span></td>
                 <td class="p-1">
                     <RadzenDatePicker @bind-Value="ob.DateApplied"
                         DateFormat="MM/dd/yyyy"
@@ -148,10 +150,10 @@
 
             @* --- Date Covered ------------------------------------ *@
             <tr>
-                <td class="align-middle">Date Covered<span class="txt-red">*</span></td>
+                <td class="align-middle">Date Covered<span class="ob-star">*</span></td>
                 <td class="p-1">
                     <div class="d-flex gap-2">
-                        <div class="w-50p p-2 d-flex align-items-center">Start<span class="txt-red">*</span></div>
+                        <div class="w-50p p-2 d-flex align-items-center">Start<span class="ob-star">*</span></div>
                         <div class="w-150p">
                             <RadzenDatePicker @bind-Value="ob.ObStart"
                                 Change="DatesChanged"
@@ -161,7 +163,7 @@
                         </div>
                     </div>
                     <div class="d-flex gap-2 mt-1">
-                        <div class="w-50p p-2 d-flex align-items-center">End<span class="txt-red">*</span></div>
+                        <div class="w-50p p-2 d-flex align-items-center">End<span class="ob-star">*</span></div>
                         <div class="w-150p">
                             <RadzenDatePicker @bind-Value="ob.ObEnd"
                                 Change="DatesChanged"
@@ -179,32 +181,32 @@
 
             @* --- Destination ------------------------------------ *@
             <tr>
-                <td class="w-150p">Destination<span class="txt-red">*</span></td>
-                <td class="p-1">
+                <td class="w-150p">Destination<span class="ob-star">*</span></td>
+                <td class="p-1 @Need(string.IsNullOrWhiteSpace(ob.Destination))">
                     <RadzenTextArea @bind-Value="ob.Destination" MaxLength="150" Rows="2" Style="width:100%;" />
                 </td>
             </tr>
 
             @* --- Purpose ------------------------------------ *@
             <tr>
-                <td class="w-150p">Purpose<span class="txt-red">*</span></td>
-                <td class="p-1">
+                <td class="w-150p">Purpose<span class="ob-star">*</span></td>
+                <td class="p-1 @Need(string.IsNullOrWhiteSpace(ob.Purpose))">
                     <RadzenTextArea @bind-Value="ob.Purpose" MaxLength="250" Rows="3" Style="width:100%;" />
                 </td>
             </tr>
 
             @* --- Contact Person ------------------------------------ *@
             <tr>
-                <td class="w-150p">Contact Person<span class="txt-red">*</span></td>
-                <td class="p-1">
+                <td class="w-150p">Contact Person<span class="ob-star">*</span></td>
+                <td class="p-1 @Need(string.IsNullOrWhiteSpace(ob.ContactPerson))">
                     <RadzenTextBox @bind-Value="ob.ContactPerson" MaxLength="100" Style="width:250px;" />
                 </td>
             </tr>
 
             @* --- Contact # ------------------------------------ *@
             <tr>
-                <td class="w-150p">Contact #<span class="txt-red">*</span></td>
-                <td class="p-1">
+                <td class="w-150p">Contact #<span class="ob-star">*</span></td>
+                <td class="p-1 @Need(string.IsNullOrWhiteSpace(ob.TelNo))">
                     <RadzenTextBox @bind-Value="ob.TelNo" MaxLength="45" Style="width:250px;" />
                 </td>
             </tr>
@@ -241,7 +243,7 @@
                         </div>
 
                         @* --- Final Approver *@
-                        <div class="w-50 p-1">
+                        <div class="w-50 p-1 @Need(!(ob.Approver2Id > 0))">
                             <RadzenDropDown Data="@finalApprovers"
                                 TextProperty="ApproverName"
                                 ValueProperty="ApproverId"
@@ -255,7 +257,7 @@
                                     </div>
                                 </Template>
                             </RadzenDropDown>
-                            <div class="text-center">Final Approver <span class="text-danger">*</span></div>
+                            <div class="text-center">Final Approver <span class="ob-star">*</span></div>
                         </div>
                     </div>
                 </td>
@@ -584,6 +586,7 @@
     };
     string  center_xy => "d-flex justify-content-center align-items-center";
 
+    string Need(bool empty) => IsLocked && empty ? "ob-need" : "";
     bool IsLocked => ob.Status is "N" or "S" or "R";      // R : returned, requestor may edit again
     bool IsHdrValid => ob.ObEnd.Date >= ob.ObStart.Date
                     && dtls.Any()

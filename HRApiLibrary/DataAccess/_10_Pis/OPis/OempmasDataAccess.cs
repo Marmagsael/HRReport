@@ -1,4 +1,3 @@
-using Google.Protobuf.WellKnownTypes;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._00_Main;
 using HRApiLibrary.Models._00_MainPis;
@@ -169,7 +168,7 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
     public async Task<List<OEmpmasModel?>?> _02By1stLetterRange(string? firstLetter, string? secondLetter, string? schema = "MainPis", string? conn = "MySqlConn")
     {
 
-        string? sql = $@"select e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName, e.EmpStat_
+        string? sql = $@"select e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName, e.EmpStat_
                         from {schema}.Empmas e 
                         where left(trim(e.EmpLastNm),1) between @FirstLetter and @SecondLetter
                         order by e.EmplastNm, e.EmpFirstNm";
@@ -180,7 +179,7 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
     public async Task<List<OEmpmasModel?>?> _02By1stLetterRangeByStatus(string? firstLetter,  string? secondLetter, List<string> statuses, string? schema = "MainPis", string? conn = "MySqlConn")
     {
 
-        string? sql = $@"select e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName, e.EmpStat_
+        string? sql = $@"select e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName, e.EmpStat_
                         from {schema}.Empmas e 
                         where left(trim(e.EmpLastNm),1) between @FirstLetter and @SecondLetter and e.empstat_ in @Statuses
                         order by e.EmplastNm, e.EmpFirstNm";
@@ -191,7 +190,7 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
     public async Task<List<OEmpmasModel?>?> _02SearchNameByStatus(string? skey, List<string> statuses,  string? schema = "MainPis", string? conn = "MySqlConn")
     {
         string? searchKey = $"{skey}%";
-        string? sql = $@"select  e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName,  e.EmpStat_
+        string? sql = $@"select  e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName,  e.EmpStat_
                         from {schema}.Empmas e 
                         where (e.EmpLastNm like @SearchKey or e.EmpFirstNm like @SearchKey
                                or e.EmpMidNm like @SearchKey or e.EmpNumber like @SearchKey)
@@ -205,7 +204,7 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
     public async Task<List<OEmpmasModel?>?> _02SearchName(string? skey, string? schema = "MainPis", string? conn = "MySqlConn")
     {
         string? searchKey = $"{skey}%";
-        string? sql = $@"select  e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName 
+        string? sql = $@"select  e.Empnumber, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName 
                         from {schema}.Empmas e 
                         where e.EmpLastNm like @SearchKey or e.EmpFirstNm like @SearchKey
                         order by e.EmplastNm, e.EmpFirstNm";
@@ -250,12 +249,12 @@ public class OEmpmasDataAccess : IOEmpmasDataAccess
                                 : "LOWER(TRIM(e.Empnumber)) = LOWER(TRIM(@Empnumber))";
 
         var sql = $@"SELECT e.empnumber, e.email, 
-                           concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName 
+                           concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName 
                             FROM {schema}.Empmas e 
                             WHERE {condition}
                             UNION
                             SELECT e.empnumber, e.email, 
-                                   concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName 
+                                   concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName 
                             FROM {schema}.empmasarchieved e 
                             WHERE {condition}";
 

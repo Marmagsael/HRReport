@@ -2,7 +2,6 @@
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._00_MainPis;
 using HRApiLibrary.Models._10_Pis;
-using Org.BouncyCastle.Asn1.Misc;
 
 namespace HRApiLibrary.DataAccess._10_Pis;
 
@@ -27,7 +26,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<List<PisEmpmasModel?>?> _02(string? schema, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ' , trim(e.EmpMidNm)) Fullname, e.*,  s.Name EmpStat_,  
+        string? sql = $@"select  concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ' , trim(ifnull(e.EmpMidNm,''))) Fullname, e.*,  s.Name EmpStat_,  
                                 d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation
                         from {schema}.Empmas e
                         left join {schema}.Deprec          d      on d.EmpmasId    = e.Id
@@ -39,7 +38,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<PisEmpmasModel?> _02ByEmpnumber(string? empnumber, string? schema, string? conn)
     {
-        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*, 
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS Fullname, e.*, 
                         s.Name AS EmpStat_, s.Id AS EmpStatId,
                         d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation, d.DepDate DeploymentDate,
                         rd.Name AS DeploymentName
@@ -55,7 +54,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<List<PisEmpmasModel?>?> _02EmpByStatus(List<int> empstatusId, string? schema, string? conn)
     {
-        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*    
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS Fullname, e.*    
                         FROM {schema}.Empmas e    
                         LEFT JOIN {schema}.Deprec d ON d.EmpmasId = e.Id
                         WHERE d.EmpStatusId IN @Ids
@@ -67,7 +66,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
     // Detailed 
     public async Task<List<PisEmpmasModel?>?> _02ForDeployment(string? schema, string? conn)
     {
-        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*,
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS Fullname, e.*,
                         s.Name AS EmpStat_, s.Id AS EmpStatId,
                         d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation, d.DepDate DeploymentDate,
                         rd.Name AS DeploymentName
@@ -84,7 +83,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
     public async Task<List<PisEmpmasModel?>?> _02Search(string? text, string? schema, string? conn)
     {
         string? like = "%" + (text ?? string.Empty).Trim() + "%";
-        string? sql = $@"select concat(trim(e.EmpLastNm), ', ', trim(e.EmpFirstNm), ' ', trim(e.EmpMidNm)) Fullname, e.*
+        string? sql = $@"select concat(trim(e.EmpLastNm), ', ', trim(e.EmpFirstNm), ' ', trim(ifnull(e.EmpMidNm,''))) Fullname, e.*
                         from {schema}.Empmas e
                         where e.EmpNumber like @Like or e.EmpLastNm like @Like or e.EmpFirstNm like @Like or e.EmpMidNm like @Like
                         order by e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm
@@ -94,7 +93,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<List<PisEmpmasModel?>?> _02Deployed(string? schema, string? conn)
     {
-        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*,
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS Fullname, e.*,
                         s.Name AS EmpStat_, s.Id AS EmpStatId,
                         d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation, d.DepDate DeploymentDate, d.IdDeployment AS DeploymentId,
                         rd.Name AS DeploymentName
@@ -108,7 +107,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
         return data;
     }
 
-    private static string DeployedSelect(string? schema) => $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*,
+    private static string DeployedSelect(string? schema) => $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS Fullname, e.*,
                         s.Name AS EmpStat_, s.Id AS EmpStatId,
                         d.DepDate DeploymentDate, d.IdDeployment AS DeploymentId,
                         rd.Name AS DeploymentName
@@ -134,7 +133,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<List<PisEmpmasModel?>?> _02ByStatus(List<int> empstatusId, string? schema, string? conn)
     {
-        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*, 
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS Fullname, e.*, 
                         s.Name AS EmpStat_, s.Id AS EmpStatId,
                         d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation, d.DepDate DeploymentDate,
                         rd.Name AS DeploymentName
@@ -151,7 +150,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<PisEmpmasModel?> _02BySystemId(int? systemId, string? schema, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.EmpLastNm),', ' ,trim(e.EmpFirstNm),' ' , trim(e.EmpMidNm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(e.EmpLastNm),', ' ,trim(e.EmpFirstNm),' ' , trim(ifnull(e.EmpMidNm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         where SystemId = @SystemId 
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
@@ -161,7 +160,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<List<PisEmpmasModel?>?> _02BySystemIds(int? systemId, string? schema, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.EmpLastNm),', ' ,trim(e.EmpFirstNm),' ' , trim(e.EmpMidNm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(e.EmpLastNm),', ' ,trim(e.EmpFirstNm),' ' , trim(ifnull(e.EmpMidNm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         where SystemId = @SystemId 
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
@@ -172,7 +171,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<List<PisEmpmasModel?>?> _02BySystemIdLst(int? systemId, string? schema, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.EmpLastNm), ', ', trim(e.EmpFirstNm),' ' , trim(e.EmpMidNm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(e.EmpLastNm), ', ', trim(e.EmpFirstNm),' ' , trim(ifnull(e.EmpMidNm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         where SystemId = @SystemId 
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
@@ -182,7 +181,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
     
     public async Task<List<PisEmpmasModel?>?> _02ByEmpnumbers(string? empnumber, string? schema, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.EmpLastNm), ', ', trim(e.EmpFirstNm),' ' , trim(e.EmpMidNm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(e.EmpLastNm), ', ', trim(e.EmpFirstNm),' ' , trim(ifnull(e.EmpMidNm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         where Empnumber = @Empnumber 
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
@@ -193,7 +192,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
 
     public async Task<List<PisEmpmasModel?>?> _02ByEmpIds(List<int> ids, string? schema, string? conn)
     {
-        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(e.EmpMidNm)) AS Fullname, e.*, 
+        string? sql = $@"SELECT CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS Fullname, e.*, 
                         s.Name AS EmpStat_, s.Id AS EmpStatId,
                         d.IsOnDeviation, d.IdDeviation, d.IsOnDiciplinary, d.IsOnInvestigation, d.DepDate DeploymentDate,
                         rd.Name AS DeploymentName
@@ -210,7 +209,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
     public async Task<List<PisEmpmasModel?>?> _02FilterByName(string? name, string? schema, string? conn)
     {
         string? vname = "%" + name.Trim() + "%";
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         where e.EmplastNm like @Vname or e.EmpfirstNm like @Vname or e.Empmidnm like @Vname
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
@@ -221,7 +220,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
     public async Task<List<PisEmpmasModel?>?> _02FilterByName(string? name, int? approverlvl, string? schema, string? conn)
     {
         string? vname = "%" + name.Trim() + "%";
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, e.*  
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, e.*  
                         from {schema}.Empmas e
                         where (e.EmplastNm like @Vname or e.EmpfirstNm like @Vname) and 
                                 Id not in (select EmpmasId from {schema}.LeaveDefaultApprover where Lvl = @Lvl )

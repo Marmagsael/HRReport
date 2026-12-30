@@ -5,7 +5,7 @@ using HRApiLibrary.Models._20_Pay;
 using HRApiLibrary.Models._90_Utils;
 using System.Diagnostics.Metrics;
 using Microsoft.Extensions.Configuration;
-using MySql.Data.MySqlClient;
+using MySqlConnector;
 
 namespace HRApiLibrary.DataAccess._20_Pay;
 

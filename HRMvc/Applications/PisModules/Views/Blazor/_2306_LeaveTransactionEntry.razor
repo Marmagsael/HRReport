@@ -13,10 +13,12 @@
 @inject IAttpunches1DataAccess _attPunches
 @inject HRMvc.StartupConfig.ClientTerminalService _terminal
 
+<link rel="stylesheet" href="css/ob-request.css?v=3" />
+
 <TelerikRootComponent>
 
     <TelerikNotification @ref="@NotificationRef"
-                         HorizontalPosition="@NotificationHorizontalPosition.Right"
+                         HorizontalPosition="@NotificationHorizontalPosition.Left"
                          VerticalPosition="@NotificationVerticalPosition.Top"
                          AnimationType="@AnimationType.SlideLeft" />
 
@@ -45,6 +47,7 @@
             <div class="px-2 ps-md-3 pt-3">
 
                 <div class="card py-2 px-3 mb-2">
+                    <div class="ob-legend pt-0 px-0"><span class="ob-star">*</span> Required field</div>
                     @* --- Control Number --- *@
                     <div class="d-flex flex-column flex-md-row mb-2">
                         <label class="fw-normal w-180p">Control Number</label>
@@ -56,7 +59,7 @@
 
                     @* -- Date Filed --- *@
                     <div class="d-flex flex-column flex-md-row mb-2">
-                        <label class="fw-normal w-180p">Date Filed</label>
+                        <label class="fw-normal w-180p">Date Filed<span class="ob-star">*</span></label>
                         <div class="col-12 col-md-7 col-lg-3">
                             <TelerikDatePicker Value="@LvDate" ValueChanged="@((DateTime v) => DateFiledChanged(v))" ValueExpression="@(() => LvDate)"
                                                Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" />
@@ -70,8 +73,8 @@
 
                         @* -- Employee Number --- *@
                         <div class="d-flex flex-column flex-md-row mb-2">
-                            <label class="fw-normal w-180p">Employee Number</label>
-                            <div class="col-12 col-md-7 col-lg-3">
+                            <label class="fw-normal w-180p">Employee Number<span class="ob-star">*</span></label>
+                            <div class="col-12 col-md-7 col-lg-3 @Need(string.IsNullOrEmpty(EmpName))">
                                 <TelerikTextBox Value="@EmpNumber" ValueChanged="@((string v) => EmpNumberChanged(v))" ValueExpression="@(() => EmpNumber)"
                                                 MaxLength="5"
                                                 Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" TabIndex="3">
@@ -115,8 +118,8 @@
 
                         @* --- Leave Type --- *@
                         <div class="d-flex flex-column flex-md-row mb-2">
-                            <label class="fw-normal w-180p">Leave Type</label>
-                            <div class="col-12 col-md-7 col-lg-5">
+                            <label class="fw-normal w-180p">Leave Type<span class="ob-star">*</span></label>
+                            <div class="col-12 col-md-7 col-lg-5 @Need(string.IsNullOrWhiteSpace(LeaveCode))">
                                 <TelerikDropDownList Data="@LeaveTypes" Value="@LeaveCode" ValueChanged="@((string v) => LeaveCodeChanged(v))" ValueExpression="@(() => LeaveCode)"
                                                      TextField="Name" ValueField="Code"
                                                      DefaultText="Select an item..." Filterable="true" TabIndex="4">
@@ -147,7 +150,7 @@
 
                         @* -- From --- *@
                         <div class="d-flex flex-column flex-md-row mb-2">
-                            <label class="fw-normal w-180p">From</label>
+                            <label class="fw-normal w-180p">From<span class="ob-star">*</span></label>
                             <div class="col-12 col-md-7 col-lg-3">
                                 <TelerikDatePicker Value="@LvStart" ValueChanged="@((DateTime v) => StartChanged(v))" ValueExpression="@(() => LvStart)"
                                                    Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" TabIndex="6" />
@@ -156,7 +159,7 @@
 
                         @* -- To --- *@
                         <div class="d-flex flex-column flex-md-row mb-2">
-                            <label class="fw-normal w-180p">To</label>
+                            <label class="fw-normal w-180p">To<span class="ob-star">*</span></label>
                             <div class="col-12 col-md-7 col-lg-3">
                                 <TelerikDatePicker Value="@LvEnd" ValueChanged="@((DateTime v) => EndChanged(v))" ValueExpression="@(() => LvEnd)"
                                                    Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" TabIndex="7" />
@@ -170,7 +173,7 @@
 
                         @* -- Number of Days --- *@
                         <div class="d-flex flex-column flex-md-row mb-2">
-                            <label class="fw-normal w-180p">Number of Days</label>
+                            <label class="fw-normal w-180p">Number of Days<span class="ob-star">*</span></label>
                             <div class="col-12 col-md-7 col-lg-3">
                                 <TelerikNumericTextBox @bind-Value="@NoDays" Format="N2" Decimals="2" Min="0.5m" Max="@RangeDays" Step="0.5m" Class="text-end"
                                                        Rounded="@ThemeConstants.TextBox.Rounded.Large" FillMode="@ThemeConstants.TextBox.FillMode.Solid" TabIndex="8" />
@@ -619,6 +622,8 @@
     }
 
     // ---------------- Save / Delete (old PIS : leave1) ----------------
+    private static string Need(bool empty) => empty ? "ob-need" : "";
+
     private async Task SaveLeave()
     {
         if (string.IsNullOrWhiteSpace(EmpNumber) || !string.IsNullOrEmpty(EmpError) || EmpName == "") { NotificationRef.Show("Choose an employee.", ThemeConstants.Notification.ThemeColor.Warning); return; }

@@ -32,15 +32,36 @@
         <div class="d-flex gap-2 w-100 mt-3">
             @*--- Left ---*@
             <div class="w-50">
+                @if (V12_102?.TodayLeaveOb.Count is null or 0)
+                {
+                    <div class="mb-2">
+                        <_12_102_Body_Punch 
+                            OEmpmass            = "@OEmpmass" 
+                            uc                  = "@UserClaims" 
+                            Attpunches1_Current = "@V12_102.Attpunches1_Current" 
+                            Atttemplate         = "@V12_102.Atttemplates.FirstOrDefault()" />
+                    </div>
+                }
+                else
+                {
+                    <link rel="stylesheet" href="css/away-notice.css" />
+                    @foreach (var away in V12_102.TodayLeaveOb)
+                    {
+                        var isLeave = away.Kind == "Leave";
+                        <div class="away-notice @(isLeave ? "away-leave" : "away-ob") mb-2">
+                            <div class="away-icon"><i class="fa-solid @(isLeave ? "fa-umbrella-beach" : "fa-briefcase")"></i></div>
+                            <div>
+                                <div class="away-title">@(isLeave ? "You are on leave today" : "You are on official business today")</div>
+                                <div class="away-dates">
+                                    @(away.Start?.Date == away.End?.Date ? $"{away.Start:MMM dd, yyyy}" : $"{away.Start:MMM dd, yyyy} to {away.End:MMM dd, yyyy}")
+                                    <span class="away-badge">Approved</span>
+                                </div>
+                                <div class="away-note">Punch IN / OUT is not needed.</div>
+                            </div>
+                        </div>
+                    }
+                }
                 <div>
-                    
-                    <_12_102_Body_Punch 
-                        OEmpmass            = "@OEmpmass" 
-                        uc                  = "@UserClaims" 
-                        Attpunches1_Current = "@V12_102.Attpunches1_Current" 
-                        Atttemplate         = "@V12_102.Atttemplates.FirstOrDefault()" />
-                </div>
-                <div class="mt-2">
                     
                     <_12_102_AttTemplate AttTemplate="@V12_102.Atttemplates.FirstOrDefault()" />
                 </div>

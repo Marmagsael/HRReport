@@ -116,10 +116,11 @@
 
         v.QualifiedEmployeeList     = new();
         v.QualifiedEmployeeListGrid    = new();
-        //Get By Status
-        if (v.DefaultStatusList != null && v.DefaultStatusList.Any())
+        //Get By Status : every status that is not resigned
+        var statuses = await _status._02(v.pisdb!, v.conn!) ?? new();
+        List<int> statusIds = statuses.Where(s => s != null && (s.Isresigned ?? 0) == 0).Select(s => s!.Id ?? 0).ToList();
+        if (statusIds.Any())
         {
-            List<int> statusIds = v.DefaultStatusList.Select(s => s.REmpstatId ?? 0).ToList();
             var rec = await _deprec._02ByStatusIds(statusIds, v.pisdb!, v.conn!) ?? new();
             qualifiedEmployeesByStatus = rec
             .Where(s => s != null && (s.IdDeployment != 0 &&

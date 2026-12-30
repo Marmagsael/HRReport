@@ -4,7 +4,6 @@ using HRApiLibrary.DataAccess._20_Pay.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._00_MainPis;
 using HRApiLibrary.Models._10_Pis;
-using MySqlX.XDevAPI;
 using System;
 
 namespace HRApiLibrary.DataAccess._00_Main;
@@ -2188,8 +2187,6 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                                 (1,   'AGAINST PERSONAL/COMPANY PROPERTY', 'G', 1, 0),
                                 (2,   'AGAINTS COMPANY INTEREST (ACI)', 'G', 1, 0),
                                 (3,   'AGAINST PUBLIC MORAL', 'G', 1, 0),
-                                (12,  'AGAINST FIREARM LAW', 'G', 2, 1),
-                                (201, 'ABANDONING POST', 'D', 2, 2),
                                 (202, 'SLEEPING WHILE ON DUTY', 'D', 2, 2),
                                 (203, 'NOT WEARING UNIFORM', 'D', 2, 2),
                                 (301, 'REEKING W/ LIQUOR', 'D', 2, 3),
@@ -2197,11 +2194,6 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                                 (303, 'BRINGING DRUGS TO POST', 'D', 2, 3),
                                 (304, 'BRINGING ALCOHOLIC BEVERAGE', 'D', 2, 3),
                                 (204, 'COMMITTING A CRIME', 'D', 2, 2),
-                                (143, 'INDISCRIMINATE FIRING', 'D', 3, 12),
-                                (144, 'CRRYING F/A OUTSIDE PRIMISES', 'D', 3, 12),
-                                (151, 'LENDING OF FIRE ARMS', 'D', 3, 12),
-                                (152, 'CARRYING DEADLY WEAPON PRIMISE', 'D', 3, 12),
-                                (153, 'LOSING/DAMAGE F/A UNJUSTIFIABL', 'D', 3, 12),
                                 (205, 'TARDINESS', 'D', 2, 2),
                                 (206, 'AWOL', 'D', 1, 0),
                                 (207, 'POOR SERVICE', 'D', 2, 2),
@@ -2220,36 +2212,27 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                                 (220, 'FALSEHOOD OR MISREPRESENTATION', 'D', 2, 2),
                                 (221, 'ACCEPTING MONEY', 'D', 2, 2),
                                 (222, 'OFFERING EXCHANGING 4 FAVOR', 'D', 2, 2),
-                                (223, 'DISOBEYING PRESCRIBE HAIR CUT', 'D', 2, 2),
                                 (224, 'ENTERTAINING VISOTORS AT HOLID', 'D', 2, 2),
                                 (225, 'GIVING CONFIDENTIAL INFO', 'D', 2, 2),
                                 (226, 'MOONLIGHTING', 'D', 2, 2),
                                 (227, 'NOT REPORT OFFENSE OF OTHER', 'D', 2, 2),
                                 (228, 'MALINGERING', 'D', 2, 2),
                                 (229, 'DISCOURTESY', 'D', 2, 2),
-                                (230, 'FAILURE TO SALUTE', 'D', 2, 2),
                                 (231, 'OVER FRATERNIZATION', 'D', 2, 2),
-                                (232, 'NON ATTENDANCE IN TROP-FORMATI', 'D', 2, 2),
-                                (233, 'IMPROPER/INCOMPLETE JOURNAL', 'D', 2, 2),
                                 (234, 'PERSONAL LOAN ANY CONTRACTOR', 'D', 2, 2),
-                                (240, 'NOT CARRYING ID/DDO/SBR', 'D', 2, 2),
                                 (235, 'FAILURE TO NOTIFY VIOLATIONS', 'D', 2, 2),
                                 (236, 'REFUSAL TO SIGN VIOLATIONS', 'D', 2, 2),
-                                (238, 'ASSUMING DUTY WITH EXPIRED SBR', 'D', 2, 2),
-                                (237, 'STRAIGHT DUTY W/O REASON', 'D', 2, 2),
                                 (239, 'DISLOYALTY', 'D', 2, 2),
                                 (241, 'GRAVE OFFENSES', 'D', 2, 2),
                                 (305, 'USING INDECENT LANGUAGE', 'D', 2, 3),
                                 (306, 'GAMBLING IN AGENCY PREMISES', 'D', 2, 3),
                                 (308, 'EXHIBITING PORNOGRAPHIC MATERI', 'D', 2, 3),
-                                (309, 'UNALERT,SMOKING,TXTING ON POST', 'D', 2, 3),
                                 (310, 'CONDUCT SCANDAL', 'D', 2, 3),
                                 (311, 'ILLICIT LOVE AFFAIR', 'D', 2, 3),
                                 (312, 'IMMORALITY', 'D', 2, 3),
                                 (101, 'PROVOKING A FIGHT', 'D', 2, 1),
                                 (102, 'TRREATENING', 'D', 2, 1),
                                 (103, 'CAUSING INJURY', 'D', 2, 3),
-                                (111, 'ABANDONING POST', 'D', 2, 3),
                                 (112, 'NEGLIGENCE', 'D', 2, 3),
                                 (113, 'LOSING OR ALLOWING DAMAGE', 'D', 2, 3),
                                 (114, 'LOSING DAMAGE NEGLIGENCE', 'G', 2, 3),
@@ -2713,10 +2696,12 @@ public class _00MainPisTblMakerAccess : I_00MainPisTblMakerAccess
                             Appr_DT     date        DEFAULT NULL,
                             DevStart    date        DEFAULT NULL,
                             DevEnd      date        DEFAULT NULL,
+                            Status      char(1)     NOT NULL DEFAULT 'O',
                         PRIMARY KEY (id)) ENGINE=InnoDB DEFAULT CHARSET=latin1;";
         await _sql.ExecuteCmd(sql, new { }, conn);
 
         await _sql.ExecuteCmd($@"ALTER TABLE {schema}.Deviation MODIFY Control_No varchar(12) DEFAULT NULL;", new { }, conn);
+        await AddColumnIfMissing(schema, "Deviation", "Status", "Status char(1) NOT NULL DEFAULT 'O'", conn);
 
     }
     private async Task _01Emergency(string? schema, string? conn)

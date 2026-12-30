@@ -2,7 +2,6 @@
 using HRApiLibrary.DataAccess._10_Pis.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._10_Pis;
-using Org.BouncyCastle.Ocsp;
 
 namespace HRApiLibrary.DataAccess._10_Pis;
 
@@ -116,7 +115,7 @@ public class DeprecDataAccess : IDeprecDataAccess
 
     public async Task<DeprecModel?> _02ByEmpnumber(string? empnumber, string? schema, string? conn)
     {
-        string? sql = $@"select d.*, concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', e.EmpMidNm) Empname, e.Empnumber,   s.Name Empstatusname, 
+        string? sql = $@"select d.*, concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', ifnull(e.EmpMidNm,'')) Empname, e.Empnumber,   s.Name Empstatusname, 
                              d3.Name DeploymentName
                         from {schema}.Deprec d 
                         left join {schema}.Empmas e         on e.Id     = d.EmpmasId 
@@ -131,7 +130,7 @@ public class DeprecDataAccess : IDeprecDataAccess
 
     public async Task<List<DeprecModel?>?> _02ByEmpmasIds(List<int> empmasId, string? schema, string? conn)
     {
-        string? sql = $@"select d.*, concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', e.EmpMidNm) Empname, e.Empnumber,   s.Name Empstatusname, 
+        string? sql = $@"select d.*, concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', ifnull(e.EmpMidNm,'')) Empname, e.Empnumber,   s.Name Empstatusname, 
                              d3.Name DeploymentName
                         from {schema}.Deprec d 
                         left join {schema}.Empmas e         on e.Id     = d.EmpmasId 
@@ -144,7 +143,7 @@ public class DeprecDataAccess : IDeprecDataAccess
 
     public async Task<List<DeprecModel?>?> _02ByStatusIds(List<int> statusIds, string? schema, string? conn)
     {
-        string? sql = $@"select  d.*, concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', e.EmpMidNm) Empname, e.Empnumber,  s.Name Empstatusname, 
+        string? sql = $@"select  d.*, concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', ifnull(e.EmpMidNm,'')) Empname, e.Empnumber,  s.Name Empstatusname, 
                              d3.Name DeploymentName
                         from {schema}.Deprec d 
                         left join {schema}.Empmas e         on e.Id     = d.EmpmasId 
@@ -157,7 +156,7 @@ public class DeprecDataAccess : IDeprecDataAccess
 
     public async Task<List<DeprecModel?>?> _02_ByPayrollgrpIds(int? payrollgrpId, string? schema, string? conn)
     {
-        var sql = $@"select  concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', e.EmpMidNm) Empname, 
+        var sql = $@"select  concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', ifnull(e.EmpMidNm,'')) Empname, 
                             d.*, p.Name Positionname, s.Name Empstatusname, 
                             d2.Name DivName, d1.Name DepName, sec.Name Secname, l.Name LeavegrpName   
                         from {schema}.Deprec d 
@@ -216,7 +215,7 @@ public class DeprecDataAccess : IDeprecDataAccess
             throw new ArgumentException($"Invalid field name: {fieldName}");
 
         string? sql = $@"SELECT d.*, 
-                    CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', e.EmpMidNm) AS Empname,
+                    CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', ifnull(e.EmpMidNm,'')) AS Empname,
                     e.Empnumber,   
                     s.Name AS Empstatusname, 
                     d3.Name AS DeploymentName

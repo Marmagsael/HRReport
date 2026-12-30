@@ -35,7 +35,7 @@ public class LeaveapproverDataAccess : ILeaveapproverDataAccess
     public async Task<List<LeaveapproverModel?>?> _02ByLvl(int? lvl, string? schema, string? conn)
     {
         string? sql = $@"select l.*,  
-                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ',trim(e.EmpMidNm)) Fullname
+                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ',trim(ifnull(e.EmpMidNm,''))) Fullname
                         from {schema}.Leavegrpapprover l 
                         left join {schema}.empmas e on e.Id = l.EmpmasId 
                         where l.ApproverLevel = @Lvl 
@@ -47,7 +47,7 @@ public class LeaveapproverDataAccess : ILeaveapproverDataAccess
     public async Task<List<LeaveapproverModel?>?> _02Approver(int? empmasId, string? schema, string? conn)
     {
         string? sql = $@"select l.*,  
-                             concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ',trim(e.EmpMidNm)) Fullname
+                             concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ',trim(ifnull(e.EmpMidNm,''))) Fullname
                         from {schema}.LeaveGrpapprover l
                         left join {schema}.empmas e on e.Id = l.ApproverId
                         where l.LeaveGrpId in ( select LeavegrpId from {schema}.empmasgrp where empmasId = @EmpmasId)

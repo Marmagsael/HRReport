@@ -94,7 +94,7 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
 
     public async Task<List<EmpmasInternalModel?>?> _02BySystemIdList(int? systemId, string? pisdb, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname, 
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname, 
                             e.*, s.Name EmpStatus, d.DHired DateHired, d.DRegularization Regref, d.DSeparated Separate, p.Name PositionName
                         from {pisdb}.Empmas e
                             left join {pisdb}.deprec        d on d.EmpmasId = e.Id
@@ -108,7 +108,7 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
 
     public async Task<EmpmasModel?> _02BySystemId(int? systemId, string? pisdb, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(e.Empmidnm)) Fullname,  e.*
+        string? sql = $@"select  concat(trim(e.Emplastnm),', ',trim(e.Empfirstnm), ' ', trim(ifnull(e.Empmidnm,''))) Fullname,  e.*
                         from {pisdb}.Empmas e
                         where e.SystemId = @SystemId 
                         order by EmpLastNm, EmpFirstNm, EmpMidNm";
@@ -120,7 +120,7 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     public async Task<List<EmpmasModel?>?> _02By1stLetterRange(string? firstLetter, string? secondLetter, string? schema = "MainPis", string? conn = "MySqlConn")
     {
 
-        string? sql = $@"select  e.*, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName 
+        string? sql = $@"select  e.*, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName 
                         from {schema}.Empmas e 
                         where left(trim(e.EmpLastNm),1) between @FirstLetter and @SecondLetter
                         order by e.EmplastNm, e.EmpFirstNm";
@@ -131,7 +131,7 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     public async Task<List<EmpmasModel?>?> _02SearchName(string? skey, string? schema = "MainPis", string? conn = "MySqlConn")
     {
         string? searchKey = $"{skey}%";
-        string? sql = $@"select  e.*, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName 
+        string? sql = $@"select  e.*, concat(trim(e.EmpLastNm),', ' , trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName 
                         from {schema}.Empmas e 
                         where e.EmpLastNm like @SearchKey or e.EmpFirstNm like @SearchKey
                         order by e.EmplastNm, e.EmpFirstNm";

@@ -17,7 +17,7 @@ public class RdepapproverDataAccess : IRdepapproverDataAccess
     {
         string? sql = $@"Insert into {schema}.Rdepapprover (SystemId, Module) values (@SystemId, @Module) 
                             on duplicate key update Module = @Module; 
-                        SELECT  a.Module, e.*, concat(trim(e.EmplastNm),', ',trim(e.EmpFirstNm),' ',trim(e.EmpMidNm)) as FullName
+                        SELECT  a.Module, e.*, concat(trim(e.EmplastNm),', ',trim(e.EmpFirstNm),' ',trim(ifnull(e.EmpMidNm,''))) as FullName
                         FROM {schema}.Rdepapprover a
                             left join {schema}.Empmas e on e.SystemId = a.SystemId
                         WHERE a.SystemId = @SystemId and Module = @Module;";
@@ -30,7 +30,7 @@ public class RdepapproverDataAccess : IRdepapproverDataAccess
 
     public async Task<List<RdepapproverModel?>?> _02(string? schema, string? conn)
     {
-        string? sql = $@"SELECT a.Module, e.*, concat(trim(e.EmplastNm),', ',trim(e.EmpFirstNm),' ',trim(e.EmpMidNm)) as FullName
+        string? sql = $@"SELECT a.Module, e.*, concat(trim(e.EmplastNm),', ',trim(e.EmpFirstNm),' ',trim(ifnull(e.EmpMidNm,''))) as FullName
                         FROM {schema}.Rdepapprover a
                             left join {schema}.Empmas e on e.SystemId = a.SystemId ;";
         var data = await _sql.FetchData<RdepapproverModel?, dynamic>(sql, new { }, conn);
@@ -38,7 +38,7 @@ public class RdepapproverDataAccess : IRdepapproverDataAccess
     }
     public async Task<List<RdepapproverModel?>?> _02ByModule(string? module, string? schema, string? conn)
     {
-        string? sql = $@"SELECT a.Module, e.*, concat(trim(e.EmplastNm),', ',trim(e.EmpFirstNm),' ',trim(e.EmpMidNm)) as FullName
+        string? sql = $@"SELECT a.Module, e.*, concat(trim(e.EmplastNm),', ',trim(e.EmpFirstNm),' ',trim(ifnull(e.EmpMidNm,''))) as FullName
                         FROM {schema}.Rdepapprover a
                             left join {schema}.Empmas e on e.SystemId = a.SystemId 
                         where Module = @Module ;";

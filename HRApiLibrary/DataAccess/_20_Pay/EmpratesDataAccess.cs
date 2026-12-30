@@ -3,7 +3,6 @@ using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._00_MainPis;
 using HRApiLibrary.Models._10_Pis;
 using HRApiLibrary.Models._20_Pay;
-using MySqlX.XDevAPI;
 
 namespace HRApiLibrary.DataAccess._20_Pay;
 
@@ -137,7 +136,7 @@ public class EmpratesDataAccess : IEmpratesDataAccess
     {
         string? sql = $@"select p.Name PayrollGrpName,   
                             e.SystemId, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, e.Suffix, e.EmpAlias, 
-                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName, 
+                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName, 
                             r.*, pr.RateName 
                         from {paySchema}.Emprates r 
                             left join {pisSchema}.empmas e on e.Id = r.EmpmasId 
@@ -151,7 +150,7 @@ public class EmpratesDataAccess : IEmpratesDataAccess
     public async Task<EmpratesModel?> _02ByEmpNumber(string? empnumber , string? paySchema, string? pisSchema, string? conn)
     {
         string? sql = $@"select  e.SystemId, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, e.Suffix, e.EmpAlias, 
-                                concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName, 
+                                concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName, 
                                 r.*, pr.RateName, p.Name PayrollGrpName
                         from {paySchema}.Emprates r 
                             left join {pisSchema}.empmas        e  on e.Id  = r.EmpmasId 
@@ -166,7 +165,7 @@ public class EmpratesDataAccess : IEmpratesDataAccess
     {
         string? sql = $@"select  
                             e.SystemId, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, e.Suffix, e.EmpAlias, 
-                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName, 
+                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName, 
                             r.*, pr.RateName, p.Name PayrollGrpName
                         from {paySchema}.Emprates r 
                             left join {pisSchema}.empmas        e  on e.Id        = r.EmpmasId 
@@ -183,7 +182,7 @@ public class EmpratesDataAccess : IEmpratesDataAccess
         string? sql = $@"select  
                             e.Id EmpmasId, e.SystemId, ifnull(e.EmpNumber,'') EmpNumber, 
                             e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, e.Suffix, e.EmpAlias, 
-                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(e.EmpMidNm)) FullName, 
+                            concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,''))) FullName, 
                             r.PayrollgrpId, r.EmpRate, r.PayrateId, r.UsePaygrpRates, r.RatePerHr, r.RatePerDay, 
                             r.RatePerMonth, r.RatePerYr, 
                             pr.RateName, p.Name PayrollGrpName
@@ -200,7 +199,7 @@ public class EmpratesDataAccess : IEmpratesDataAccess
     
     public async Task<List<EmpratesModel?>?> _02NotInTmpTbltran(string? trn, string? paySchema, string? pisSchema, string? conn)
     {
-        string? sql = $@"select  concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(e.EmpMidNm), ' [ ',trim(ifnull(g.Name,'No Payroll Group')) ,' ]') FullName,
+        string? sql = $@"select  concat(trim(e.EmpLastNm),', ', trim(e.EmpFirstNm),' ', trim(ifnull(e.EmpMidNm,'')), ' [ ',trim(ifnull(g.Name,'No Payroll Group')) ,' ]') FullName,
                             e.SystemId, e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm, e.Suffix, e.EmpAlias, 
                             r.*, pr.RateName, g.Name PayrollGrpName
                         from {paySchema}.Emprates r

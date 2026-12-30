@@ -228,6 +228,10 @@ public static class MigrationExt
         new(17, "PIS transactions : Recall tables, EmpNumber columns, Deviation Control_No 12",
             (sp, c, conn) => !string.IsNullOrWhiteSpace(c.PISSchema),
             async (sp, c, conn) => await sp.GetRequiredService<I_00MainPisTblMakerAccess>()._01PisTransactionsRecall(c.PISSchema!.Trim(), conn))
+        ,
+        new(18, "PIS transactions : Status column in Deviation",
+            (sp, c, conn) => !string.IsNullOrWhiteSpace(c.PISSchema),
+            async (sp, c, conn) => await sp.GetRequiredService<I_00MainPisTblMakerAccess>()._01PisTransactionsRecall(c.PISSchema!.Trim(), conn))
     ];
 
     // -- appsettings "MigrationRun" : empty = only the steps not yet stamped; "2" or "2,3" = run these steps again; "all" = step 1 (everything) and all the steps --

@@ -192,7 +192,7 @@ public class GPayrollReportDataAccess : IGPayrollReportDataAccess
                     .ToDictionary(x => x.AcctNumber!.Trim(), StringComparer.OrdinalIgnoreCase);
 
         sql = $@"SELECT  a.TRN, a.EmpNumber, a.AcctNumber, a.Amount, b.Batch,
-                         CONCAT(TRIM(c.EmpLastNm),', ',TRIM(c.EmpFirstNm),' ',LEFT(c.EmpMidNm,1),'.') Empname,
+                         CONCAT(TRIM(c.EmpLastNm),', ',TRIM(c.EmpFirstNm),' ',LEFT(ifnull(c.EmpMidNm,''),1),'.') Empname,
                          d.ClName Clname,
                          DATE_FORMAT(h.attStart,'%d %M %Y') Dstart, DATE_FORMAT(h.attEnd,'%d %M %Y') Dend
                  FROM    {opaydb}.tbltran a
@@ -254,7 +254,7 @@ public class GPayrollReportDataAccess : IGPayrollReportDataAccess
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         string? sql = $@"SELECT  a.TRN, a.EmpNumber, a.AcctNumber, a.Amount, b.Batch,
-                                 CONCAT(TRIM(c.EmpLastNm),', ',TRIM(c.EmpFirstNm),' ',LEFT(c.EmpMidNm,1),'.') Empname,
+                                 CONCAT(TRIM(c.EmpLastNm),', ',TRIM(c.EmpFirstNm),' ',LEFT(ifnull(c.EmpMidNm,''),1),'.') Empname,
                                  d.ClName Clname
                          FROM    {opaydb}.tbltran a
                                  LEFT JOIN {opaydb}.tblbatch b ON b.TRN = a.TRN
@@ -559,7 +559,7 @@ public class GPayrollReportDataAccess : IGPayrollReportDataAccess
     // --- Employees to pick from (MBPay curEmpMas: name, SSS no.) --------------------------------------------------------
     public async Task<List<RContributionSummaryModel>> _02ReportEmployees(string? opisdb, string? conn)
         => await _sql.FetchData<RContributionSummaryModel, dynamic>(
-               $@"SELECT EmpNumber Empnumber, CONCAT(TRIM(EmpLastNm),', ',TRIM(EmpFirstNm),' ',TRIM(EmpMidNm)) Empname, SSS Sss
+               $@"SELECT EmpNumber Empnumber, CONCAT(TRIM(EmpLastNm),', ',TRIM(EmpFirstNm),' ',TRIM(ifnull(EmpMidNm,''))) Empname, SSS Sss
                   FROM {opisdb}.empmas ORDER BY EmpLastNm, EmpFirstNm ", new { }, conn);
 
     // --- Contribution summary of the chosen employees, months fromYymm..toYymm. acctSetting: ACCT_HDMF / ACCT_PHIC.
@@ -592,7 +592,7 @@ public class GPayrollReportDataAccess : IGPayrollReportDataAccess
         var accts = new List<string>();
         foreach (var s in acctSettings) accts.Add(await _02ReportSetting(s, opaydb, conn));
         string? sql = $@"SELECT  TRIM(a.EmpNumber) Empnumber, SUM(a.Amount) Amount,
-                                 CONCAT(TRIM(b.EmpLastNm),', ',TRIM(b.EmpFirstNm),' ',TRIM(b.EmpMidNm)) Empname,
+                                 CONCAT(TRIM(b.EmpLastNm),', ',TRIM(b.EmpFirstNm),' ',TRIM(ifnull(b.EmpMidNm,''))) Empname,
                                  TRIM(b.EmpLastNm) EmpLastNm, TRIM(b.EmpFirstNm) EmpFirstNm, TRIM(b.EmpMidNm) EmpMidNm,
                                  b.TIN Tin, b.SSS Sss, b.PAGIBIGNO PagibigNo,
                                  IF(b.EmpBirth IS NULL OR b.EmpBirth < '1000-01-01', NULL, DATE_FORMAT(b.EmpBirth,'%m/%d/%Y')) Empbirth
@@ -777,7 +777,7 @@ public class GPayrollReportDataAccess : IGPayrollReportDataAccess
         string acct = await _02ReportSetting("ACCT_SSS", opaydb, conn);
         string? sql = $@"SELECT  TRIM(a.EmpNumber) Empnumber, a.Amount,
                                  TRIM(b.EmpLastNm) Emplastnm, TRIM(b.EmpFirstNm) Empfirstnm, TRIM(b.EmpMidNm) Empmidnm, b.SSS Sss,
-                                 CONCAT(TRIM(b.EmpLastNm),', ',TRIM(b.EmpFirstNm),' ',TRIM(b.EmpMidNm)) Empname
+                                 CONCAT(TRIM(b.EmpLastNm),', ',TRIM(b.EmpFirstNm),' ',TRIM(ifnull(b.EmpMidNm,''))) Empname
                          FROM    {opaydb}.tbltran a
                                  LEFT JOIN {opisdb}.empmas b ON b.EmpNumber = a.EmpNumber
                          WHERE   TRIM(a.AcctNumber) = @Acct AND LEFT(a.TRN,4) = @Yymm {(clients == null ? "" : "AND RIGHT(TRIM(a.TRN),5) IN @Cls")} ";
@@ -894,7 +894,7 @@ public class GPayrollReportDataAccess : IGPayrollReportDataAccess
     // --- An account twice for the same employee in the TRN is added (MBPay's Excel cell kept the last one) ---
     public async Task<List<RSheetLineModel>> _02TrnSheetLines(string trn, string? opaydb, string? opisdb, string? conn)
     {
-        string? sql = $@"SELECT  TRIM(a.EmpNumber) `Key`, CONCAT(TRIM(e.EmpLastNm),', ',TRIM(e.EmpFirstNm),' ',TRIM(e.EmpMidNm)) Name,
+        string? sql = $@"SELECT  TRIM(a.EmpNumber) `Key`, CONCAT(TRIM(e.EmpLastNm),', ',TRIM(e.EmpFirstNm),' ',TRIM(ifnull(e.EmpMidNm,''))) Name,
                                  TRIM(a.AcctNumber) Acctnumber, TRIM(c.AcctName) Acctname, TRIM(c.ShortDesc) Shortdesc, a.Amount, TRIM(d.ClName) Clname
                          FROM    {opaydb}.tbltran a
                                  LEFT JOIN {opaydb}.chartofacct c ON c.AcctNumber = a.AcctNumber

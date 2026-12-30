@@ -3,7 +3,6 @@ using HRApiLibrary.DataAccess._00_Main.Interface;
 using HRApiLibrary.DataAccess._90_Utils.Interface;
 using HRApiLibrary.Models._10_Pis;
 using HRApiLibrary.Models._10_Pis.OPis;
-using MySqlX.XDevAPI;
 using System.Text.RegularExpressions;
 
 namespace HRApiLibrary.DataAccess._00_Main;
