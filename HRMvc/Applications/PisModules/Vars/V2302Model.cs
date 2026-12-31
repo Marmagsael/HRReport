@@ -4,6 +4,8 @@ namespace HRMvc.Applications.PisModules.Vars
 {
     public class V2302Model
     {
+        public string?      Pisdb                           { get; set; } = string.Empty;
+        public int          UserId                          { get; set; }
         public string?      OPisdb                          { get; set; } = string.Empty;
         public string?      Maindb                          { get; set; } = string.Empty;
         public string?      Mainpisdb                       { get; set; } = string.Empty;

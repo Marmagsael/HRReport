@@ -1,0 +1,95 @@
+@using HRApiLibrary.Models._00_Main
+@using HRApiLibrary.Models._90_Utils
+
+<div class="pf">
+    <div class="pf-scroll">
+        @if (columns.Count > 0)
+        {
+            <div class="pf-cols">
+                @foreach (var s in columns)
+                {
+                    <div>
+                        <div class="pf-cap">@s.Caption</div>
+                        @foreach (var m in s.Items) { @Box(m, s.Color) }
+                    </div>
+                }
+            </div>
+        }
+        @foreach (var s in wide)
+        {
+            <div class="pf-wide">
+                <div class="pf-cap">@s.Caption</div>
+                <div class="pf-cols">
+                    @foreach (var m in s.Items) { @Box(m, s.Color) }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    record Section(string Caption, string Color, List<MainmenuModel> Items);
+
+    [Parameter] public List<(string Caption, List<MainmenuModel> Items)> Categories { get; set; } = [];
+
+    // a long category is laid out across the panel instead of one tall column
+    const int ColumnMax = 8;
+
+    static readonly (string Caption, string Color, string[] Actions)[] RecordSplit =
+    [
+        ("Organization", "blue",   ["14/2066", "14/2067", "14/2068"]),
+        ("Employment",   "violet", ["14/2052", "14/2053", "14/2055", "14/2065", "14/2062", "14/2063"]),
+        ("Compliance",   "red",    ["14/2057", "14/2058", "14/2054"]),
+        ("Location",     "green",  ["14/2059", "14/2061", "14/2060"]),
+    ];
+
+    static readonly string[] Colors = ["blue", "violet", "red", "green", "amber", "teal"];
+
+    List<Section> columns = [], wide = [];
+
+    protected override void OnParametersSet()
+    {
+        var sections = new List<Section>();
+        var next = 0;
+        foreach (var c in Categories.Where(c => c.Items.Count > 0))
+        {
+            if (c.Caption == "Record Management")
+            {
+                var rest = c.Items.ToList();
+                foreach (var split in RecordSplit)
+                {
+                    var items = rest.Where(m => split.Actions.Contains(m.Action?.Trim())).ToList();
+                    rest.RemoveAll(items.Contains);
+                    if (items.Count > 0) sections.Add(new(split.Caption, split.Color, items));
+                }
+                if (rest.Count > 0) sections.Add(new("Other Records", "amber", rest));
+                continue;
+            }
+            var color = c.Caption.StartsWith("Setting", StringComparison.OrdinalIgnoreCase) ? "slate"
+                      : c.Caption.StartsWith("Inventory", StringComparison.OrdinalIgnoreCase) ? "teal"
+                      : Colors[next++ % Colors.Length];
+            sections.Add(new(c.Caption, color, c.Items));
+        }
+        columns = sections.Where(s => s.Items.Count <= ColumnMax).ToList();
+        wide = sections.Where(s => s.Items.Count > ColumnMax).ToList();
+        // a lone column would leave the rest of the panel empty
+        if (columns.Count == 1)
+        {
+            wide.Insert(0, columns[0]);
+            columns = [];
+        }
+    }
+
+    RenderFragment Box(MainmenuModel m, string color) => __builder =>
+    {
+        var icon = HRApiLibrary.Utils.IconMap.Css(m.Icon?.Trim());
+        if (m.Type == "NoAccess")
+        {
+            <div class="pf-node pf-mini pf-off" title="No access"><i class="@icon"></i><h4>@m.DispText?.Trim()</h4></div>
+        }
+        else
+        {
+            <a class="pf-node pf-mini pf-@color" href="@m.Action"><i class="@icon"></i><h4>@m.DispText?.Trim()</h4></a>
+        }
+    };
+}

@@ -230,6 +230,26 @@ public class DeprecDataAccess : IDeprecDataAccess
     }
 
 
+    public async Task<List<SuspendedEmployeeModel>> _02Suspended(string? schema, string? conn)
+    {
+        // latest posted disciplinary record gives the suspension dates; zero dates are read as none
+        string sql = $@"SELECT d.EmpmasId, e.EmpNumber,
+                    CONCAT(TRIM(e.EmpLastNm), ', ', TRIM(e.EmpFirstNm), ' ', TRIM(ifnull(e.EmpMidNm,''))) AS EmpName,
+                    s.Name AS StatusName, t.TranNumber,
+                    IF(t.StartDate < '1900-01-01', NULL, t.StartDate) AS StartDate,
+                    IF(t.EndDate < '1900-01-01', NULL, t.EndDate) AS EndDate
+                FROM {schema}.Deprec d
+                JOIN {schema}.Empmas e   ON e.Id = d.EmpmasId
+                JOIN {schema}.REmpstat s ON s.Id = d.EmpStatusId
+                LEFT JOIN {schema}.Trandisciplinary t
+                       ON t.Id = (SELECT MAX(x.Id) FROM {schema}.Trandisciplinary x WHERE x.IdEmpmas = d.EmpmasId)
+                WHERE d.IsOnDiciplinary = 1 AND (IFNULL(s.IsSuspended,0) = 1 OR IFNULL(s.IsFloating,0) = 1)
+                ORDER BY t.EndDate, EmpName";
+
+        return await _sql.FetchData<SuspendedEmployeeModel, dynamic>(sql, new { }, conn);
+    }
+
+
     public async Task<DeprecModel?> _02DeviationDtlsByEmpmasId(int? empmasId , string? schema, string? conn)
     {
         string? sql = $@"SELECT d.IdDeviation, d.IsOnDeviation , dv.Control_No TranNumber

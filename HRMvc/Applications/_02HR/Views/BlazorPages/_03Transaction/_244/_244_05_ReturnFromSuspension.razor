@@ -1,0 +1,85 @@
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+
+<link rel="stylesheet" href="css/return-suspension.css?v=1" />
+
+<div class="rfs">
+    <div class="rfs-head">
+        <div>
+            <div class="rfs-title">Suspended / Floating by disciplinary action</div>
+            <div class="rfs-sub">Returning an employee sets the status back to Active. The assignment stays as it is.</div>
+        </div>
+        <RadzenButton Icon="refresh" Text="Refresh" ButtonStyle="ButtonStyle.Light" Size="ButtonSize.Small" Click="@Reload" />
+    </div>
+
+    <RadzenDataGrid @ref="grid" Data="@rows" TItem="SuspendedEmployeeModel" AllowSorting="true" AllowPaging="true" PageSize="10"
+                    EmptyText="No suspended or floating employee to return.">
+        <Columns>
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Property="EmpNumber" Title="Emp. No." Width="110px" />
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Property="EmpName" Title="Employee Name" />
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Property="StatusName" Title="Status" Width="180px" />
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Property="TranNumber" Title="Control No." Width="130px" />
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Property="StartDate" Title="Start" Width="110px" FormatString="{0:MM/dd/yyyy}" />
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Property="EndDate" Title="End" Width="110px" FormatString="{0:MM/dd/yyyy}" />
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Title="Period" Width="120px" Sortable="false">
+                <Template Context="r">
+                    @if (r.EndDate == null)
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Light" IsPill="true" Text="No end date" />
+                    }
+                    else if (r.EndDate.Value.Date < DateTime.Today)
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Success" IsPill="true" Text="Served" />
+                    }
+                    else
+                    {
+                        <RadzenBadge BadgeStyle="BadgeStyle.Warning" IsPill="true" Text="Ongoing" />
+                    }
+                </Template>
+            </RadzenDataGridColumn>
+            <RadzenDataGridColumn TItem="SuspendedEmployeeModel" Width="170px" Sortable="false" TextAlign="TextAlign.Center">
+                <Template Context="r">
+                    <RadzenButton Icon="how_to_reg" Text="Return to Active" Size="ButtonSize.Small" Click="@(() => Open(r))" />
+                </Template>
+            </RadzenDataGridColumn>
+        </Columns>
+    </RadzenDataGrid>
+</div>
+
+@inject IDeprecDataAccess _deprec
+@inject DialogService _DialogService
+@inject NotificationService _Notify
+
+@code {
+    [Parameter] public UserClaimsModel? UserClaims { get; set; }
+
+    RadzenDataGrid<SuspendedEmployeeModel>? grid;
+    List<SuspendedEmployeeModel> rows = new();
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    public async Task Reload()
+    {
+        await Load();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    async Task Load()
+    {
+        if (string.IsNullOrEmpty(UserClaims?.SchemaUserPis)) return;
+        rows = await _deprec._02Suspended(UserClaims.SchemaUserPis, UserClaims.Conn);
+    }
+
+    async Task Open(SuspendedEmployeeModel row)
+    {
+        var posted = await _DialogService.OpenAsync<_244_05_ReturnDialog>("Return to Active",
+            new Dictionary<string, object?> { { "Row", row }, { "UserClaims", UserClaims } }!,
+            new DialogOptions { Width = "520px", CloseDialogOnOverlayClick = false });
+
+        if (posted is not true) return;
+
+        _Notify.Notify(NotificationSeverity.Success, "Success!", $"{row.EmpName} is Active again.");
+        await Reload();
+        if (grid != null) await grid.Reload();
+    }
+}

@@ -35,6 +35,8 @@
     .ql-off:hover { background:#f3f4f6; }
 </style>
 
+<link href="/css/pis-flow.css" rel="stylesheet" />
+
 <div class="ql-wrap">
     <div class="ql-title">Quick Links</div>
     @foreach (var g in groups)
@@ -45,6 +47,20 @@
             <i class="@HRApiLibrary.Utils.IconMap.Css("chevron_right") ql-chev"></i>@g.Caption
         </div>
         if (!gOpen) continue;
+        if (g.Caption != "Transaction" || !hasFlow)
+        {
+            <HRMvc.Applications._00GeneralComponents._00QuickPanel Categories="g.Cats.Select(c => (c.Caption, c.Items)).ToList()" />
+            continue;
+        }
+        <div class="pf-switch">
+            <button type="button" class="pf-tab @(showFlow ? "pf-on" : "")" @onclick="() => showFlow = true">Flow</button>
+            <button type="button" class="pf-tab @(showFlow ? "" : "pf-on")" @onclick="() => showFlow = false">Tiles</button>
+        </div>
+        if (showFlow)
+        {
+            <HRMvc.Applications._00GeneralComponents._00PisFlow Module="@Module" Items="groups.SelectMany(x => x.Cats).SelectMany(c => c.Items).ToList()" />
+            continue;
+        }
         foreach (var c in g.Cats)
         {
             if (c.Items.Count == 0) continue;
@@ -85,6 +101,8 @@
     [Parameter] public string Module { get; set; } = "pis";
 
     List<QlGroup> groups = new();
+    bool hasFlow;
+    bool showFlow = true;
 
     List<QlGroup> BuildGroups() => Module switch
     {
@@ -117,6 +135,7 @@
     {
         var uc = ClaimsContext.Build((await _auth.GetAuthenticationStateAsync()).User);
         groups = BuildGroups();
+        hasFlow = Module == "pay" || Module == "ams" || (Module == "pis" && uc?.CoTypeCode != "SEC");
         var user = (await _auth.GetAuthenticationStateAsync()).User;
         var menus = await _menu._02(Module == "pay" || Module == "ams" ? "MainPay" : "MainPis", uc?.CoTypeCode, uc?.Conn ?? "") ?? [];
         var allowed = Module == "pay" ? await _payAccess.AllowedMenuIdsAsync(user)

@@ -28,6 +28,16 @@ public static class IconMap
         ["report"] = "circle-exclamation", ["list_alt_check"] = "list-check", ["price_change"] = "tags", ["grade"] = "star",
         ["group_off"] = "users-slash", ["category"] = "shapes", ["label"] = "tag", ["style"] = "palette", ["factory"] = "industry",
         ["devices"] = "laptop", ["build_circle"] = "screwdriver-wrench", ["toggle_on"] = "toggle-on",
+        ["group"] = "users", ["military_tech"] = "medal", ["account_balance"] = "landmark", ["list_alt"] = "table-list",
+        ["functions"] = "square-root-variable", ["calculate"] = "calculator", ["redeem"] = "gift", ["savings"] = "piggy-bank",
+        ["money_off"] = "hand-holding-dollar", ["output"] = "circle-minus", ["credit_score"] = "credit-card", ["account_balance_wallet"] = "wallet",
+        ["local_hospital"] = "hospital", ["database_upload"] = "upload", ["do_not_disturb_on"] = "circle-minus", ["notifications"] = "bell",
+        ["table_view"] = "table", ["upload_file"] = "file-arrow-up", ["request_quote"] = "file-invoice-dollar", ["sync_alt"] = "right-left",
+        ["home"] = "house", ["home_work"] = "house-chimney", ["warning_amber"] = "triangle-exclamation", ["verified_user"] = "user-shield",
+        ["other_admission"] = "folder-plus", ["elderly"] = "person-cane", ["diversity_3"] = "people-group", ["work_history"] = "business-time",
+        ["today"] = "calendar-day", ["date_range"] = "calendar-week", ["hourglass_top"] = "hourglass-start", ["celebration"] = "champagne-glasses",
+        ["admin_panel_settings"] = "user-shield", ["alarm_add"] = "stopwatch", ["directions_walk"] = "person-walking", ["fingerprint"] = "fingerprint",
+        ["supervisor_account"] = "user-group",
     };
 
     public static string? Fa(string? name)

@@ -927,6 +927,12 @@ public class _00MainTblMakerAccess : I_00MainTblMakerAccess
     // -- Security Agency only (CompanyType.Code SEC): the guard modules of Transaction and Compliance Report --
     private async Task _01MenuSecurityOnly(string? connName)
     {
+        // -- Payroll : Hospitalization (606) --
+        var pay = await _sql.FetchData<long, dynamic>(
+            "select count(*) from information_schema.columns where lower(table_schema) = 'mainpay' and lower(table_name) = 'menu' and column_name = 'CoTypeCode'", new { }, connName);
+        if (pay.FirstOrDefault() > 0)
+            await _sql.ExecuteCmd("UPDATE MainPay.Menu SET CoTypeCode = 'SEC' WHERE Id = 606 AND CoTypeCode = 'ALL'", new { }, connName);
+
         var tbl = await _sql.FetchData<long, dynamic>(
             "select count(*) from information_schema.tables where lower(table_schema) = 'mainpis' and lower(table_name) = 'menu'", new { }, connName);
         if (tbl.FirstOrDefault() == 0) return;

@@ -1,4 +1,5 @@
-﻿@using HRApiLibrary.DataAccess._10_Pis.OPis
+﻿@using HRApiLibrary.Models._10_Pis
+@using HRApiLibrary.DataAccess._10_Pis.OPis
 @inject IOEmpmasDataAccess _oempmas
 @inject IOEmpstatMgtDataAccess _empstatMgt
 
@@ -201,6 +202,11 @@
 </div>
 
 
+@inject HRApiLibrary.DataAccess._10_Pis.Interface.IPisEmpmasDataAccess _pisEmpmas
+@inject HRApiLibrary.DataAccess._10_Pis.Interface.IDeprecDataAccess _deprec
+@inject HRApiLibrary.DataAccess._10_Pis.Interface.IRempstatDataAccess _rempstat
+@inject HRApiLibrary.DataAccess._10_Pis.Interface.IEmptranmovementDataAccess _emptranmovement
+
 @code {
     [CascadingParameter]
     public UserClaimsModel Uc { get; set; } = new();
@@ -333,7 +339,9 @@
             {
                 string Fit(string? x) => x == null ? string.Empty : (x.Length > 15 ? x.Substring(0, 15) : x);
                 await _empstatMgt._01StatusMovement(lcEmpNumber, V.UserName?.Trim(), Fit(mStatFrom), Fit(mStatTo), mModule, V.OPisdb, V.Conn);
-                Notify("Employment Status Changed", ThemeConstants.Notification.ThemeColor.Success);
+                var synced = await SyncNewPis(lcEmpNumber, mNewStatus, lcDate ?? DateTime.Today, $"Change Status : {mStatFrom?.Trim()} to {mStatTo}");
+                if (synced) Notify("Employment Status Changed", ThemeConstants.Notification.ThemeColor.Success);
+                else Notify("Status changed, but the employee record in the new PIS was not updated.", ThemeConstants.Notification.ThemeColor.Warning);
             }
         }
         catch
@@ -341,6 +349,58 @@
             Notify("Unable to change employee status. Please try again.", ThemeConstants.Notification.ThemeColor.Error);
         }
         V.IsLoading = false;
+    }
+
+    // the HR (02) modules read deprec, so the change is copied there
+    private async Task<bool> SyncNewPis(string? empNumber, string code, DateTime date, string remarks)
+    {
+        try
+        {
+            var pis = V.Pisdb;
+            if (string.IsNullOrEmpty(pis)) return false;
+
+            var emp = await _pisEmpmas._02ByEmpnumber(empNumber, pis, V.Conn);
+            var status = (await _rempstat._02(pis, V.Conn))?.FirstOrDefault(x => x?.Code?.Trim() == code);
+            if (emp == null || status == null) return false;
+
+            var found = await _deprec._02(emp.Id, pis, V.Conn);
+            var deprec = found ?? new DeprecModel { EmpmasId = emp.Id };
+
+            deprec.Empstatusid = status.Id;
+            deprec.IsOnDiciplinary = 0;
+
+            // resigned, terminated and AWOL employees leave their deployment
+            if (code is "R" or "T" or "W")
+            {
+                deprec.IdDeployment = 0;
+                deprec.DepDate = DateTime.MinValue;
+                deprec.Dseparated = date;
+                if (code == "R") deprec.Dresigned = date;
+                if (code == "T") deprec.Dterminated = date;
+            }
+
+            if (found == null) await _deprec._01(deprec, pis, V.Conn);
+            else await _deprec._03(deprec, pis, V.Conn);
+
+            await _emptranmovement._01(new EmptranmovementModel
+            {
+                EmpmasId = emp.Id,
+                EmpNumber = empNumber,
+                MovDate = date,
+                UserId = V.UserId,
+                DateRecorded = DateTime.Now,
+                TranStart = date,
+                Remarks = remarks,
+                EmpStatusId = status.Id
+            }, pis, V.Conn);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("2302 new PIS update: " + ex);
+            return false;
+        }
     }
 
     private async Task SaveRemarks()

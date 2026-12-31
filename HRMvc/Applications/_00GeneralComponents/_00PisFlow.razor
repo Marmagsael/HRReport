@@ -1,0 +1,145 @@
+@using HRApiLibrary.Models._00_Main
+@using HRApiLibrary.Models._90_Utils
+
+<link href="/css/pis-flow.css" rel="stylesheet" />
+
+<div class="pf">
+    @if (Flows.Length > 1)
+    {
+        <div class="pf-tabs">
+            @foreach (var f in Flows)
+            {
+                <button type="button" class="pf-tab @(f.Key == current.Key ? "pf-on" : "")" @onclick="() => current = f">@f.Caption</button>
+            }
+        </div>
+    }
+
+    <div class="pf-scroll">
+        <svg class="pf-map" viewBox="0 0 1000 @current.Height" style="max-height:@(current.Height)px">
+            <defs>
+                <marker id="pf-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                    <path class="pf-head" d="M0 0L10 5L0 10z"></path>
+                </marker>
+            </defs>
+            <g class="pf-wires" @key="current.Key">@((MarkupString)Wires)</g>
+
+            @foreach (var n in current.Nodes.Where(n => n.Code != Hidden))
+            {
+                var menu = Items.FirstOrDefault(m => m.Action?.Trim() == n.Code);
+                var soon = NotReady.Contains(n.Code);
+                var off = n.Code != "" && (soon || menu == null || menu.Type == "NoAccess");
+                var label = soon ? "Under development" : n.Code.Replace("1100/", "") + (n.Code is "1100/12007" or "1100/12004" ? " \u00b7 from PIS" : "");
+                <foreignObject @key="@(current.Key + n.Caption)" x="@n.X" y="@n.Y" width="210" height="64">
+                    @if (n.Code == "" || off)
+                    {
+                        <div class="pf-node pf-@n.Color @(off ? "pf-off" : "pf-plain")" title="@(soon ? "Under development" : off ? "No access" : n.Text)">
+                            <i class="fa-solid @n.Icon"></i>
+                            <div><h4>@n.Caption</h4>@if (n.Code != "") { <span>@label</span> }</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <a class="pf-node pf-@n.Color" href="@n.Code" title="@n.Text">
+                            <i class="fa-solid @n.Icon"></i>
+                            <div><h4>@n.Caption</h4><span>@label</span></div>
+                        </a>
+                    }
+                </foreignObject>
+            }
+        </svg>
+    </div>
+</div>
+
+@code {
+    record Node(string Code, string Caption, string Text, int X, int Y, string Color, string Icon);
+    record Flow(string Key, string Caption, int Height, string Wires, Node[] Nodes);
+
+    [Parameter] public List<MainmenuModel> Items { get; set; } = [];
+
+    [Parameter] public string Module { get; set; } = "pis";
+
+    // pages that are still empty: shown greyed out
+    static readonly string[] NotReady = ["1100/12003"];
+
+    static readonly Flow[] AllFlows =
+    [
+        new(@"ams", @"Attendance process", 545,
+            @"<path d=""M230 231 L312 231""/><path d=""M230 321 L312 321""/><path d=""M230 411 L312 411""/><path d=""M312 231 L312 411""/><path d=""M395 341 L355 341""/><path d=""M395 421 L355 421""/><path d=""M395 501 L355 501""/><path d=""M355 501 L355 247""/><path d=""M125 82 L125 108"" marker-end=""url(#pf-arrow)""/><path d=""M125 172 L125 198"" marker-end=""url(#pf-arrow)""/><path d=""M312 231 L393 231"" marker-end=""url(#pf-arrow)""/><path d=""M355 247 L393 247"" marker-end=""url(#pf-arrow)""/><path d=""M500 82 L500 198"" marker-end=""url(#pf-arrow)""/><path d=""M770 51 L688 51 L688 215 L607 215"" marker-end=""url(#pf-arrow)""/><path d=""M605 231 L768 231"" marker-end=""url(#pf-arrow)""/><path d=""M688 231 L688 321 L768 321"" marker-end=""url(#pf-arrow)""/><text x=""352"" y=""223"" text-anchor=""middle"">punches</text><text x=""510"" y=""140"" text-anchor=""start"">period</text><text x=""696"" y=""130"" text-anchor=""start"">schedule</text><text x=""365"" y=""290"" text-anchor=""start"">filed</text>",
+        [
+            new(@"1100/12008", @"Enrollment", @"Registers the face of each employee.", 20, 20, @"slate", @"fa-user-plus"),
+            new(@"1100/12009", @"Punch Capturing", @"Time in and time out with the camera.", 20, 110, @"blue", @"fa-camera"),
+            new(@"1100/12013", @"Punch Review", @"Checks the captured punches.", 20, 200, @"blue", @"fa-magnifying-glass"),
+            new(@"1100/12002", @"Biometrics Uploading", @"Uploads punches from the biometric device.", 20, 290, @"blue", @"fa-upload"),
+            new(@"1100/12005", @"Punch Management", @"Corrects and adds punches.", 20, 380, @"blue", @"fa-fingerprint"),
+            new(@"1100/12012", @"Attendance Period", @"Opens the period to be processed.", 395, 20, @"violet", @"fa-calendar-days"),
+            new(@"1100/12011", @"Attendance Processing", @"Computes the attendance of the period.", 395, 200, @"violet", @"fa-gears"),
+            new(@"1100/12007", @"Leave Transaction Entry", @"Leaves of employees.", 395, 310, @"amber", @"fa-calendar-xmark"),
+            new(@"1100/12004", @"OB / Direct Assignment", @"Official business of employees.", 395, 390, @"amber", @"fa-plane-departure"),
+            new(@"1100/12003", @"OT Entry", @"Overtime of employees.", 395, 470, @"amber", @"fa-business-time"),
+            new(@"1100/11003", @"Employee Schedule", @"Working schedule of each employee.", 770, 20, @"green", @"fa-calendar-check"),
+            new(@"", @"Payroll Entry", @"Uses the processed attendance.", 770, 200, @"teal", @"fa-money-check-dollar"),
+            new(@"1100/13002", @"Daily Time Record", @"DTR of each employee.", 770, 290, @"slate", @"fa-file-lines")
+        ]),
+        new(@"pay", @"Payroll process", 440,
+            @"<path d=""M230 71 L312 71""/><path d=""M230 146 L312 146""/><path d=""M230 221 L312 221""/><path d=""M230 296 L312 296""/><path d=""M770 71 L688 71""/><path d=""M770 146 L688 146""/><path d=""M770 221 L688 221""/><path d=""M770 296 L688 296""/><path d=""M770 371 L688 371""/><path d=""M312 71 L312 296""/><path d=""M688 71 L688 371""/><path d=""M312 201 L393 201"" marker-end=""url(#pf-arrow)""/><path d=""M688 201 L607 201"" marker-end=""url(#pf-arrow)""/><path d=""M500 82 L500 168"" marker-end=""url(#pf-arrow)""/><path d=""M500 232 L500 278"" marker-end=""url(#pf-arrow)""/><path d=""M500 342 L500 368"" marker-end=""url(#pf-arrow)""/><text x=""125"" y=""24"" text-anchor=""middle"">EARNINGS SCHEDULE</text><text x=""875"" y=""24"" text-anchor=""middle"">DEDUCTIONS SCHEDULE</text><text x=""510"" y=""128"" text-anchor=""start"">attendance</text>",
+        [
+            new(@"13T/552", @"Employee Earnings", @"Other earnings of one employee.", 20, 40, @"green", @"fa-circle-plus"),
+            new(@"13T/553", @"Group Earnings", @"Same earning for a group of employees.", 20, 115, @"green", @"fa-users"),
+            new(@"13T/554", @"Fixed Earnings", @"Earnings that repeat every payroll.", 20, 190, @"green", @"fa-repeat"),
+            new(@"13T/555", @"Group Fixed Earnings", @"Fixed earnings for a group of employees.", 20, 265, @"green", @"fa-user-group"),
+            new(@"13T/602", @"Employee Deduction", @"Deduction of one employee.", 770, 40, @"red", @"fa-circle-minus"),
+            new(@"13T/603", @"Employee Group Deduction", @"Same deduction for a group of employees.", 770, 115, @"red", @"fa-users"),
+            new(@"13T/604", @"Partial Deduction", @"Loans paid by schedule.", 770, 190, @"red", @"fa-hand-holding-dollar"),
+            new(@"13T/605", @"Mandatory Deduction", @"SSS, PHIC, Pag-IBIG and tax setup.", 770, 265, @"red", @"fa-landmark"),
+            new(@"13T/606", @"Hospitalization", @"Hospitalization paid by schedule.", 770, 340, @"red", @"fa-hospital"),
+            new(@"", @"Attendance Processing", @"Days and hours worked, from AMS.", 395, 20, @"violet", @"fa-clock"),
+            new(@"13T/502", @"Payroll Entry", @"Loads attendance, earnings and deductions, then computes the pay.", 395, 170, @"blue", @"fa-money-check-dollar"),
+            new(@"", @"Lock Payroll", @"Posts the earnings and deductions used.", 395, 280, @"amber", @"fa-lock"),
+            new(@"", @"Payroll Reports", @"Register, payslip and other reports.", 395, 370, @"slate", @"fa-file-lines"),
+            new(@"13T/503", @"13th Month Entry", @"Separate process for 13th month pay.", 20, 370, @"teal", @"fa-gift")
+        ]),
+        new(@"hr", @"HR transactions", 395,
+            @"<path d=""M125 112 L125 143"" marker-end=""url(#pf-arrow)""/><path d=""M230 81 L393 81"" marker-end=""url(#pf-arrow)""/><path d=""M312 81 L312 176 L393 176"" marker-end=""url(#pf-arrow)""/><path d=""M605 81 L688 81 L688 115 L768 115"" marker-end=""url(#pf-arrow)""/><path d=""M605 176 L688 176 L688 137 L768 137"" marker-end=""url(#pf-arrow)""/><path d=""M875 95 L875 20 L125 20 L125 48"" marker-end=""url(#pf-arrow)""/><path d=""M312 176 L312 351 L393 351"" marker-end=""url(#pf-arrow)""/><path d=""M605 351 L768 351"" marker-end=""url(#pf-arrow)""/><path d=""M875 320 L875 289"" marker-end=""url(#pf-arrow)""/><text x=""135"" y=""132"" text-anchor=""start"">transfer</text><text x=""272"" y=""73"" text-anchor=""middle"">recall</text><text x=""352"" y=""168"" text-anchor=""middle"">recall all</text><text x=""696"" y=""105"" text-anchor=""start"">return</text><text x=""500"" y=""16"" text-anchor=""middle"">Active again</text><text x=""320"" y=""270"" text-anchor=""start"">violation</text><text x=""688"" y=""343"" text-anchor=""middle"">for action</text><text x=""885"" y=""308"" text-anchor=""start"">suspended</text>",
+        [
+            new(@"02/0232", @"Employee Deployment", @"Places an employee in a deployment, position and employment type.", 20, 50, @"blue", @"fa-user-tag"),
+            new(@"02/0236", @"Change Deployment", @"Moves a deployed employee to another deployment or position.", 20, 145, @"blue", @"fa-people-arrows"),
+            new(@"02/0237", @"Recall Employee", @"Pulls one employee out; status becomes Floating.", 395, 50, @"amber", @"fa-user-clock"),
+            new(@"02/0238", @"Group Recall", @"Recalls all employees of one deployment at once.", 395, 145, @"amber", @"fa-users"),
+            new(@"02/0235", @"Reinstatement", @"Brings the employee back to Active with a new deployment.", 770, 95, @"green", @"fa-user-check"),
+            new(@"02/0234", @"Return from Suspension", @"Back to Active; same deployment.", 770, 225, @"green", @"fa-rotate-left"),
+            new(@"14/2302", @"Change Status", @"Resign, AWOL, retire and other status changes.", 20, 320, @"slate", @"fa-user-gear"),
+            new(@"02/0233", @"Deviation", @"Records a violation or allegation against the employee.", 395, 320, @"red", @"fa-triangle-exclamation"),
+            new(@"02/0234", @"Disciplinary Action", @"Investigate, penalize or exonerate.", 770, 320, @"red", @"fa-gavel")
+        ]),
+        new(@"rec", @"Employee records", 300,
+            @"<path d=""M230 61 L393 61"" marker-end=""url(#pf-arrow)""/><path d=""M500 92 L500 138"" marker-end=""url(#pf-arrow)""/><path d=""M500 112 L330 112 L330 261 L393 261"" marker-end=""url(#pf-arrow)""/><path d=""M605 171 L688 171 L688 205 L768 205"" marker-end=""url(#pf-arrow)""/><path d=""M605 261 L688 261 L688 227 L768 227"" marker-end=""url(#pf-arrow)""/><text x=""312"" y=""53"" text-anchor=""middle"">new status</text><text x=""510"" y=""128"" text-anchor=""start"">leave</text><text x=""322"" y=""200"" text-anchor=""end"">OB</text><text x=""696"" y=""165"" text-anchor=""start"">paid days</text><text x=""696"" y=""280"" text-anchor=""start"">paid days</text>",
+        [
+            new(@"14/2302", @"Employee Status Management", @"Changes the status of an employee, such as resigned.", 20, 30, @"slate", @"fa-user-gear"),
+            new(@"", @"Employee record", @"Status, client and duty dates of each employee.", 395, 30, @"green", @"fa-address-card"),
+            new(@"14/2306", @"Leave Transaction Entry", @"HR encodes a leave; it is approved at once.", 395, 140, @"violet", @"fa-calendar-xmark"),
+            new(@"14/2310", @"OB (Official Business) Entry", @"HR encodes an official business; approved at once.", 395, 230, @"violet", @"fa-plane-departure"),
+            new(@"", @"Attendance", @"Paid leave and OB days are posted as punches.", 770, 185, @"green", @"fa-clock")
+        ]),
+        new(@"inv", @"Inventory", 305,
+            @"<path d=""M230 61 L393 61"" marker-end=""url(#pf-arrow)""/><path d=""M770 61 L607 61"" marker-end=""url(#pf-arrow)""/><path d=""M500 92 L500 198"" marker-end=""url(#pf-arrow)""/><path d=""M500 128 L875 128 L875 198"" marker-end=""url(#pf-arrow)""/><path d=""M230 231 L393 231"" marker-end=""url(#pf-arrow)""/><path d=""M125 262 L125 288 L875 288 L875 264"" marker-end=""url(#pf-arrow)""/><text x=""312"" y=""53"" text-anchor=""middle"">stock in</text><text x=""688"" y=""53"" text-anchor=""middle"">add / remove</text><text x=""492"" y=""165"" text-anchor=""end"">expendable</text><text x=""688"" y=""120"" text-anchor=""middle"">semi / non-expendable</text><text x=""312"" y=""223"" text-anchor=""middle"">approved</text><text x=""500"" y=""284"" text-anchor=""middle"">approved</text>",
+        [
+            new(@"14/2425", @"Receiving", @"Receives items from a supplier; stock goes up.", 20, 30, @"teal", @"fa-boxes-packing"),
+            new(@"14/2431", @"Inventory Adjustment", @"Corrects the stock count, with approval.", 770, 30, @"slate", @"fa-scale-balanced"),
+            new(@"", @"Stock", @"Quantity on hand, kept per lot.", 395, 30, @"green", @"fa-boxes-stacked"),
+            new(@"14/2428", @"Inventory Request", @"Someone asks for items; an approver approves.", 20, 200, @"blue", @"fa-clipboard-list"),
+            new(@"14/2426", @"Issuance", @"Releases expendable items (used up).", 395, 200, @"teal", @"fa-dolly"),
+            new(@"14/2429", @"Accountability and Return", @"Items a person or office must answer for; returns go back to stock.", 770, 200, @"violet", @"fa-user-shield")
+        ])
+    ];
+
+    Flow[] Flows => AllFlows.Where(f => Module == "pis" ? f.Key is "hr" or "rec" or "inv" : f.Key == Module).ToArray();
+    Flow current = AllFlows[0];
+
+    protected override void OnInitialized() => current = Flows[0];
+
+    // Hospitalization is not in the menu of a company that is not a Security Agency: drop its box and line
+    string Hidden => Module == "pay" && !Items.Any(m => m.Action?.Trim() == "13T/606") ? "13T/606" : "-";
+
+    string Wires => Hidden == "-" ? current.Wires
+        : current.Wires.Replace("<path d=\"M770 371 L688 371\"/>", "").Replace("M688 71 L688 371", "M688 71 L688 296");
+}

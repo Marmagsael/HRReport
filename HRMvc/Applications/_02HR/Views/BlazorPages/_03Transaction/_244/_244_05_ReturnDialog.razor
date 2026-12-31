@@ -1,0 +1,103 @@
+@using HRApiLibrary.DataAccess._10_Pis.Interface
+@using HRApiLibrary.Models._10_Pis
+
+<div class="rfs-dlg">
+    <div class="rfs-card">
+        <RadzenIcon Icon="badge" />
+        <div>
+            <div class="rfs-title">@Row!.EmpName</div>
+            <div class="rfs-sub">@Row.EmpNumber &middot; @Row.StatusName &middot; @Row.TranNumber</div>
+            <div class="rfs-sub">Period: @Show(Row.StartDate) to @Show(Row.EndDate)</div>
+        </div>
+    </div>
+
+    <label class="rfs-label">Return date <span>*</span></label>
+    <RadzenDatePicker @bind-Value="returnDate" DateFormat="MM/dd/yyyy" Max="DateTime.Today" class="rfs-input" />
+
+    <label class="rfs-label">Reason @if (IsEarly) { <span>* (earlier than the end date)</span> }</label>
+    <RadzenTextArea @bind-Value="reason" Rows="3" MaxLength="100" class="rfs-input" />
+
+    @if (!string.IsNullOrEmpty(error))
+    {
+        <div class="rfs-error">@error</div>
+    }
+
+    <div class="rfs-actions">
+        <RadzenButton Icon="check_circle" Text="Post" IsBusy="busy" Click="@Post" />
+    </div>
+</div>
+
+@inject IDeprecDataAccess _deprec
+@inject IEmptranmovementDataAccess _emptranmovement
+@inject HRApiLibrary.DataAccess._10_Pis.OPis.IOEmpstatMgtDataAccess _opisStat
+@inject DialogService _DialogService
+
+@code {
+    const int ActiveStatusId = 1;
+
+    [Parameter] public SuspendedEmployeeModel? Row { get; set; }
+    [Parameter] public UserClaimsModel? UserClaims { get; set; }
+
+    DateTime? returnDate = DateTime.Today;
+    string reason = "";
+    string error = "";
+    bool busy;
+
+    bool IsEarly => Row?.EndDate != null && returnDate != null && returnDate.Value.Date <= Row.EndDate.Value.Date;
+
+    static string Show(DateTime? d) => d?.ToString("MM/dd/yyyy") ?? "--";
+
+    async Task Post()
+    {
+        error = "";
+        if (returnDate == null) { error = "Enter the return date."; return; }
+        if (returnDate.Value.Date > DateTime.Today) { error = "The return date cannot be later than today."; return; }
+        if (Row!.StartDate != null && returnDate.Value.Date < Row.StartDate.Value.Date) { error = "The return date is before the start date."; return; }
+        if (IsEarly && string.IsNullOrWhiteSpace(reason)) { error = "Enter the reason for the early return."; return; }
+
+        var ok = await _DialogService.Confirm("Are you sure you want to post this record?", "Confirmation",
+            new ConfirmOptions() { OkButtonText = "Yes", CancelButtonText = "No" });
+        if (ok != true) return;
+
+        busy = true;
+        try
+        {
+            var pis = UserClaims!.SchemaUserPis!;
+            var conn = UserClaims.Conn!;
+
+            var deprec = await _deprec._02(Row.EmpmasId, pis, conn);
+            if (deprec == null || deprec.IsOnDiciplinary != 1) { error = "This employee was already returned or updated."; return; }
+
+            deprec.Empstatusid = ActiveStatusId;
+            deprec.IsOnDiciplinary = 0;
+            await _deprec._03(deprec, pis, conn);
+
+            var remarks = "Return from Suspension : Posted";
+            if (!string.IsNullOrWhiteSpace(reason)) remarks += " - " + reason.Trim();
+
+            await _emptranmovement._01(new EmptranmovementModel
+            {
+                EmpmasId = Row.EmpmasId,
+                EmpNumber = Row.EmpNumber,
+                MovDate = returnDate,
+                MovNumber = Row.TranNumber,
+                UserId = UserClaims.UserId ?? -1,
+                DateRecorded = DateTime.Now,
+                TranStart = returnDate,
+                Remarks = remarks,
+                EmpStatusId = ActiveStatusId
+            }, pis, conn);
+
+            if (!string.IsNullOrWhiteSpace(UserClaims.OpisDb))
+                await _opisStat._03EmpStat(Row.EmpNumber, "A", UserClaims.OpisDb, conn);
+
+            _DialogService.Close(true);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Return from suspension: " + ex);
+            error = "Unable to post the record.";
+        }
+        finally { busy = false; }
+    }
+}
