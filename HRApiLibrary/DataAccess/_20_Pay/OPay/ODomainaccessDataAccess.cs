@@ -17,11 +17,10 @@ public class ODomainaccessDataAccess : IODomainaccessDataAccess
     public async Task<ODomainaccessModel?> _01(ODomainaccessModel domainaccess, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Domainaccess ( username, idsysmenu, module) values ( @username, @idsysmenu, @module)";
-        await _sql.ExecuteLegacyCmd<dynamic>(sql, domainaccess, conn);
 
-        sql = $@"SELECT * FROM {schema}.Domainaccess WHERE IduserAccess = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Domainaccess WHERE IduserAccess = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchLegacy<ODomainaccessModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchLegacy<ODomainaccessModel?, dynamic>(sql, domainaccess, conn);
 
         return res.FirstOrDefault();
     }

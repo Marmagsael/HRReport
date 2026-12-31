@@ -161,10 +161,9 @@ public class _00MainDA : I_00MainDA
     {
         string? sql = $@"Insert into {schema}.Userscompany (OwnerId,  CompanySName,  CompanyName,  CountryId,  RegionId,  CityId,  Zipcode,  CurrencyId,  StorageId,  AMSSchema,  ApplicantSchema,  PISSchema,  PaySchema) values 
                                                           (@OwnerId, @CompanySName, @CompanyName, @CountryId, @RegionId, @CityId, @Zipcode, @CurrencyId, @StorageId, @AMSSchema, @ApplicantSchema, @PISSchema, @PaySchema)";
-        await _sql.ExecuteCmd<dynamic>(sql, userscompany, conn);
 
-        sql = $@"SELECT * FROM {schema}.Userscompany WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<UserCompanyModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Userscompany WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<UserCompanyModel?, dynamic>(sql, userscompany, conn);
         return res.FirstOrDefault();
     }
     public async Task<UserCompanyModel?> _02UserCompany(int? id, string? schema = "Main", string? conn = "MySqlConn")
@@ -320,10 +319,9 @@ public class _00MainDA : I_00MainDA
     public async Task<CountryModel?> _01Country(CountryModel country, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Country (Code, Name) values (@Code, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, country, conn);
 
-        sql = $@"SELECT * FROM {schema}.Country WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<CountryModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Country WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<CountryModel?, dynamic>(sql, country, conn);
         return res.FirstOrDefault();
     }
     public async Task<CountryModel?> _02Country(int? id, string? schema, string? conn)
@@ -374,10 +372,9 @@ public class _00MainDA : I_00MainDA
     public async Task<ProvinceStateModel?> _01ProvinceState(ProvinceStateModel ProvinceState, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.ProvinceState (Code, Name, CountryId) values (@Code, @Name, @CountryId)";
-        await _sql.ExecuteCmd<dynamic>(sql, ProvinceState, conn);
 
-        sql = $@"SELECT * FROM {schema}.ProvinceState WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<ProvinceStateModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.ProvinceState WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<ProvinceStateModel?, dynamic>(sql, ProvinceState, conn);
         return res.FirstOrDefault();
     }
     public async Task<ProvinceStateModel?> _02ProvinceState(int? id, string? schema, string? conn)
@@ -416,10 +413,9 @@ public class _00MainDA : I_00MainDA
     public async Task<CityModel?> _01City(CityModel city, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.City (CountryId, CountryCode, RegionId, CityName) values (@CountryId, @CountryCode, @RegionId, @CityName)";
-        await _sql.ExecuteCmd<dynamic>(sql, city, conn);
 
-        sql = $@"SELECT * FROM {schema}.City WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<CityModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.City WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<CityModel?, dynamic>(sql, city, conn);
         return res.FirstOrDefault();
     }
     public async Task<CityModel?> _02City(int? id, string? schema, string? conn)
@@ -460,10 +456,9 @@ public class _00MainDA : I_00MainDA
         string? sql = $@"Insert into {schema}.{menuName} 
                             (IdParent,  Indent,  Type,  Code,  Icon1,  Icon2,  DispText,  IsWithChild,  IsSelected,  Controller,  Action,  Odr,  IsPaid) values 
                             (@IdParent, @Indent, @Type, @Code, @Icon1, @Icon2, @DispText, @IsWithChild, @IsSelected, @Controller, @Action, @Odr, @IsPaid)";
-        await _sql.ExecuteCmd<dynamic>(sql, Menus, conn);
 
-        sql = $@"SELECT * FROM {schema}.{menuName} WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<MenusModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.{menuName} WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<MenusModel?, dynamic>(sql, Menus, conn);
         return res.FirstOrDefault();
     }
     public async Task<MenusModel?> _02Menu(string? menuName, int? id, string? schema, string? conn)

@@ -24,10 +24,9 @@ public class LeavedefaultapproverDataAccess : ILeavedefaultapproverDataAccess
             string? sql = $@"Insert into {schema}.Leavedefaultapprover 
                             (Lvl,  EmpmasId,  Designation) values 
                             (@Lvl, @EmpmasId, @Designation)";
-            await _sql.ExecuteCmd<dynamic>(sql, leavedefaultapprover, conn);
 
-            sql = $@"SELECT * FROM {schema}.Leavedefaultapprover WHERE ID = (SELECT @@IDENTITY)";
-            var res = await _sql.FetchData<LeavedefaultapproverModel?, dynamic>(sql, new { }, conn);
+            sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Leavedefaultapprover WHERE ID = (SELECT @@IDENTITY)");
+            var res = await _sql.FetchData<LeavedefaultapproverModel?, dynamic>(sql, leavedefaultapprover, conn);
             return res.FirstOrDefault();
         } else { return null; }
 

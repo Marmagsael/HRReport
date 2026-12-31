@@ -17,10 +17,9 @@ public class EmpmasgrpDataAccess : IEmpmasgrpDataAccess
         string? sql = $@"Insert into {schema}.Empmasgrp 
             (EmpmasId,  SecId,  DepId,  DivId,  LeaveGrpId,  EmpstatId) values 
             (@EmpmasId, @SecId, @DepId, @DivId, @LeaveGrpId, @EmpstatId)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmasgrp, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmasgrp WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasgrpModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmasgrp WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasgrpModel?, dynamic>(sql, empmasgrp, conn);
         return res.FirstOrDefault();
 
     }

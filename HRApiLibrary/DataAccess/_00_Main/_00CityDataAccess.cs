@@ -17,11 +17,10 @@ public class _00CityDataAccess : I_00CityDataAccess
     public async Task<CityModel?> _01(CityModel city, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.City (CountryId, CountryCode, RegionId, CityName) values (@CountryId, @CountryCode, @RegionId, @CityName)";
-        await _sql.ExecuteCmd<dynamic>(sql, city, conn);
 
-        sql = $@"SELECT * FROM {schema}.City WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.City WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<CityModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<CityModel?, dynamic>(sql, city, conn);
 
         return res.FirstOrDefault();
     }

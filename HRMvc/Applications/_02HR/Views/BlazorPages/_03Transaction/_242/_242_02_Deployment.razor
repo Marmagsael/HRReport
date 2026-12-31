@@ -448,13 +448,21 @@
         status = string.Empty;
         notifMessage = string.Empty;
 
+        // an employee added without an assignment has no deprec record yet
+        var existingDeprec = await _deprec._02(V.Empmas.Id, pisdb, conn)
+                             ?? await _deprec._01(new DeprecModel { EmpmasId = V.Empmas.Id }, pisdb, conn);
+        if (existingDeprec == null)
+        {
+            PostFailed();
+            return;
+        }
+
         var trandeployment = ConvertToTranmovement(V.TrandepApproval);
         var insertedTrandeployment = await _trandeployment._01(trandeployment, pisdb, conn);
 
         if (insertedTrandeployment == null)
         {
-            status = "Failed";
-            notifMessage = "Failed to post the record.";
+            PostFailed();
             return;
         }
 
@@ -464,8 +472,7 @@
         var deletedApproval = await _trandepapproval._04(V.TrandepApproval.Id, pisdb, conn);
         if (deletedApproval != null)
         {
-            status = "Failed";
-            notifMessage = "Failed to post the record.";
+            PostFailed();
             return;
         }
 
@@ -484,16 +491,7 @@
         var insertedHistory = await _trandepapprhistory._01(history, pisdb, conn);
         if (insertedHistory == null) 
         {
-            status = "Failed";
-            notifMessage = "Failed to post the record.";
-            return;
-        }
-
-        var existingDeprec = await _deprec._02(V.Empmas.Id, pisdb, conn);
-        if (existingDeprec == null) 
-        {
-            status = "Failed";
-            notifMessage = "Failed to post the record.";
+            PostFailed();
             return;
         }
 
@@ -519,9 +517,8 @@
             var insertEmpTranMovRes = await _emptranmovement._01(empTrnMov, pisdb, conn);
             if(insertEmpTranMovRes == null)
             {
-                status = "Failed";
-                notifMessage = "Failed to post the record.";
-                return;
+                PostFailed();
+            return;
             }
             
                 status          = "Success!";
@@ -545,6 +542,14 @@
 
         }
 
+    }
+
+
+    void PostFailed()
+    {
+        status = "Failed";
+        notifMessage = "Failed to post the record.";
+        NotifyUpdate(status, notifMessage);
     }
 
 

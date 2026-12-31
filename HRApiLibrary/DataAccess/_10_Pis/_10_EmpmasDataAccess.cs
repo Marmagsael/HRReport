@@ -488,10 +488,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     {
         string? sql = $@"Insert into {schema}.Empmascharref (EmpmasId,  Name,  Addr,  Tel,  Position) values 
                                                            (@EmpmasId, @Name, @Addr, @Tel, @Position)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmascharref, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmascharref WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasCharRefModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmascharref WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasCharRefModel?, dynamic>(sql, empmascharref, conn);
         return res.FirstOrDefault();
     }
 
@@ -640,10 +639,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     {
         string? sql = $@"Insert into {schema}.Empmaseducate (EmpmasId,  Code,  School,  FROM_,  TO_,  COURSE,  LEVEL) values 
                                                            (@EmpmasId, @Code, @School, @FROM_, @TO_, @COURSE, @LEVEL)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmaseducate, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmaseducate WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasEducateModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmaseducate WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasEducateModel?, dynamic>(sql, empmaseducate, conn);
         return res.FirstOrDefault();
     }
 
@@ -762,10 +760,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
         string? sql = $@"Insert into {schema}.Empmasemployment 
                             (EmpmasId,  CompName,  Address,  Tel,  Pos,  From_,  To_,  Sal,  Rem) values 
                             (@EmpmasId, @CompName, @Address, @Tel, @Pos, @From_, @To_, @Sal, @Rem)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmasemployment, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmasemployment WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasEmploymentModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmasemployment WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasEmploymentModel?, dynamic>(sql, empmasemployment, conn);
 
         return res.FirstOrDefault();
     }
@@ -820,10 +817,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     public async Task<EmpmasFamilyModel?> _01EmpmasFamily(EmpmasFamilyModel empmasfamily, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Empmasfamily (EmpmasId, Name, Birth, Sex, RelationCode) values (@EmpmasId, @Name, @Birth, @Sex, @RelationCode)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmasfamily, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmasfamily WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasFamilyModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmasfamily WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasFamilyModel?, dynamic>(sql, empmasfamily, conn);
         return res.FirstOrDefault();
     }
 
@@ -982,10 +978,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     {
         string? sql = $@"Insert into {schema}.Empmasinsurance (  INSURANCE,  PolicyNo,  FaceValue,  Premium,  InsExpire) values 
                                                              ( @INSURANCE, @PolicyNo, @FaceValue, @Premium, @InsExpire)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmasinsurance, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmasinsurance WHERE Id = (SELECT @@IDENTITY);";
-        var res = await _sql.FetchData<EmpmasInsuranceModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmasinsurance WHERE Id = (SELECT @@IDENTITY);");
+        var res = await _sql.FetchData<EmpmasInsuranceModel?, dynamic>(sql, empmasinsurance, conn);
         return res.FirstOrDefault();
     }
 
@@ -1113,10 +1108,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     {
         string? sql = $@"Insert into {schema}.Empmasrelatives (EmpmasId,  Name,  Birth,  Sex,  RelativesRefCode) values 
                                                              (@EmpmasId, @Name, @Birth, @Sex, @RelativesRefCode)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmasrelatives, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmasrelatives WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasRelativesModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmasrelatives WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasRelativesModel?, dynamic>(sql, empmasrelatives, conn);
         return res.FirstOrDefault();
     }
 
@@ -1218,10 +1212,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     {
         string? sql = $@"Insert into {schema}.Empmasseclic (Id,  SecLicense,  LicExpire,  BadgeNo,  SbrNo,  OpNo,  Validated,  VFee,  Revalidated,  ValStatus) values 
                                                           (@Id, @SecLicense, @LicExpire, @BadgeNo, @SbrNo, @OpNo, @Validated, @VFee, @Revalidated, @ValStatus)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmasseclic, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmasseclic WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasSecLicModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmasseclic WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasSecLicModel?, dynamic>(sql, empmasseclic, conn);
         return res.FirstOrDefault();
     }
 
@@ -1273,10 +1266,9 @@ public class _10_EmpmasDataAccess : I_10_EmpmasDataAccess
     {
         string? sql = $@"Insert into {schema}.Empmastraining (EmpmasId,  ProgramName,  DateTaken,  DateStart,  DateEnd,  TotalHrs,  TotalDays,  School,  Trainor) values 
                                                             (@EmpmasId, @ProgramName, @DateTaken, @DateStart, @DateEnd, @TotalHrs, @TotalDays, @School, @Trainor)";
-        await _sql.ExecuteCmd<dynamic>(sql, empmastraining, conn);
 
-        sql = $@"SELECT * FROM {schema}.Empmastraining WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<EmpmasTrainingModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Empmastraining WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<EmpmasTrainingModel?, dynamic>(sql, empmastraining, conn);
         return res.FirstOrDefault();
     }
 

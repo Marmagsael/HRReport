@@ -12,11 +12,10 @@ public class OtdaytypeDataAccess : IOtdaytypeDataAccess
     public async Task<OtdaytypeModel?> _01(OtdaytypeModel otdaytype, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Otdaytype (Code, Name) values (@Code, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, otdaytype, conn);
 
-        sql = $@"SELECT * FROM {schema}.Otdaytype WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Otdaytype WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<OtdaytypeModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<OtdaytypeModel?, dynamic>(sql, otdaytype, conn);
 
         return res.FirstOrDefault();
     }

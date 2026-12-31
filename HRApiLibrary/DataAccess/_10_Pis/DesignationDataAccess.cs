@@ -18,10 +18,9 @@ public class DesignationDataAccess : IDesignationDataAccess
     {
         string? sql = $@"Insert into {schema}.Designation (CODE,  NAME,  sort) values 
                                                           (@CODE, @NAME, @sort)";
-        await _sql.ExecuteCmd<dynamic>(sql, designation, conn);
 
-        sql = $@"SELECT * FROM {schema}.Designation WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<DesignationModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Designation WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<DesignationModel?, dynamic>(sql, designation, conn);
 
         return res.FirstOrDefault();
     }

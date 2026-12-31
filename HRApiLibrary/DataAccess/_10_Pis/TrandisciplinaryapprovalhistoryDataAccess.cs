@@ -18,11 +18,10 @@ public class TrandisciplinaryapprovalhistoryDataAccess : ITrandisciplinaryapprov
     public async Task<TrandisciplinaryapprovalhistoryModel?> _01(TrandisciplinaryapprovalhistoryModel Trandeviationapprovalhistory, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Trandisciplinaryapprovalhistory (TranNumber, Date, UserId, Status, ApproverId, ApproverRemarks) values (@TranNumber, @Date, @UserId, @Status, @ApproverId, @ApproverRemarks)";
-        await _sql.ExecuteCmd<dynamic>(sql, Trandeviationapprovalhistory, conn);
 
-        sql = $@"SELECT * FROM {schema}.Trandisciplinaryapprovalhistory WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Trandisciplinaryapprovalhistory WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TrandisciplinaryapprovalhistoryModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TrandisciplinaryapprovalhistoryModel?, dynamic>(sql, Trandeviationapprovalhistory, conn);
 
         return res.FirstOrDefault();
     }

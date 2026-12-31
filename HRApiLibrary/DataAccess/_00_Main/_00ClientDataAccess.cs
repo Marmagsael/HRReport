@@ -23,11 +23,10 @@ public class _00ClientDataAccess : I_00ClientDataAccess
     public async Task<ClientModel?> _01(ClientModel client, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Client (clnumber, clname) values (@clnumber, @clname)";
-        await _sql.ExecuteCmd<dynamic>(sql, client, conn);
 
-        sql = $@"SELECT * FROM {schema}.Client WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Client WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<ClientModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<ClientModel?, dynamic>(sql, client, conn);
 
         return res.FirstOrDefault();
     }

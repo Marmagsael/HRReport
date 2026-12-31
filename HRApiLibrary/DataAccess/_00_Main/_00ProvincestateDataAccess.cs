@@ -17,10 +17,9 @@ public class _00ProvincestateDataAccess : I_00ProvincestateDataAccess
     public async Task<ProvinceStateModel?> _01(ProvinceStateModel provincestate, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Provincestate (Code, Name, CountryId) values (@Code, @Name, @CountryId)";
-        await _sql.ExecuteCmd<dynamic>(sql, provincestate, conn);
-        sql = $@"SELECT * FROM {schema}.Provincestate WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Provincestate WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<ProvinceStateModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<ProvinceStateModel?, dynamic>(sql, provincestate, conn);
 
         return res.FirstOrDefault();
     }

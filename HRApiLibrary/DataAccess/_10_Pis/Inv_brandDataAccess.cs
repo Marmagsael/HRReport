@@ -16,11 +16,10 @@ public class Inv_brandDataAccess : IInv_brandDataAccess
     public async Task<Inv_brandModel?> _01(Inv_brandModel inv_brand, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Inv_brand (Inv_CategoryId, Name) values (@Inv_CategoryId, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, inv_brand, conn);
 
-        sql = $@"SELECT * FROM {schema}.Inv_brand WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Inv_brand WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<Inv_brandModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<Inv_brandModel?, dynamic>(sql, inv_brand, conn);
 
         return res.FirstOrDefault();
     }

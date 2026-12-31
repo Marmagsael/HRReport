@@ -16,10 +16,9 @@ public class TranreinstatementDataAccess : ITranreinstatementDataAccess
     public async Task<TranreinstatementModel?> _01(TranreinstatementModel Tranreinstatement, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Tranreinstatement (TranNumber, IdEmpmas, EmpNumber, PrepDate, DepStart, DepEnd, DateApproved,  Mode, IdEmploymentType, IdDivision, IdSection, IdDepartment, IdPosition, IdDesignation, IdPayrollGrp, IdDeployment, IdApprover, MarkApprove) values (@TranNumber, @IdEmpmas, coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @IdEmpmas)), @PrepDate, @DepStart, @DepEnd, @DateApproved,  @Mode, @IdEmploymentType, @IdDivision, @IdSection, @IdDepartment, @IdPosition, @IdDesignation, @IdPayrollGrp, @IdDeployment, @IdApprover, @MarkApprove)";
-        await _sql.ExecuteCmd<dynamic>(sql, Tranreinstatement, conn);
-        sql = $@"SELECT * FROM {schema}.Tranreinstatement WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Tranreinstatement WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TranreinstatementModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TranreinstatementModel?, dynamic>(sql, Tranreinstatement, conn);
 
         return res.FirstOrDefault();
     }

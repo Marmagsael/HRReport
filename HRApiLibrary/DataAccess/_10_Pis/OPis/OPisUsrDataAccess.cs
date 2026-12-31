@@ -20,11 +20,10 @@ public class OPisUsrDataAccess : IOPisUsrDataAccess
     public async Task<OPisUsrModel?> _01(OPisUsrModel usr, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Usr (LogName, UserName, Password, status, withInsuranceAccess, Email) values (@LogName, @UserName, @Password, @status, @withInsuranceAccess, @Email)";
-        await _sql.ExecuteLegacyCmd<dynamic>(sql, usr, conn);
 
-        sql = $@"SELECT * FROM {schema}.Usr WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Usr WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchLegacy<OPisUsrModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchLegacy<OPisUsrModel?, dynamic>(sql, usr, conn);
 
         return res.FirstOrDefault();
     }

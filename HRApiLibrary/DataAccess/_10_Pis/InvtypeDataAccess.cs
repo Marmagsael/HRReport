@@ -15,10 +15,9 @@ public class InvtypeDataAccess : IInvtypeDataAccess
     public async Task<InvtypeModel?> _01(InvtypeModel equip, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvType (Code, Name) values (trim(@Code), trim(@Name))";
-        await _sql.ExecuteCmd<dynamic>(sql, equip, conn);
 
-        sql = $@"select * from {schema}.InvType where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvtypeModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvType where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvtypeModel?, dynamic>(sql, equip, conn);
         return res?.FirstOrDefault();
     }
 

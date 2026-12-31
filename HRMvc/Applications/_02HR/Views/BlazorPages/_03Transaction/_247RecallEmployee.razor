@@ -6,6 +6,7 @@
 @using HRMvc.Applications._02HR._02Library
 
 @inject NotificationService _NotificationService
+@inject DialogService _DialogService
 @inject IPisEmpmasDataAccess _pisEmpmas
 @inject IRempstatDataAccess _status
 @inject IRdeploymentDataAccess _rdeployment
@@ -16,6 +17,8 @@
 @inject IJSRuntime _js
 @inject IOCoinfoDataAccess _coinfo
 @inject IRCoInfoDataAccess _rcoinfo
+
+<RadzenDialog />
 
 <RadzenNotification />
 
@@ -479,11 +482,24 @@
         Ok(isNew ? "The record has been saved successfully." : "The record has been updated successfully.");
     }
 
+    private async Task<bool> PostingConfirmed(int count)
+    {
+        bool? result = await _DialogService.Confirm(
+            count > 1 ? $"Are you sure you want to post the recall of {count} employees?" : "Are you sure you want to post this record?",
+            "Confirmation",
+            new ConfirmOptions() { OkButtonText = "Yes", CancelButtonText = "No" }
+        );
+
+        return result == true;
+    }
+
     async Task Post()
     {
         var rows = await _recall._02ApprovalByTrn(trnNumber, pisdb, conn);
         if (rows.Count == 0) { Warn("Nothing to post."); return; }
         if (floatingId == 0) { Warn("No status is flagged as Floating (IsFloating) in the status list."); return; }
+
+        if (!(await PostingConfirmed(rows.Count))) return;
 
         int userId = UserClaims?.UserId ?? 0;
 

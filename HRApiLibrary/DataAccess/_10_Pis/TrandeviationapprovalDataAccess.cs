@@ -16,13 +16,12 @@ public class TrandeviationapprovalDataAccess : ITrandeviationapprovalDataAccess
         string? sql = $@"Insert into {schema}.Trandeviationapproval (IdEmpmas, TranNumber, PrepDate, Mode, ReportDate, OccurDate, Allegation, Freq_No, EmpStatusId, IdApprover, MarkApprove) values (@IdEmpmas, @TranNumber, @PrepDate, @Mode, @ReportDate, @OccurDate, @Allegation,@Freq_No, @EmpStatusId, @IdApprover, @MarkApprove);
                         Insert into {schema}.Trandeviationother    (Remarks, Link, TranNumber) values (@Remarks, @Link, @TranNumber)
                         ";
-        await _sql.ExecuteCmd<dynamic>(sql, Trandeviationapproval, conn);
 
-        sql = $@"SELECT t.*, tdo.* FROM {schema}.Trandeviationapproval  t
+        sql = SqlText.Then(sql, $@"SELECT t.*, tdo.* FROM {schema}.Trandeviationapproval  t
                 LEFT JOIN {schema}.Trandeviationother tdo on t.TranNumber = tdo.TranNumber 
-                WHERE t.ID = (SELECT @@IDENTITY);";
+                WHERE t.ID = (SELECT @@IDENTITY);");
 
-        var res = await _sql.FetchData<TrandeviationapprovalModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TrandeviationapprovalModel?, dynamic>(sql, Trandeviationapproval, conn);
 
         return res.FirstOrDefault();
     }

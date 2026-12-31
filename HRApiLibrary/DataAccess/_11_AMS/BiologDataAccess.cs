@@ -17,10 +17,9 @@ public class BiologDataAccess : IBiologDataAccess
                         (DeviceNo, BiometricEmpNo, LogDatetime, PunchDate, VerifyMode, AttState, WorkCode, ImportBatch) 
                         VALUES 
                         (@DeviceNo, @BiometricEmpNo, @LogDatetime, @PunchDate, @VerifyMode, @AttState, @WorkCode, @ImportBatch)";
-        await _sql.ExecuteCmd<dynamic>(sql, biolog, conn);
 
-        sql = $@"SELECT * FROM {schema}.Biolog WHERE Id = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<BiologModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Biolog WHERE Id = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<BiologModel?, dynamic>(sql, biolog, conn);
         return res.FirstOrDefault();
     }
 

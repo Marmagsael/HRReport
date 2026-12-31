@@ -34,16 +34,14 @@ public class LoansDataAccess : ILoansDataAccess
                                                 P3          = @P3, 
                                                 P4          = @P4, 
                                                 P5          = @P5 ";
-        await _sql.ExecuteCmd<dynamic>(sql, loans, conn);
-
-        sql = $@"select c.AcctName DedNDesc, l.* from {schema}.Loans l 
+        var query = $@"select c.AcctName DedNDesc, l.* from {schema}.Loans l 
                     left join {schema}.coa c on c.acctNumber = l.DedNCode 
                  WHERE ID = (SELECT @@IDENTITY)";
-        if(loans.Id > 0) sql = $@"select c.AcctName DedNDesc, l.* from {schema}.Loans l 
+        if(loans.Id > 0) query = $@"select c.AcctName DedNDesc, l.* from {schema}.Loans l 
                                     left join {schema}.coa c on c.acctNumber = l.DedNCode  
                                   WHERE ID = {loans.Id} ";
 
-        var res = await _sql.FetchData<LoansModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<LoansModel?, dynamic>(SqlText.Then(sql, query), loans, conn);
         return res.FirstOrDefault();
     }
 

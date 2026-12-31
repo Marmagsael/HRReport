@@ -17,9 +17,8 @@ public class AttreqdtlDataAccess : IAttreqdtlDataAccess
         string? sql = $@"Insert into {schema}.Attreqdtl 
                             (AttReqHdrId,  DStart,  DEnd,  TotHrs,  AttReqTypeId) values 
                             (@AttReqHdrId, @DStart, @DEnd, @TotHrs, @AttReqTypeId)";
-        await _sql.ExecuteCmd<dynamic>(sql, attreqdtl, conn);
-        sql = $@"SELECT * FROM {schema}.Attreqdtl WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<AttreqdtlModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Attreqdtl WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<AttreqdtlModel?, dynamic>(sql, attreqdtl, conn);
         return res.FirstOrDefault();
     }
     

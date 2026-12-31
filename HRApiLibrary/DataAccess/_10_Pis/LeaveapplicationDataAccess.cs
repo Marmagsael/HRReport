@@ -21,10 +21,9 @@ public class LeaveapplicationDataAccess : ILeaveapplicationDataAccess
             Urgency,   LvStart,   LvEnd,        Reason,       Address,    TelNo,    Approver1Id,  Approver2Id,  Approver3Id,  Status) values 
             (@Yr,      @EmpmasId, @DateApplied, @LeaveTypeId, @LvBalance, @DaysCnt, @LvTime,      @DaysWithPay, 
              @Urgency, @LvStart,  @LvEnd,       @Reason,      @Address,   @TelNo,   @Approver1Id, @Approver2Id, @Approver3Id, @Status)";
-        await _sql.ExecuteCmd<dynamic>(sql, leaveapplication, conn);
 
-        sql = $@"SELECT * FROM {schema}.Leaveapplication WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<LeaveapplicationModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Leaveapplication WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<LeaveapplicationModel?, dynamic>(sql, leaveapplication, conn);
         return res.FirstOrDefault();
 
     }

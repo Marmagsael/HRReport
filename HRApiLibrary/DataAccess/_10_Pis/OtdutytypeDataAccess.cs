@@ -11,9 +11,8 @@ public class OtdutytypeDataAccess : IOtdutytypeDataAccess
     public async Task<OtdutytypeModel?> _01(OtdutytypeModel otdutytype, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Otdutytype (Code, Name) values (@Code, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, otdutytype, conn);
-        sql = $@"SELECT * FROM {schema}.Otdutytype WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<OtdutytypeModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Otdutytype WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<OtdutytypeModel?, dynamic>(sql, otdutytype, conn);
         return res.FirstOrDefault();
     }
 

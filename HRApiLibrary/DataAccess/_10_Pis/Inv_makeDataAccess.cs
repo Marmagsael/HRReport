@@ -16,11 +16,10 @@ public class Inv_makeDataAccess : IInv_makeDataAccess
     public async Task<Inv_makeModel?> _01(Inv_makeModel inv_make, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Inv_make (Inv_CategoryId, Name) values (@Inv_CategoryId, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, inv_make, conn);
 
-        sql = $@"SELECT * FROM {schema}.Inv_make WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Inv_make WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<Inv_makeModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<Inv_makeModel?, dynamic>(sql, inv_make, conn);
 
         return res.FirstOrDefault();
     }

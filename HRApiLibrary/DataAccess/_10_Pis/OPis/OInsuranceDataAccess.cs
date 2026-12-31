@@ -21,11 +21,10 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis;
         public async Task<OInsuranceModel?> _01(OInsuranceModel insurance, string schema, string conn)
         {
             string sql = $@"Insert into {schema}.Insurance (Name, PolicyNo, InsuranceType, FaceValue, Premiums, InsExpire) values (@Name, @PolicyNo, @InsuranceType, @FaceValue, @Premiums, @InsExpire)";
-            await _sql.ExecuteLegacyCmd<dynamic>(sql, insurance, conn);
 
-            sql = $@"SELECT * FROM {schema}.Insurance WHERE ID = (SELECT @@IDENTITY)";
+            sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Insurance WHERE ID = (SELECT @@IDENTITY)");
 
-            var res = await _sql.FetchLegacy<OInsuranceModel?, dynamic>(sql, new { }, conn);
+            var res = await _sql.FetchLegacy<OInsuranceModel?, dynamic>(sql, insurance, conn);
 
             return res.FirstOrDefault();
         }

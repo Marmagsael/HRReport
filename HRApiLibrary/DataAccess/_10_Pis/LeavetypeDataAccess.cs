@@ -24,10 +24,9 @@ public class LeavetypeDataAccess : ILeavetypeDataAccess
         string? sql = $@"Insert into {schema}.Leavetype 
                             (Code, LeaveName, AnivStart, AnivEnd, DefValue) values 
                             (@Code, @LeaveName, @AnivStart, @AnivEnd, @DefValue)";
-        await _sql.ExecuteCmd<dynamic>(sql, leavetype, conn);
 
-        sql = $@"SELECT * FROM {schema}.Leavetype WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<LeavetypeModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Leavetype WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<LeavetypeModel?, dynamic>(sql, leavetype, conn);
 
         return res.FirstOrDefault();
     }

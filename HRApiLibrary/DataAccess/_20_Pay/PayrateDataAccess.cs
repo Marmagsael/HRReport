@@ -17,11 +17,10 @@ public class PayrateDataAccess : IPayrateDataAccess
     public async Task<PayrateModel?> _01(PayrateModel payrate, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Payrate (RateName) values (@RateName)";
-        await _sql.ExecuteCmd<dynamic>(sql, payrate, conn);
 
-        sql = $@"SELECT * FROM {schema}.Payrate WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Payrate WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<PayrateModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<PayrateModel?, dynamic>(sql, payrate, conn);
 
         return res.FirstOrDefault();
     }

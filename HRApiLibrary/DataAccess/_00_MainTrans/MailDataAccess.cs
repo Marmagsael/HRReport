@@ -16,11 +16,10 @@ public class MailDataAccess
     public async Task<MailModel?> _01(MailModel mail, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Mail (UserCompanyId, SenderId, module, msg, link, IsRead, DateSent, DateRead) values (@UserCompanyId, @SenderId, @module, @msg, @link, @IsRead, @DateSent, @DateRead)";
-        await _sql.ExecuteCmd<dynamic>(sql, mail, conn);
 
-        sql = $@"SELECT * FROM {schema}.Mail WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Mail WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<MailModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<MailModel?, dynamic>(sql, mail, conn);
 
         return res.FirstOrDefault();
     }

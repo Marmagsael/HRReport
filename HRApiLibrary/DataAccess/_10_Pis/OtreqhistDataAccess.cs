@@ -11,9 +11,8 @@ public class OtreqhistDataAccess : IOtreqhistDataAccess
         string? sql = $@"Insert into {schema}.Otreqhist 
 							(OtReqHdrId,  DActionTaken,  SetStatusTo,  Empnumber_Approver,  Remarks) values 
 							(@OtReqHdrId, @DActionTaken, @SetStatusTo, @Empnumber_Approver, @Remarks)";
-        await _sql.ExecuteCmd<dynamic>(sql, otreqhist, conn);
-        sql = $@"SELECT * FROM {schema}.Otreqhist WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<OtreqhistModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Otreqhist WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<OtreqhistModel?, dynamic>(sql, otreqhist, conn);
         return res.FirstOrDefault();
     }
 

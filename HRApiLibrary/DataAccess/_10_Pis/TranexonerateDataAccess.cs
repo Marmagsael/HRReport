@@ -15,11 +15,10 @@ public class TranexonerateDataAccess : ITranexonerateDataAccess
     {
         string? sql = $@"Insert into {schema}.Tranexonerate (IdEmpmas, TranNumber, PrepDate, Prep_ById, Mode,EmpStatusId, IdApprover, MarkApprove) values (@IdEmpmas, @TranNumber, @PrepDate, @Prep_ById, @Mode,  @EmpStatusId, @IdApprover, @MarkApprove);
                         UPDATE  {schema}.Tranexonerateother set Remarks = @Remarks WHERE TranNumber = @TranNumber";
-        await _sql.ExecuteCmd<dynamic>(sql, Tranexonerate, conn);
 
-        sql = $@"SELECT * FROM {schema}.Tranexonerate WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Tranexonerate WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TranexonerateModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TranexonerateModel?, dynamic>(sql, Tranexonerate, conn);
 
         return res.FirstOrDefault();
     }

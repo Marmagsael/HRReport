@@ -8,7 +8,6 @@
 @inject DialogService _DialogService;
 
 
-<RadzenDialog />
 <RadzenNotification />
 
 @if (V.TranexonerateAppr == null) return;
@@ -239,9 +238,21 @@
 
     }
 
+    private async Task<bool> PostingConfirmed()
+    {
+        bool? result = await _DialogService.Confirm(
+            "Are you sure you want to post this record?",
+            "Confirmation",
+            new ConfirmOptions() { OkButtonText = "Yes", CancelButtonText = "No" }
+        );
+
+        return result == true;
+    }
+
     private async Task PostTranexonerate()
     {
         if (!IsObjectReady() || !AreFieldsValid()) return;
+        if (!(await PostingConfirmed())) return;
         status = "Failed!";
 
         //1. Update if status changed

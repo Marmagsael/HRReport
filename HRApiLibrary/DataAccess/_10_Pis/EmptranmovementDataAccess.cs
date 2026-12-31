@@ -18,11 +18,10 @@ public class EmptranmovementDataAccess : IEmptranmovementDataAccess
     public async Task<EmptranmovementModel?> _01(EmptranmovementModel emptranmovement, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Emptranmovement (id, EmpmasId, MovDate, MovNumber, EmpNumber, UserId, DateRecorded, TranStart, TranEnd, Remarks, EmpStatusId) values (@id, @EmpmasId, @MovDate, @MovNumber, coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @EmpmasId)), @UserId, @DateRecorded,@TranStart, @TranEnd, @Remarks, @EmpStatusId)";
-        await _sql.ExecuteCmd<dynamic>(sql, emptranmovement, conn);
 
-        sql = $@"SELECT * FROM {schema}.Emptranmovement WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Emptranmovement WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<EmptranmovementModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<EmptranmovementModel?, dynamic>(sql, emptranmovement, conn);
 
         return res.FirstOrDefault();
     }

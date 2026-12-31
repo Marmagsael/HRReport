@@ -12,9 +12,8 @@ public class AtttemplatereqhistDataAccess : IAtttemplatereqhistDataAccess
         string? sql = $@"Insert into {schema}.Atttemplatereqhist 
 							(AtttemplateReqHdrId,  UserId,  DActionTaken,  SetStatusTo,  Empnumber_Approver,  Remarks) values 
 							(@AtttemplateReqHdrId, @UserId, @DActionTaken, @SetStatusTo, @Empnumber_Approver, @Remarks)";
-        await _sql.ExecuteCmd<dynamic>(sql, atttemplatereqhist, conn);
-        sql = $@"SELECT * FROM {schema}.Atttemplatereqhist WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<AtttemplatereqhistModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Atttemplatereqhist WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<AtttemplatereqhistModel?, dynamic>(sql, atttemplatereqhist, conn);
         return res.FirstOrDefault();
 
     }

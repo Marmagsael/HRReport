@@ -16,11 +16,10 @@ public class Inv_statusDataAccess : IInv_statusDataAccess
     public async Task<Inv_statusModel?> _01(Inv_statusModel inv_status, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Inv_status (Name) values (@Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, inv_status, conn);
 
-        sql = $@"SELECT * FROM {schema}.Inv_status WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Inv_status WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<Inv_statusModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<Inv_statusModel?, dynamic>(sql, inv_status, conn);
 
         return res.FirstOrDefault();
     }

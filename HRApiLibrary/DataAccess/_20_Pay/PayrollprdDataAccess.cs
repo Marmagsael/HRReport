@@ -24,10 +24,9 @@ public class PayrollprdDataAccess : IPayrollprdDataAccess
                             (@Yr, @Mo, @Prd, @Openby, now(),       'A')";
         
         
-        await _sql.ExecuteCmd<dynamic>(sql, payrollprd, conn);
 
-        sql = $@"SELECT * FROM {schema}.Payrollprd WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<PayrollprdModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Payrollprd WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<PayrollprdModel?, dynamic>(sql, payrollprd, conn);
 
         return res.FirstOrDefault();
     }

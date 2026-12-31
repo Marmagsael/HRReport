@@ -1,0 +1,45 @@
+@using HRApiLibrary.Models._10_Pis
+@using HRMvc.Applications._02HR._02Library
+
+<link rel="stylesheet" href="css/deployment-current.css?v=1" />
+
+<div class="cur-asg">
+    <div class="cur-asg-bar">
+        <RadzenIcon Icon="badge" />
+        <span>Current Assignment</span>
+        <small>What the employee has now (view only)</small>
+    </div>
+    <div class="cur-asg-grid">
+        @foreach (var item in Items())
+        {
+            <div class="cur-asg-item @(item.Main ? "main" : "")">
+                <span class="cur-asg-label">@item.Label</span>
+                <span class="cur-asg-value">@(string.IsNullOrWhiteSpace(item.Value) ? "—" : item.Value)</span>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public V242 V { get; set; } = new();
+    [Parameter] public DeprecModel Deprec { get; set; } = new();
+    [Parameter] public TrandeploymentModel? Last { get; set; }
+
+    record Item(string Label, string? Value, bool Main = false);
+
+    static string Date(DateTime? d) => d > DateTime.MinValue ? d.Value.ToString("MM/dd/yyyy") : string.Empty;
+
+    List<Item> Items() => new()
+    {
+        new("Deployment",      V.Deployments?.FirstOrDefault(x => x?.Id == Deprec.IdDeployment)?.Name, true),
+        new("Status",          V.Empmas?.EmpStat_),
+        new("Employment Type", V.Employtypes?.FirstOrDefault(x => x?.Id == Deprec.Employmenttypeid)?.Name),
+        new("Designation",     V.Designations?.FirstOrDefault(x => x?.Id == Last?.IdDesignation)?.Name),
+        new("Position",        V.Positions?.FirstOrDefault(x => x?.Id == Deprec.Positionid)?.Name),
+        new("Division",        V.Divs?.FirstOrDefault(x => x?.Id == Deprec.Divid)?.Name),
+        new("Department",      V.Depts?.FirstOrDefault(x => x?.Id == Deprec.Depid)?.Name),
+        new("Section",         V.SecList?.FirstOrDefault(x => x?.Id == Deprec.Secid)?.Name),
+        new("Deployment Start", Date(Deprec.DepDate)),
+        new("Deployment End",  Date(Last?.DepEnd))
+    };
+}

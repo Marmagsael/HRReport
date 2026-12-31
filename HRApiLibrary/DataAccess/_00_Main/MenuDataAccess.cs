@@ -18,11 +18,10 @@ public class MenuDataAccess : IMenuDataAccess
     public async Task<MenuModel?> _01(MenuModel menu, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Menu (Type, IdParent, Indent, Icon, DispText, Action, Odr, IsCommercialUse, CoTypeCode) values (@Type, @IdParent, @Indent, @Icon, @DispText, @Action, @Odr, @IsCommercialUse, ifnull(@CoTypeCode, 'ALL'))";
-        await _sql.ExecuteCmd<dynamic>(sql, menu, conn);
 
-        sql = $@"SELECT * FROM {schema}.Menu WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Menu WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<MenuModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<MenuModel?, dynamic>(sql, menu, conn);
 
         return res.FirstOrDefault();
     }

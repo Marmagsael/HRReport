@@ -1,4 +1,5 @@
-﻿@using HRApiLibrary.DataAccess._10_Pis.Interface
+﻿@using HRMvc.Applications._02HR.Views.BlazorPages._03Transaction._242._242_02
+@using HRApiLibrary.DataAccess._10_Pis.Interface
 @using HRApiLibrary.DataAccess._20_Pay.Interface
 @using HRApiLibrary.Models._10_Pis
 @using HRMvc.Applications._02HR._02Library
@@ -32,6 +33,11 @@
 <div class="w-100 overflow-auto">
 
     <_242_01EmployeeInfo V="@v" UserClaims="@UserClaims" ChildAction="ChildAction" />
+
+    @if (v.IsChange && currentDeprec != null)
+    {
+        <_242_02_CurrentAssignment V="@v" Deprec="currentDeprec" Last="lastDeployment" />
+    }
 
     <div class="bordered mt-2 br-5">
         <div class="border-bottom w-100 p-2 bg-secondary bg-opacity-10">
@@ -77,6 +83,8 @@
 @code {
     int activeTab = 0;
     V242 v = new();
+    DeprecModel? currentDeprec;
+    TrandeploymentModel? lastDeployment;
 
     [Parameter]
     public UserClaimsModel? UserClaims { get; set; } = new();
@@ -202,6 +210,8 @@
                 v.TrandepApproval   = trandepapproval;
             }
 
+            if (v.IsChange) await LoadCurrentAssignment(qualifiedEmployee.Id);
+
 
             var empblocklist = await _empblockpost._02(qualifiedEmployee.Id, v.pisdb!, v.conn!) ;
             if (empblocklist != null) v.EmpblockpostList = empblocklist;
@@ -240,6 +250,15 @@
 
 
         StateHasChanged();
+    }
+
+    // Change Deployment : what the employee has now, shown apart from the new entry
+    async Task LoadCurrentAssignment(int? empmasId)
+    {
+        currentDeprec = await _deprec._02(empmasId, v.pisdb!, v.conn!);
+
+        // designation and end date are only on the last posted deployment
+        lastDeployment = (await _trandep._02HistoryByEmpmasId(empmasId, v.pisdb!, v.conn!))?.FirstOrDefault();
     }
 
     private void SelectDefaultStatus()
@@ -375,6 +394,8 @@
 
         v.Empmas            = new();
         v.TrandepApproval   = new();
+        currentDeprec       = null;
+        lastDeployment      = null;
 
         invalidType = string.Empty;
     }

@@ -101,7 +101,7 @@ public class PisEmpmasDataAccess : IPisEmpmasDataAccess
                         JOIN {schema}.Deprec d ON d.EmpmasId = e.Id
                         LEFT JOIN {schema}.REmpstat s ON s.Id = d.EmpStatusId
                         LEFT JOIN {schema}.RDeployment rd ON d.IdDeployment = rd.Id
-                        WHERE IFNULL(d.IdDeployment, 0) > 0
+                        WHERE IFNULL(d.IdDeployment, 0) > 0 AND IFNULL(s.IsResigned, 0) = 0
                         ORDER BY e.EmpLastNm, e.EmpFirstNm, e.EmpMidNm;";
         var data = await _sql.FetchData<PisEmpmasModel?, dynamic>(sql, new { }, conn);
         return data;

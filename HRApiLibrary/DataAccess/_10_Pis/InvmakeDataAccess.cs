@@ -15,10 +15,9 @@ public class InvmakeDataAccess : IInvmakeDataAccess
     public async Task<InvmakeModel?> _01(InvmakeModel equip, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvMake (Code, Name) values (trim(@Code), trim(@Name))";
-        await _sql.ExecuteCmd<dynamic>(sql, equip, conn);
 
-        sql = $@"select * from {schema}.InvMake where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvmakeModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvMake where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvmakeModel?, dynamic>(sql, equip, conn);
         return res?.FirstOrDefault();
     }
 

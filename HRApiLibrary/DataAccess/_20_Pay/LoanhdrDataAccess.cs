@@ -17,11 +17,10 @@ public class LoanhdrDataAccess : ILoanhdrDataAccess
     public async Task<LoanhdrModel?> _01(LoanhdrModel loanhdr, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Loanhdr (id, orno, paydate, yr, mo, amount, remarks, acctcode) values (@id, @orno, @paydate, @yr, @mo, @amount, @remarks, @acctcode)";
-        await _sql.ExecuteCmd<dynamic>(sql, loanhdr, conn);
 
-        sql = $@"SELECT * FROM {schema}.Loanhdr WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Loanhdr WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<LoanhdrModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<LoanhdrModel?, dynamic>(sql, loanhdr, conn);
 
         return res.FirstOrDefault();
     }

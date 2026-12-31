@@ -15,10 +15,9 @@ public class InvcategoryDataAccess : IInvcategoryDataAccess
     public async Task<InvcategoryModel?> _01(InvcategoryModel equip, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvCategory (Code, Name) values (trim(@Code), trim(@Name))";
-        await _sql.ExecuteCmd<dynamic>(sql, equip, conn);
 
-        sql = $@"select * from {schema}.InvCategory where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvcategoryModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvCategory where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvcategoryModel?, dynamic>(sql, equip, conn);
         return res?.FirstOrDefault();
     }
 

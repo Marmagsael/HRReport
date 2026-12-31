@@ -17,11 +17,10 @@ public class PaymaindtlDataAccess : IPaymaindtlDataAccess
     public async Task<PaymaindtlModel?> _01(PaymaindtlModel paymaindtl, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Paymaindtl (Trn, Empnumber, EmpmasId, Sss, SssEr, SssEc, Pagibig, PagibigEr, Phic, PhicEr, PayStatus, PayrollGrpId, CompanyId, BranchId, DayWrk, Absent, Late, UTime, Rn, RnOt, Rot, Rd, RdOt, Lh, LhOt, RdLh, RdLhOt, Sh, ShOt, RdSh, RdShOt, Custom1, Custom2, Custom3, NdRd, NdRdOt, NdRdLh, NdRdLhOt, NdRdSh, NdRdShOt, Nd, NdOt, NdLh, NdLhOt, NdSh, NdShOt, Dh, DhOt, RdDh, RdDhOt) values (@Trn, @Empnumber, @EmpmasId, @Sss, @SssEr, @SssEc, @Pagibig, @PagibigEr, @Phic, @PhicEr, @PayStatus, @PayrollGrpId, @CompanyId, @BranchId, @DayWrk, @Absent, @Late, @UTime, @Rn, @RnOt, @Rot, @Rd, @RdOt, @Lh, @LhOt, @RdLh, @RdLhOt, @Sh, @ShOt, @RdSh, @RdShOt, @Custom1, @Custom2, @Custom3, @NdRd, @NdRdOt, @NdRdLh, @NdRdLhOt, @NdRdSh, @NdRdShOt, @Nd, @NdOt, @NdLh, @NdLhOt, @NdSh, @NdShOt, @Dh, @DhOt, @RdDh, @RdDhOt)";
-        await _sql.ExecuteCmd<dynamic>(sql, paymaindtl, conn);
 
-        sql = $@"SELECT * FROM {schema}.Paymaindtl WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Paymaindtl WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<PaymaindtlModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<PaymaindtlModel?, dynamic>(sql, paymaindtl, conn);
 
         return res.FirstOrDefault();
     }

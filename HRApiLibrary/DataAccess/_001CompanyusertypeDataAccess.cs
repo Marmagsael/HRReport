@@ -16,10 +16,9 @@ public class _001CompanyusertypeDataAccess
     public async Task<CompanyUserTypeModel?> _01(CompanyUserTypeModel companyusertype, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Companyusertype (Name, IsVisible) values (@Name, @IsVisible)";
-        await _sql.ExecuteCmd<dynamic>(sql, companyusertype, conn);
-        sql = $@"SELECT * FROM {schema}.Companyusertype WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Companyusertype WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<CompanyUserTypeModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<CompanyUserTypeModel?, dynamic>(sql, companyusertype, conn);
         return res.FirstOrDefault();
     }
 

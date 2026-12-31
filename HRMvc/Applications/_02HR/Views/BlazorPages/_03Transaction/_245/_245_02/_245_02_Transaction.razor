@@ -11,7 +11,6 @@
 @inject DialogService _DialogService;
 
 
-<RadzenDialog />
 <RadzenNotification />
 
 
@@ -425,10 +424,22 @@
         NotifyUpdate(status, notifMessage);
     }
 
+    private async Task<bool> PostingConfirmed()
+    {
+        bool? result = await _DialogService.Confirm(
+            "Are you sure you want to post this record?",
+            "Confirmation",
+            new ConfirmOptions() { OkButtonText = "Yes", CancelButtonText = "No" }
+        );
+
+        return result == true;
+    }
+
     private async Task PostReinstatement()
     {
         if (V == null) return;
         if (!(await ValidateFields())) return;
+        if (!(await PostingConfirmed())) return;
 
 
         string pisdb = V.pisdb ?? string.Empty;
@@ -593,13 +604,13 @@
             return false;
 
         if (string.IsNullOrWhiteSpace(V!.Tranreinstatementapproval.Mode)) return ShowValidationError();
-        if (V.Tranreinstatementapproval.IdEmploymentType == 0) return ShowValidationError();
-        if (V.Tranreinstatementapproval.IdDivision == 0) return ShowValidationError();
-        if (V.Tranreinstatementapproval.IdSection == 0) return ShowValidationError();
-        if (V.Tranreinstatementapproval.IdDepartment == 0) return ShowValidationError();
-        if (V.Tranreinstatementapproval.IdDeployment == 0) return ShowValidationError();
-        if (V.Tranreinstatementapproval.IdPosition == 0) return ShowValidationError();
-        if (V.Tranreinstatementapproval.IdDesignation == 0) return ShowValidationError();
+        if (V.Tranreinstatementapproval.IdEmploymentType is null or 0) return ShowValidationError();
+        if (V.Tranreinstatementapproval.IdDivision is null or 0) return ShowValidationError();
+        if (V.Tranreinstatementapproval.IdSection is null or 0) return ShowValidationError();
+        if (V.Tranreinstatementapproval.IdDepartment is null or 0) return ShowValidationError();
+        if (V.Tranreinstatementapproval.IdDeployment is null or 0) return ShowValidationError();
+        if (V.Tranreinstatementapproval.IdPosition is null or 0) return ShowValidationError();
+        if (V.Tranreinstatementapproval.IdDesignation is null or 0) return ShowValidationError();
 
         if (V!.Tranreinstatementapproval.DepStart == null) return ShowValidationError();
         if (V.DateEndDisabled == false) { if (V!.Tranreinstatementapproval.DepEnd == null) return ShowValidationError(); }
@@ -661,7 +672,7 @@
             // Added -------------
             TranNumber = tran.TranNumber,
             IdDeployment = tran.IdDeployment,
-            DepDate = existing.DepDate,
+            DepDate = tran.DepStart ?? existing.DepDate,
         };
 
         var deprecUpdateResult = await _deprec._03(deprecModel, V!.pisdb!, V.conn!);

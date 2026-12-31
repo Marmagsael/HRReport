@@ -17,10 +17,9 @@ public class AttschedweeklyhdrDataAccess : IAttschedweeklyhdrDataAccess
     {
         string sql = $@"INSERT INTO {schema}.AttSchedWeeklyHdr (Code, Description) 
                         VALUES (@Code, @Description)";
-        await _sql.ExecuteCmd<dynamic>(sql, hdr, conn);
 
-        sql = $@"SELECT * FROM {schema}.AttSchedWeeklyHdr WHERE Id = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<AttschedweeklyhdrModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.AttSchedWeeklyHdr WHERE Id = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<AttschedweeklyhdrModel?, dynamic>(sql, hdr, conn);
         return res?.FirstOrDefault();
     }
 

@@ -16,9 +16,8 @@ public class AttscheddailyDataAccess : IAttscheddailyDataAccess
     public async Task<AttscheddailyModel?> _01(AttscheddailyModel attscheddaily, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Attscheddaily (Name, DutyType, PIn, Duration, POut, Nd) values (@Name, @DutyType, @PIn, @Duration, @POut, @Nd)";
-        await _sql.ExecuteCmd<dynamic>(sql, attscheddaily, conn);
-        sql = $@"SELECT * FROM {schema}.Attscheddaily WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<AttscheddailyModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Attscheddaily WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<AttscheddailyModel?, dynamic>(sql, attscheddaily, conn);
 
         return res.FirstOrDefault();
     }

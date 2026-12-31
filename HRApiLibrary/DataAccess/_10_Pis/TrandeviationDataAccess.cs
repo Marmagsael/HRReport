@@ -16,13 +16,12 @@ public class TrandeviationDataAccess : ITrandeviationDataAccess
         string? sql = $@"Insert into {schema}.Trandeviation (IdEmpmas, TranNumber, PrepDate, Mode, ReportDate, OccurDate, Allegation,  EmpStatusId, IdApprover, MarkApprove) values (@IdEmpmas, @TranNumber, @PrepDate, @Mode, @ReportDate, @OccurDate, @Allegation,  @EmpStatusId, @IdApprover, @MarkApprove);
                         Update {schema}.Trandeviationother set Remarks = @Remarks, Link = @Link where TranNumber = @TranNumber";
                     
-                await _sql.ExecuteCmd<dynamic>(sql, Trandeviation, conn);
 
-        sql = $@"SELECT t.*, tdo.* FROM {schema}.Trandeviation  t
+        sql = SqlText.Then(sql, $@"SELECT t.*, tdo.* FROM {schema}.Trandeviation  t
                 LEFT JOIN {schema}.Trandeviationother tdo on t.TranNumber = tdo.TranNumber 
-                WHERE t.ID = (SELECT @@IDENTITY);";
+                WHERE t.ID = (SELECT @@IDENTITY);");
 
-        var res = await _sql.FetchData<TrandeviationModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TrandeviationModel?, dynamic>(sql, Trandeviation, conn);
 
         return res.FirstOrDefault();
     }

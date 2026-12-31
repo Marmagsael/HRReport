@@ -16,10 +16,9 @@ public class TrandeploymentapprovalDataAccess : ITrandeploymentapprovalDataAcces
     public async Task<TrandeploymentapprovalModel?> _01(TrandeploymentapprovalModel tranmovement, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Trandeploymentapproval (TranNumber, IdEmpmas, EmpNumber, PrepDate, DepStart, DepEnd, DateApproved,  Mode, IdEmploymentType, IdDivision, IdSection, IdDepartment, IdPosition, IdDesignation, IdPayrollGrp,  IdDeployment, IdApprover, MarkApprove) values (@TranNumber, @IdEmpmas, coalesce(@EmpNumber, (select e.EmpNumber from {schema}.Empmas e where e.Id = @IdEmpmas)), @PrepDate, @DepStart, @DepEnd, @DateApproved,  @Mode, @IdEmploymentType, @IdDivision, @IdSection, @IdDepartment, @IdPosition, @IdDesignation, @IdPayrollGrp, @IdDeployment, @IdApprover, @MarkApprove)";
-        await _sql.ExecuteCmd<dynamic>(sql, tranmovement, conn);
-        sql = $@"SELECT * FROM {schema}.Trandeploymentapproval WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Trandeploymentapproval WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TrandeploymentapprovalModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TrandeploymentapprovalModel?, dynamic>(sql, tranmovement, conn);
 
         return res.FirstOrDefault();
     }

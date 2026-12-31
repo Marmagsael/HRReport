@@ -15,10 +15,9 @@ public class InvusageDataAccess : IInvusageDataAccess
     public async Task<InvusageModel?> _01(InvusageModel equip, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvUsage (Code, Name) values (trim(@Code), trim(@Name))";
-        await _sql.ExecuteCmd<dynamic>(sql, equip, conn);
 
-        sql = $@"select * from {schema}.InvUsage where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvusageModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvUsage where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvusageModel?, dynamic>(sql, equip, conn);
         return res?.FirstOrDefault();
     }
 

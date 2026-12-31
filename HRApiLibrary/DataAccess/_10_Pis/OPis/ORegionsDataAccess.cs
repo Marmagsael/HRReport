@@ -21,11 +21,10 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
         public async Task<ORegionsModel?> _01(ORegionsModel regions, string schema, string conn)
         {
             string sql = $@"Insert into {schema}.Regions (code, name, odr) values (@code, @name, @odr)";
-            await _sql.ExecuteLegacyCmd<dynamic>(sql, regions, conn);
 
-            sql = $@"SELECT * FROM {schema}.Regions WHERE ID = (SELECT @@IDENTITY)";
+            sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Regions WHERE ID = (SELECT @@IDENTITY)");
 
-            var res = await _sql.FetchLegacy<ORegionsModel?, dynamic>(sql, new { }, conn);
+            var res = await _sql.FetchLegacy<ORegionsModel?, dynamic>(sql, regions, conn);
 
             return res.FirstOrDefault();
         }

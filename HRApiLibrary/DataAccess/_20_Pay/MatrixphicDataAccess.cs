@@ -17,11 +17,10 @@ public class MatrixphicDataAccess : IMatrixphicDataAccess
     public async Task<MatrixphicModel?> _01(MatrixphicModel matrixphic, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Matrixphic (DateStart, DateEnd, FStart, FEnd, Ee, Er, Percent, Revision) values (@DateStart, @DateEnd, @FStart, @FEnd, @Ee, @Er, @Percent, @Revision)";
-        await _sql.ExecuteCmd<dynamic>(sql, matrixphic, conn);
 
-        sql = $@"SELECT * FROM {schema}.Matrixphic WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Matrixphic WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<MatrixphicModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<MatrixphicModel?, dynamic>(sql, matrixphic, conn);
 
         return res.FirstOrDefault();
     }

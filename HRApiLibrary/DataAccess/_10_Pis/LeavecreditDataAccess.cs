@@ -19,11 +19,10 @@ public class LeavecreditDataAccess : ILeavecreditDataAccess
         string? sql = $@"Insert into {schema}.Leavecredit 
                             (Year,  EmpmasId,  LeaveTypeId,  AnnivStart,  AnnivEnd,  Credit,  Consumed) values 
                             (@Year, @EmpmasId, @LeaveTypeId, @AnnivStart, @AnnivEnd, @Credit, @Consumed)";
-        await _sql.ExecuteCmd<dynamic>(sql, leavecredit, conn);
 
-        sql = $@"SELECT * FROM {schema}.Leavecredit WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Leavecredit WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<LeavecreditModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<LeavecreditModel?, dynamic>(sql, leavecredit, conn);
 
         return res.FirstOrDefault();
     }

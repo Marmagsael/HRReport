@@ -33,10 +33,9 @@ public class AttschedweeklydtlDataAccess : IAttschedweeklydtlDataAccess
                          @D5_dutytype, @D5_in, @D5_hrslength, @D5_out,
                          @D6_dutytype, @D6_in, @D6_hrslength, @D6_out,
                          @D7_dutytype, @D7_in, @D7_hrslength, @D7_out)";
-        await _sql.ExecuteCmd<dynamic>(sql, dtl, conn);
 
-        sql = $@"SELECT * FROM {schema}.AttSchedWeeklyDtl WHERE Id = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<AttschedweeklydtlModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.AttSchedWeeklyDtl WHERE Id = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<AttschedweeklydtlModel?, dynamic>(sql, dtl, conn);
         return res?.FirstOrDefault();
     }
 

@@ -16,11 +16,10 @@ public class Inv_categoryDataAccess : IInv_categoryDataAccess
     public async Task<Inv_categoryModel?> _01(Inv_categoryModel inv_category, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Inv_category (Inv_typeId, Name) values (@Inv_typeId, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, inv_category, conn);
 
-        sql = $@"SELECT * FROM {schema}.Inv_category WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Inv_category WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<Inv_categoryModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<Inv_categoryModel?, dynamic>(sql, inv_category, conn);
 
         return res.FirstOrDefault();
     }

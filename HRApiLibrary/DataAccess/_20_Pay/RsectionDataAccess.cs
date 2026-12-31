@@ -16,11 +16,10 @@ public class RsectionDataAccess
     public async Task<RsectionModel?> _01(RsectionModel rsection, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Rsection (Departmentid, SName, Name, Level) values (@Departmentid, @SName, @Name, @Level)";
-        await _sql.ExecuteCmd<dynamic>(sql, rsection, conn);
 
-        sql = $@"SELECT * FROM {schema}.Rsection WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Rsection WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<RsectionModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<RsectionModel?, dynamic>(sql, rsection, conn);
 
         return res.FirstOrDefault();
     }

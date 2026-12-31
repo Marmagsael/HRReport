@@ -14,11 +14,10 @@ public class AttadvancescheduleDataAccess : IAttadvancescheduleDataAccess
     public async Task<AttadvancescheduleModel?> _01(AttadvancescheduleModel attadvanceschedule, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Attadvanceschedule (Empnumber, Date, attscheddailyId, DutyType, PIn, Duration, Pout, ND) values (@Empnumber, @Date, @attscheddailyId, @DutyType, @PIn, @Duration, @Pout, @ND)";
-        await _sql.ExecuteCmd<dynamic>(sql, attadvanceschedule, conn);
 
-        sql = $@"SELECT * FROM {schema}.Attadvanceschedule WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Attadvanceschedule WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<AttadvancescheduleModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<AttadvancescheduleModel?, dynamic>(sql, attadvanceschedule, conn);
 
         return res.FirstOrDefault();
     }

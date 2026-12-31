@@ -18,11 +18,10 @@ public class TrandeploymentapprovalhistoryDataAccess : ITrandeploymentapprovalhi
     public async Task<TrandeploymentapprovalhistoryModel?> _01(TrandeploymentapprovalhistoryModel Trandeploymentapprovalhistory, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Trandeploymentapprovalhistory (TranNumber, Date, UserId, Status, ApproverId, ApproverRemarks) values (@TranNumber, @Date, @UserId, @Status, @ApproverId, @ApproverRemarks)";
-        await _sql.ExecuteCmd<dynamic>(sql, Trandeploymentapprovalhistory, conn);
 
-        sql = $@"SELECT * FROM {schema}.Trandeploymentapprovalhistory WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Trandeploymentapprovalhistory WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TrandeploymentapprovalhistoryModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TrandeploymentapprovalhistoryModel?, dynamic>(sql, Trandeploymentapprovalhistory, conn);
 
         return res.FirstOrDefault();
     }

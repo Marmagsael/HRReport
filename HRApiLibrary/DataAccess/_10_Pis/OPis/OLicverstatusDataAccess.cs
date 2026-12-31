@@ -21,11 +21,10 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
         public async Task<OLicverstatusModel?> _01(OLicverstatusModel licverstatus, string schema, string conn)
         {
             string sql = $@"Insert into {schema}.Licverstatus (licverStatus) values (@licverStatus)";
-            await _sql.ExecuteLegacyCmd<dynamic>(sql, licverstatus, conn);
 
-            sql = $@"SELECT * FROM {schema}.Licverstatus WHERE ID = (SELECT @@IDENTITY)";
+            sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Licverstatus WHERE ID = (SELECT @@IDENTITY)");
 
-            var res = await _sql.FetchLegacy<OLicverstatusModel?, dynamic>(sql, new { }, conn);
+            var res = await _sql.FetchLegacy<OLicverstatusModel?, dynamic>(sql, licverstatus, conn);
 
             return res.FirstOrDefault();
         }

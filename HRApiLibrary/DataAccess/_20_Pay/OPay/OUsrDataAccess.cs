@@ -19,11 +19,10 @@ public class OUsrDataAccess : IOUsrDataAccess
     public async Task<OUsrModel?> _01(OUsrModel usr, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Usr (UserName, FullName, Pwrd, Stat_, DednAccess, ArchievedAccess, PartDedSetupAccess, DedSumAccess, DedSumEmpAccess, MoDedRepAccess, ConDedSumAccess, ESumAccess, EHisAccess, MoERepAccess, Email) values (@UserName, @FullName, @Pwrd, @Stat_, @DednAccess, @ArchievedAccess, @PartDedSetupAccess, @DedSumAccess, @DedSumEmpAccess, @MoDedRepAccess, @ConDedSumAccess, @ESumAccess, @EHisAccess, @MoERepAccess, @Email)";
-        await _sql.ExecuteLegacyCmd<dynamic>(sql, usr, conn);
 
-        sql = $@"SELECT * FROM {schema}.Usr WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Usr WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchLegacy<OUsrModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchLegacy<OUsrModel?, dynamic>(sql, usr, conn);
 
         return res.FirstOrDefault();
     }

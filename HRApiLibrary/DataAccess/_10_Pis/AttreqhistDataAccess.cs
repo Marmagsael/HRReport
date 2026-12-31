@@ -17,11 +17,10 @@ public class AttreqhistDataAccess : IAttreqhistDataAccess
         string? sql = $@"Insert into {schema}.Attreqhist 
                             (AttReqHdrId,  DActionTaken,  SetStatusTo,  Remarks,  Empnumber_Approver) values 
                             (@AttReqHdrId, @DActionTaken, @SetStatusTo, @Remarks, @Empnumber_Approver)";
-        await _sql.ExecuteCmd<dynamic>(sql, attreqhist, conn);
 
-        sql = $@"SELECT * FROM {schema}.Attreqhist WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Attreqhist WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<AttreqhistModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<AttreqhistModel?, dynamic>(sql, attreqhist, conn);
 
         return res.FirstOrDefault();
     }

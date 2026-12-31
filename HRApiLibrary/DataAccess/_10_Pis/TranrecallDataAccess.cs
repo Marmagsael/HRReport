@@ -18,15 +18,15 @@ public class TranrecallDataAccess : ITranrecallDataAccess
 
     public async Task<TranrecallModel?> _01Approval(TranrecallModel m, string? schema, string? conn)
     {
-        await _sql.ExecuteCmd<dynamic>($"Insert into {schema}.Tranrecallapproval ({Cols}) values ({Vals(schema!)})", m, conn);
-        var res = await _sql.FetchData<TranrecallModel?, dynamic>($"SELECT * FROM {schema}.Tranrecallapproval WHERE Id = (SELECT @@IDENTITY)", new { }, conn);
+        var sql = SqlText.Then($"Insert into {schema}.Tranrecallapproval ({Cols}) values ({Vals(schema!)})", $"SELECT * FROM {schema}.Tranrecallapproval WHERE Id = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<TranrecallModel?, dynamic>(sql, m, conn);
         return res.FirstOrDefault();
     }
 
     public async Task<TranrecallModel?> _01Tran(TranrecallModel m, string? schema, string? conn)
     {
-        await _sql.ExecuteCmd<dynamic>($"Insert into {schema}.Tranrecall ({Cols}) values ({Vals(schema!)})", m, conn);
-        var res = await _sql.FetchData<TranrecallModel?, dynamic>($"SELECT * FROM {schema}.Tranrecall WHERE Id = (SELECT @@IDENTITY)", new { }, conn);
+        var sql = SqlText.Then($"Insert into {schema}.Tranrecall ({Cols}) values ({Vals(schema!)})", $"SELECT * FROM {schema}.Tranrecall WHERE Id = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<TranrecallModel?, dynamic>(sql, m, conn);
         return res.FirstOrDefault();
     }
 

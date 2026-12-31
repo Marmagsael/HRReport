@@ -16,11 +16,10 @@ public class AttreqtypeDataAccess : IAttreqtypeDataAccess
     public async Task<AttreqtypeModel?> _01(AttreqtypeModel attreqtype, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Attreqtype (Code, Category, Name) values (@Code, @Category, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, attreqtype, conn);
 
-        sql = $@"SELECT * FROM {schema}.Attreqtype WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Attreqtype WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<AttreqtypeModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<AttreqtypeModel?, dynamic>(sql, attreqtype, conn);
 
         return res.FirstOrDefault();
     }

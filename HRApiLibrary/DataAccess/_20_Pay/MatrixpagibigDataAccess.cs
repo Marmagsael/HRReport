@@ -17,11 +17,10 @@ public class MatrixpagibigDataAccess : IMatrixpagibigDataAccess
     public async Task<MatrixpagibigModel?> _01(MatrixpagibigModel matrixpagibig, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Matrixpagibig (Revision, DateStart, DateEnd, FStart, FEnd, Ee, Er) values (@Revision, @DateStart, @DateEnd, @FStart, @FEnd, @Ee, @Er)";
-        await _sql.ExecuteCmd<dynamic>(sql, matrixpagibig, conn);
 
-        sql = $@"SELECT * FROM {schema}.Matrixpagibig WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Matrixpagibig WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<MatrixpagibigModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<MatrixpagibigModel?, dynamic>(sql, matrixpagibig, conn);
 
         return res.FirstOrDefault();
     }

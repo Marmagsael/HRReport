@@ -17,11 +17,10 @@ public class InvdtlDataAccess : IInvdtlDataAccess
     public async Task<InvdtlModel?> _01(InvdtlModel invdtl, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Invdtl (InvId, Descr_, Value_) values (@InvId, @Descr_, @Value_)";
-        await _sql.ExecuteCmd<dynamic>(sql, invdtl, conn);
 
-        sql = $@"SELECT * FROM {schema}.Invdtl WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Invdtl WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<InvdtlModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<InvdtlModel?, dynamic>(sql, invdtl, conn);
 
         return res.FirstOrDefault();
     }

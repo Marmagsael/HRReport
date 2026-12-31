@@ -17,11 +17,10 @@ public class MatrixwtaxDataAccess : IMatrixwtaxDataAccess
     public async Task<MatrixwtaxModel?> _01(MatrixwtaxModel matrixwtax, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Matrixwtax (From_, To_, CountryCode, PeriodCode, TaxCode, SAmt, EAmt, Fix, Percentage, Revision) values (@From_, @To_, @CountryCode, @PeriodCode, @TaxCode, @SAmt, @EAmt, @Fix, @Percentage, @Revision)";
-        await _sql.ExecuteCmd<dynamic>(sql, matrixwtax, conn);
 
-        sql = $@"SELECT * FROM {schema}.Matrixwtax WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Matrixwtax WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<MatrixwtaxModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<MatrixwtaxModel?, dynamic>(sql, matrixwtax, conn);
 
         return res.FirstOrDefault();
     }

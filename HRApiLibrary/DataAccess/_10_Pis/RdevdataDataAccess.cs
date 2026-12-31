@@ -17,11 +17,10 @@ public class RdevdataDataAccess : IDevdataDataAccess
     public async Task<RdevdataModel?> _01(RdevdataModel devdata, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Rdevdata (DEV_NO, DEV_NAME, DEV_TYPE, DEV_LEVEL, DEV_PARENT) values (@DEV_NO, @DEV_NAME, @DEV_TYPE, @DEV_LEVEL, @DEV_PARENT)";
-        await _sql.ExecuteCmd<dynamic>(sql, devdata, conn);
 
-        sql = $@"SELECT * FROM {schema}.Rdevdata WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Rdevdata WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<RdevdataModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<RdevdataModel?, dynamic>(sql, devdata, conn);
 
         return res.FirstOrDefault();
     }

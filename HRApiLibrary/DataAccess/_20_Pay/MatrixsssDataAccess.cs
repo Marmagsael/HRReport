@@ -17,11 +17,10 @@ public class MatrixsssDataAccess : IMatrixsssDataAccess
     public async Task<MatrixsssModel?> _01(MatrixsssModel matrixsss, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Matrixsss (DateStart, DateEnd, FStart, FEnd, Ee, Er, Ecc, Compensation, Revision) values (@DateStart, @DateEnd, @FStart, @FEnd, @Ee, @Er, @Ecc, @Compensation, @Revision)";
-        await _sql.ExecuteCmd<dynamic>(sql, matrixsss, conn);
 
-        sql = $@"SELECT * FROM {schema}.Matrixsss WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Matrixsss WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<MatrixsssModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<MatrixsssModel?, dynamic>(sql, matrixsss, conn);
 
         return res.FirstOrDefault();
     }

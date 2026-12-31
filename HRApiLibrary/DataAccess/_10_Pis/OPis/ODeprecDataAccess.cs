@@ -19,11 +19,10 @@ public class ODeprecDataAccess : IODeprecDataAccess
     public async Task<ODeprecModel?> _01(ODeprecModel deprec, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Deprec (EmpNumber, TranNumber, DivId, DepId, SecId, PositionId, LeavegrpId, PayrollgrpId, IdDeployment, EmploymentTypeId, EmpStatusId, DepDate, DHired, DRegularization, DTraineeStart, DTraineeEnd, DContractualStart, DContractualEnd, DProbationaryStart, DProbationaryEnd, DRegularizationStart, DRegularizationEnd, DPermanentStart, DResigned, DTerminated, DSeparated, Remarks, IsOnDeviation, IdDeviation, IsOnDiciplinary, IsOnInvestigation, IdInvestigate) values (@EmpNumber, @TranNumber, @DivId, @DepId, @SecId, @PositionId, @LeavegrpId, @PayrollgrpId, @IdDeployment, @EmploymentTypeId, @EmpStatusId, @DepDate, @DHired, @DRegularization, @DTraineeStart, @DTraineeEnd, @DContractualStart, @DContractualEnd, @DProbationaryStart, @DProbationaryEnd, @DRegularizationStart, @DRegularizationEnd, @DPermanentStart, @DResigned, @DTerminated, @DSeparated, @Remarks, @IsOnDeviation, @IdDeviation, @IsOnDiciplinary, @IsOnInvestigation, @IdInvestigate)";
-        await _sql.ExecuteLegacyCmd<dynamic>(sql, deprec, conn);
 
-        sql = $@"SELECT * FROM {schema}.Deprec WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Deprec WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchLegacy<ODeprecModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchLegacy<ODeprecModel?, dynamic>(sql, deprec, conn);
 
         return res.FirstOrDefault();
     }

@@ -17,11 +17,10 @@ public class InvDataAccess : IInvDataAccess
     public async Task<InvModel?> _01(InvModel inv, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Inv (Name, TypeId, MakeId, ModelId, CategoryId, BrandId, Description, SerialNo, DatePurchased, DateWarrantyExpiration, UnitCost, Status, DeploymentId, EmpmasId, EmpNumber, DateAssignment, AssignmentNo, DateEncoded, EncodedbyId) values (@Name, @TypeId, @MakeId, @ModelId, @CategoryId, @BrandId, @Description, @SerialNo, @DatePurchased, @DateWarrantyExpiration, @UnitCost, @Status, @DeploymentId, @EmpmasId, @EmpNumber, @DateAssignment, @AssignmentNo, @DateEncoded, @EncodedbyId)";
-        await _sql.ExecuteCmd<dynamic>(sql, inv, conn);
 
-        sql = $@"SELECT * FROM {schema}.Inv WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Inv WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<InvModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<InvModel?, dynamic>(sql, inv, conn);
 
         return res.FirstOrDefault();
     }

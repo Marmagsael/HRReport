@@ -14,11 +14,10 @@ public class TrandisciplinaryDataAccess : ITrandisciplinaryDataAccess
     public async Task<TrandisciplinaryModel?> _01(TrandisciplinaryModel Trandisciplinary, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Trandisciplinary (IdEmpmas, TranNumber, PrepDate, Mode, Penalty_No, StartDate, EndDate, NoOfDays, EmpStatusId) values (@IdEmpmas, @TranNumber, @PrepDate, @Mode,@Penalty_No, @StartDate, @EndDate, @NoOfDays, @EmpStatusId)";
-        await _sql.ExecuteCmd<dynamic>(sql, Trandisciplinary, conn);
 
-        sql = $@"SELECT * FROM {schema}.Trandisciplinary WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Trandisciplinary WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TrandisciplinaryModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TrandisciplinaryModel?, dynamic>(sql, Trandisciplinary, conn);
 
         return res.FirstOrDefault();
     }

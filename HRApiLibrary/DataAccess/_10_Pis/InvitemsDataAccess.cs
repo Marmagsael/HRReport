@@ -15,10 +15,9 @@ public class InvitemsDataAccess : IInvitemsDataAccess
     public async Task<InvitemsModel?> _01(InvitemsModel m, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvItems (itemcode, itemname, barcode, sku, InvCategoryId, InvTypeId, InvUsageId, InvMakeId, InvModelId, uom, ReorderLvl, lifespan, stock, minStock, MonitorInv) values (@itemcode, @itemname, @barcode, @sku, @InvCategoryId, @InvTypeId, @InvUsageId, @InvMakeId, @InvModelId, @uom, @ReorderLvl, @lifespan, @stock, @minStock, @MonitorInv)";
-        await _sql.ExecuteCmd<dynamic>(sql, m, conn);
 
-        sql = $@"select * from {schema}.InvItems where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvitemsModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvItems where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvitemsModel?, dynamic>(sql, m, conn);
         return res?.FirstOrDefault();
     }
 

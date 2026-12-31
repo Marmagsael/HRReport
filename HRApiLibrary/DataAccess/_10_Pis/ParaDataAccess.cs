@@ -18,11 +18,10 @@ public class ParaDataAccess : IParaDataAccess
     public async Task<ParaModel?> _01(ParaModel para, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Para (Year, Month, DepCtr) values (@Year, @Month, @DepCtr)";
-        await _sql.ExecuteCmd<dynamic>(sql, para, conn);
 
-        sql = $@"SELECT * FROM {schema}.Para WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Para WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<ParaModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<ParaModel?, dynamic>(sql, para, conn);
 
         return res.FirstOrDefault();
     }

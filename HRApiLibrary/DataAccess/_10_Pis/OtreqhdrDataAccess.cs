@@ -12,9 +12,8 @@ public class OtreqhdrDataAccess : IOtreqhdrDataAccess
         string? sql = $@"Insert into {schema}.Otreqhdr 
 							(UserId,  EmpNumber,  DateRequested,  CovStart,  CovEnd,  AttReqTypeId,  Remarks,  Status,  EmpNumber_Approver) values 
 							(@UserId, @EmpNumber, @DateRequested, @CovStart, @CovEnd, @AttReqTypeId, @Remarks, @Status, @EmpNumber_Approver)";
-        await _sql.ExecuteCmd<dynamic>(sql, otreqhdr, conn);
-        sql = $@"SELECT * FROM {schema}.Otreqhdr WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<OtreqhdrModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Otreqhdr WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<OtreqhdrModel?, dynamic>(sql, otreqhdr, conn);
         return res.FirstOrDefault();
     }
 

@@ -15,11 +15,10 @@ public class TranexonerateapprovalDataAccess : ITranexonerateapprovalDataAccess
     {
         string? sql = $@"Insert into {schema}.Tranexonerateapproval (IdEmpmas, TranNumber, PrepDate, Prep_ById, Mode, EmpStatusId, IdApprover, MarkApprove) values (@IdEmpmas, @TranNumber, @PrepDate, @Prep_ById, @Mode, @EmpStatusId, @IdApprover, @MarkApprove);
                         Insert into {schema}.TranexonerateOther ( TranNumber, Remarks) values (@TranNumber, @Remarks);";
-        await _sql.ExecuteCmd<dynamic>(sql, Tranexonerateapproval, conn);
 
-        sql = $@"SELECT * FROM {schema}.Tranexonerateapproval tx left join {schema}.TranexonerateOther txo on txo.tranNumber = tx.tranNumber WHERE tx.ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Tranexonerateapproval tx left join {schema}.TranexonerateOther txo on txo.tranNumber = tx.tranNumber WHERE tx.ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TranexonerateapprovalModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TranexonerateapprovalModel?, dynamic>(sql, Tranexonerateapproval, conn);
 
         return res.FirstOrDefault();
     }

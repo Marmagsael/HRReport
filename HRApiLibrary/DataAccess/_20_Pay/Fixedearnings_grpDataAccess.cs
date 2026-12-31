@@ -20,12 +20,11 @@ public class Fixedearnings_grpDataAccess : IFixedearnings_grpDataAccess
         string? sql = $@"Insert into {schema}.Fixedearnings_grp 
                             (PayrollgrpId,  DStart,  DEnd,  AcctNumber,  Amount,  Status,  CreatedbyId,  TerminatedbyId,  DaysPara,  P1, P2, P3, P4, P5, PerdayEarnings, TRNPosted) values 
                             (@PayrollgrpId, @DStart, @DEnd, @AcctNumber, @Amount, @Status, @CreatedbyId, @TerminatedbyId, @DaysPara, @P1, @P2, @P3, @P4, @P5, @PerdayEarnings, @TRNPosted)";
-        await _sql.ExecuteCmd<dynamic>(sql, fixedearnings_grp, conn);
         
-        sql = $@"select  c.AcctName, f.* 
+        sql = SqlText.Then(sql, $@"select  c.AcctName, f.* 
                         from {schema}.Fixedearnings_grp f
-                        left join {schema}.Coa c on c.AcctNumber = f.AcctNumber WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchData<Fixedearnings_grpModel?, dynamic>(sql, new { }, conn);
+                        left join {schema}.Coa c on c.AcctNumber = f.AcctNumber WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchData<Fixedearnings_grpModel?, dynamic>(sql, fixedearnings_grp, conn);
         
         return res.FirstOrDefault();
     }

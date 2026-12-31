@@ -15,10 +15,9 @@ public class InvaccountabilityhdrDataAccess : IInvaccountabilityhdrDataAccess
     public async Task<InvaccountabilityhdrModel?> _01(InvaccountabilityhdrModel m, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvAccountabilityHdr (DocNo, DocDate, TransType, DivId, DeptId, SecId, ClNumber, EmpNumber, LocationId, FromEmpNumber, FromClNumber, IssuedBy, ApprovedBy, Remarks, status, CreatedBy) values (@DocNo, @DocDate, @TransType, @DivId, @DeptId, @SecId, @ClNumber, @EmpNumber, @LocationId, @FromEmpNumber, @FromClNumber, @IssuedBy, @ApprovedBy, @Remarks, @status, @CreatedBy)";
-        await _sql.ExecuteCmd<dynamic>(sql, m, conn);
 
-        sql = $@"select * from {schema}.InvAccountabilityHdr where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvaccountabilityhdrModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvAccountabilityHdr where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvaccountabilityhdrModel?, dynamic>(sql, m, conn);
         return res?.FirstOrDefault();
     }
 

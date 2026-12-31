@@ -16,11 +16,10 @@ public class _00CountryDataAccess : I_00CountryDataAccess
     public async Task<CountryModel?> _01(CountryModel country, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Country (Code, Name) values (@Code, @Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, country, conn);
 
-        sql = $@"SELECT * FROM {schema}.Country WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Country WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<CountryModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<CountryModel?, dynamic>(sql, country, conn);
 
         return res.FirstOrDefault();
     }

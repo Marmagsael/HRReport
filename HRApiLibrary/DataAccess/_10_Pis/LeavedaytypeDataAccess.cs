@@ -15,11 +15,10 @@ public class LeavedaytypeDataAccess : ILeavedaytypeDataAccess
     public async Task<LeavedaytypeModel?> _01(LeavedaytypeModel leavedaytype, string schema, string conn)
     {
         string sql = $@"Insert into {schema}.Leavedaytype (Name) values (@Name)";
-        await _sql.ExecuteCmd<dynamic>(sql, leavedaytype, conn);
 
-        sql = $@"SELECT * FROM {schema}.Leavedaytype WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Leavedaytype WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<LeavedaytypeModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<LeavedaytypeModel?, dynamic>(sql, leavedaytype, conn);
 
         return res.FirstOrDefault();
     }

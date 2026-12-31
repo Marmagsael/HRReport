@@ -15,10 +15,9 @@ public class InvreceivingdtlDataAccess : IInvreceivingdtlDataAccess
     public async Task<InvreceivingdtlModel?> _01(InvreceivingdtlModel m, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvReceivingDtl (ReceivingHdrId, InvItemId, qtyRcvd, QtyReserved, QtyIssued, Expiration, LocationId, up, status, SerialNo, LicNo, TagNo) values (@ReceivingHdrId, @InvItemId, @qtyRcvd, @QtyReserved, @QtyIssued, @Expiration, @LocationId, @up, @status, @SerialNo, @LicNo, @TagNo)";
-        await _sql.ExecuteCmd<dynamic>(sql, m, conn);
 
-        sql = $@"select * from {schema}.InvReceivingDtl where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvreceivingdtlModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvReceivingDtl where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvreceivingdtlModel?, dynamic>(sql, m, conn);
         return res?.FirstOrDefault();
     }
 

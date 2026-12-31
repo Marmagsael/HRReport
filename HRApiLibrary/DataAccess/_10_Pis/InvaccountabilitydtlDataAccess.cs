@@ -15,10 +15,9 @@ public class InvaccountabilitydtlDataAccess : IInvaccountabilitydtlDataAccess
     public async Task<InvaccountabilitydtlModel?> _01(InvaccountabilitydtlModel m, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvAccountabilityDtl (InvAccountabilityHdrId, ReceivingDtlId, InvItemId, TagNo, SerialNo, Qty, up, ItemCondition, PrevAccountabilityDtlId, IsCurrentHolder, Remarks) values (@InvAccountabilityHdrId, @ReceivingDtlId, @InvItemId, @TagNo, @SerialNo, @Qty, @up, @ItemCondition, @PrevAccountabilityDtlId, @IsCurrentHolder, @Remarks)";
-        await _sql.ExecuteCmd<dynamic>(sql, m, conn);
 
-        sql = $@"select * from {schema}.InvAccountabilityDtl where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvaccountabilitydtlModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvAccountabilityDtl where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvaccountabilitydtlModel?, dynamic>(sql, m, conn);
         return res?.FirstOrDefault();
     }
 

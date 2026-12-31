@@ -17,11 +17,10 @@ public class PositionDataAccess : IPositionDataAccess
     public async Task<PositionModel?> _01(PositionModel position, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Position (CODE, NAME, ISGUARD, sort) values (@CODE, @NAME, @ISGUARD, @sort)";
-        await _sql.ExecuteCmd<dynamic>(sql, position, conn);
 
-        sql = $@"SELECT * FROM {schema}.Position WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Position WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<PositionModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<PositionModel?, dynamic>(sql, position, conn);
 
         return res.FirstOrDefault();
     }

@@ -208,11 +208,10 @@ public class RdepartmentDataAccess
     public async Task<RdepartmentModel?> _01(RdepartmentModel rdepartment, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Rdepartment (SName, Name, SupervisorId) values (@SName, @Name, @SupervisorId)";
-        await _sql.ExecuteCmd<dynamic>(sql, rdepartment, conn);
 
-        sql = $@"SELECT * FROM {schema}.Rdepartment WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Rdepartment WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<RdepartmentModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<RdepartmentModel?, dynamic>(sql, rdepartment, conn);
 
         return res.FirstOrDefault();
     }

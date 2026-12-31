@@ -16,11 +16,10 @@ public class RdivisionDataAccess
     public async Task<RdivisionModel?> _01(RdivisionModel rdivision, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Rdivision (SName, Name, SupervisorId) values (@SName, @Name, @SupervisorId)";
-        await _sql.ExecuteCmd<dynamic>(sql, rdivision, conn);
 
-        sql = $@"SELECT * FROM {schema}.Rdivision WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Rdivision WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<RdivisionModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<RdivisionModel?, dynamic>(sql, rdivision, conn);
 
         return res.FirstOrDefault();
     }

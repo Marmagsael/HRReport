@@ -1,8 +1,15 @@
+using System.Globalization;
 using Blazored.LocalStorage;
 using HRApiLibrary.Reporting.Providers.Payroll;
 using HRMvc.StartupConfig;
 using HRMvc.Applications.PayrollTransaction.Vars;
 using HRMvc.Components;
+
+// date fields are MM/dd/yyyy; a dd/MM culture on the host would misread typed dates
+var culture = (CultureInfo)CultureInfo.CurrentCulture.Clone();
+culture.DateTimeFormat.ShortDatePattern = "MM/dd/yyyy";
+CultureInfo.DefaultThreadCurrentCulture = culture;
+CultureInfo.CurrentCulture = culture;
 
 var builder = WebApplication.CreateBuilder(args);
 

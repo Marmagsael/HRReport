@@ -19,9 +19,8 @@ public class OtbltranDataAccess : IOtbltranDataAccess
         string? sql = $@"Insert into {schema}.Tbltran 
                         (TRN,  acctNumber,  empNumber,  amount,  dTimeStamp,  source,  postedby) values 
                         (@TRN, @acctNumber, @empNumber, @amount, @dTimeStamp, @source, @postedby)";
-        await _sql.ExecuteLegacyCmd<dynamic>(sql, tbltran, conn);
-        sql = $@"SELECT * FROM {schema}.Tbltran WHERE ID = (SELECT @@IDENTITY)";
-        var res = await _sql.FetchLegacy<GTbltranModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Tbltran WHERE ID = (SELECT @@IDENTITY)");
+        var res = await _sql.FetchLegacy<GTbltranModel?, dynamic>(sql, tbltran, conn);
 
         return res.FirstOrDefault();
     }

@@ -14,11 +14,10 @@ public class TraninvestigateDataAccess : ITraninvestigateDataAccess
     public async Task<TraninvestigateModel?> _01(TraninvestigateModel Traninvestigate, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Traninvestigate (IdEmpmas, TranNumber, PrepDate, Prep_ById, Mode, StartDate, EndDate, Remarks, EmpStatusId, IdApprover, MarkApprove) values (@IdEmpmas, @TranNumber, @PrepDate, @Prep_ById, @Mode, @StartDate, @EndDate, @Remarks, @EmpStatusId, @IdApprover, @MarkApprove)";
-        await _sql.ExecuteCmd<dynamic>(sql, Traninvestigate, conn);
 
-        sql = $@"SELECT * FROM {schema}.Traninvestigate WHERE ID = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Traninvestigate WHERE ID = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<TraninvestigateModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<TraninvestigateModel?, dynamic>(sql, Traninvestigate, conn);
 
         return res.FirstOrDefault();
     }

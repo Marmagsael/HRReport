@@ -15,11 +15,10 @@ namespace HRApiLibrary.DataAccess._10_Pis.OPis
         public async Task<OGenderModel?> _01(OGenderModel sex, string? schema, string? conn)
         {
             string? sql = $@"Insert into {schema}.Sex (CODE, NAME) values (@CODE, @NAME)";
-            await _sql.ExecuteLegacyCmd<dynamic>(sql, sex, conn);
 
-            sql = $@"SELECT * FROM {schema}.Sex WHERE ID = (SELECT @@IDENTITY)";
+            sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Sex WHERE ID = (SELECT @@IDENTITY)");
 
-            var res = await _sql.FetchLegacy<OGenderModel?, dynamic>(sql, new { }, conn);
+            var res = await _sql.FetchLegacy<OGenderModel?, dynamic>(sql, sex, conn);
 
             return res.FirstOrDefault();
         }

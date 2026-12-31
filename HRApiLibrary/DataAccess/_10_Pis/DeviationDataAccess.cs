@@ -34,9 +34,10 @@ public class DeviationDataAccess : IDeviationDataAccess
 
     public async Task<List<DeviationModel>?> _02ByEmpNumber(string? empno, string? schema, string? conn)
     {
-        string? sql = $@" SELECT d.*, dd.dev_name devName, p.desc_ penalty FROM {schema}.Deviation d
-                        LEFT JOIN secpis.devdata dd on d.Dev_No = dd.Dev_No
-                        LEFT JOIN secpis.penalty p on p.penalty_no = d.penalty_no
+        string? sql = $@" SELECT d.*,
+                        (SELECT dd.DEV_NAME FROM {schema}.Rdevdata dd WHERE dd.DEV_NO = d.Dev_No LIMIT 1) AS devName,
+                        (SELECT p.DESC_ FROM {schema}.Rpenalty p WHERE p.PENALTY_NO = d.Penalty_No LIMIT 1) AS penalty
+                        FROM {schema}.Deviation d
                         WHERE EmpNumber = @EmpNumber Order By d.Occur_dt ";
 
         var data = await _sql.FetchData<DeviationModel, dynamic>(sql, new { EmpNumber = empno }, conn);

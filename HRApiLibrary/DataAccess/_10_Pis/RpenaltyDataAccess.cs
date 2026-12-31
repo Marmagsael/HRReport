@@ -17,11 +17,10 @@ public class RpenaltyDataAccess : IPenaltyDataAccess
     public async Task<RpenaltyModel?> _01(RpenaltyModel Penalty, string? schema, string? conn)
     {
         string? sql = $@"Insert into {schema}.Rpenalty (DEV_NO, FREQ, PENALTY_NO, DESC_, resetregref, isterminated, days) values (@DEV_NO, @FREQ, @PENALTY_NO, @DESC_, @resetregref, @isterminated, @days)";
-        await _sql.ExecuteCmd<dynamic>(sql, Penalty, conn);
 
-        sql = $@"SELECT * FROM {schema}.Rpenalty WHERE Id = (SELECT @@IDENTITY)";
+        sql = SqlText.Then(sql, $@"SELECT * FROM {schema}.Rpenalty WHERE Id = (SELECT @@IDENTITY)");
 
-        var res = await _sql.FetchData<RpenaltyModel?, dynamic>(sql, new { }, conn);
+        var res = await _sql.FetchData<RpenaltyModel?, dynamic>(sql, Penalty, conn);
 
         return res.FirstOrDefault();
     }

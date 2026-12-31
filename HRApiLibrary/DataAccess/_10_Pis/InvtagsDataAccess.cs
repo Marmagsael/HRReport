@@ -15,10 +15,9 @@ public class InvtagsDataAccess : IInvtagsDataAccess
     public async Task<InvtagsModel?> _01(InvtagsModel equip, string? schema, string? conn)
     {
         string? sql = $@"insert into {schema}.InvTags (Code, Name) values (trim(@Code), trim(@Name))";
-        await _sql.ExecuteCmd<dynamic>(sql, equip, conn);
 
-        sql = $@"select * from {schema}.InvTags where Id = (select @@IDENTITY)";
-        var res = await _sql.FetchData<InvtagsModel?, dynamic>(sql, new { }, conn);
+        sql = SqlText.Then(sql, $@"select * from {schema}.InvTags where Id = (select @@IDENTITY)");
+        var res = await _sql.FetchData<InvtagsModel?, dynamic>(sql, equip, conn);
         return res?.FirstOrDefault();
     }
 
